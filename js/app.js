@@ -50,15 +50,14 @@ let ideaFilters = defaultIdeaFilters();
 // reset when you switch trips: which card's side panel is open, whether
 // the Filters popover or the phone's add sheet is open, the category
 // quick add will use next, and the card that was just added (it pops
-// in). draggedIdeaId is the calendar's drag (the board has its own; see
-// "Dragging cards between columns").
+// in). The drags themselves live with their code: "Dragging cards
+// between columns" (board) and "Calendar drag, stretch and auto-scroll".
 let openIdeaId = null;
 let panelJustOpened = false;
 let isFilterOpen = false;
 let isAddSheetOpen = false;
 let quickAddCategory = "land";
 let justAddedIdeaId = null;
-let draggedIdeaId = null;
 
 // Which placed calendar card (if any) currently has its click-to-edit
 // popover open. Same in-memory, view-only treatment as openIdeaId
@@ -365,7 +364,9 @@ function handleRemoteChange() {
     }
     return;
   }
-  if (draggedIdeaId) {
+  // Don't redraw under a card that's being dragged or stretched (on the
+  // board or the calendar); try again shortly.
+  if (boardDrag || calDrag || calStretch) {
     setTimeout(handleRemoteChange, 300);
     return;
   }
@@ -1125,7 +1126,6 @@ function openTrip(tripId, tab) {
   openIdeaId = null;
   isFilterOpen = false;
   isAddSheetOpen = false;
-  draggedIdeaId = null;
   isMenuOpen = false;
   render();
 }
@@ -2193,18 +2193,6 @@ function moveIdeaToColumn(tripId, ideaId, columnKey) {
   if (openIdeaId === ideaId) refreshIdeaPanel();
 }
 
-function handleDragStart(event, ideaId) {
-  draggedIdeaId = ideaId;
-  event.currentTarget.classList.add("dragging");
-  event.dataTransfer.effectAllowed = "move";
-}
-
-function handleDragEnd(event) {
-  event.currentTarget.classList.remove("dragging");
-  draggedIdeaId = null;
-}
-
-
 /* ---- Dragging cards between columns ---- */
 // The tilt-and-lift drag confirmed in round 1.5: the card follows the
 // pointer exactly (it's moved into <body> and positioned with a
@@ -2313,23 +2301,28 @@ function moveBoardDrag(px, py) {
   else if (d.slot.parentElement !== zone || d.slot.nextElementSibling) zone.appendChild(d.slot);
 }
 
-// A small spring: the card leans toward the direction you're moving
-// (more when you move faster), settles back, and lifts slightly.
-function boardDragTick() {
-  const d = boardDrag;
-  if (!d) return;
+// A small spring, shared by the board's and the calendar's drags: the
+// card leans toward the direction you're moving (more when you move
+// faster), settles back, and lifts slightly. Once dropped, it glides
+// into place. Returns true when it has settled.
+function dragSpringStep(d) {
   const target = d.dropping ? 0 : (prefersReducedMotion ? 0 : -3 + Math.max(-14, Math.min(14, d.vx * 0.9)));
   d.vx *= 0.85;
   d.rotV = (d.rotV + (target - d.rot) * 0.16) * 0.78;
   d.rot += d.rotV;
   d.scaleV = (d.scaleV + ((d.dropping ? 1 : 1.05) - d.scale) * 0.22) * 0.7;
   d.scale += d.scaleV;
-  if (d.dropping) {
-    d.x += (d.toX - d.x) * 0.22;
-    d.y += (d.toY - d.y) * 0.22;
-    const settled = Math.abs(d.toX - d.x) < 0.5 && Math.abs(d.toY - d.y) < 0.5 && Math.abs(d.rot) < 0.2 && Math.abs(d.scale - 1) < 0.003;
-    if (settled || prefersReducedMotion) return finishBoardDrag();
-  }
+  if (!d.dropping) return false;
+  d.x += (d.toX - d.x) * 0.22;
+  d.y += (d.toY - d.y) * 0.22;
+  const settled = Math.abs(d.toX - d.x) < 0.5 && Math.abs(d.toY - d.y) < 0.5 && Math.abs(d.rot) < 0.2 && Math.abs(d.scale - 1) < 0.003;
+  return settled || prefersReducedMotion;
+}
+
+function boardDragTick() {
+  const d = boardDrag;
+  if (!d) return;
+  if (dragSpringStep(d)) return finishBoardDrag();
   d.card.style.transform = `translate3d(${d.x}px, ${d.y}px, 0) rotate(${d.rot}deg) scale(${d.scale})`;
   requestAnimationFrame(boardDragTick);
 }
@@ -3177,10 +3170,7 @@ function itineraryTabHtml(trip) {
 
   return `
     <div class="calendar-layout">
-      <div class="calendar-sidebar"
-           ondragover="handleSidebarDragOver(event)"
-           ondragleave="handleSidebarDragLeave(event)"
-           ondrop="handleSidebarDrop(event, '${trip.id}')">
+      <div class="calendar-sidebar">
         <h2>Building blocks</h2>
         <div class="muted small">Cards in The Itinerary without a day yet. Drag one onto the calendar, or drag a placed card back here to take it off. Click any card for its details.</div>
         ${unscheduledIdeas.length
@@ -3520,10 +3510,8 @@ function handleCalendarPanelUnplace() {
 function calendarSidebarCardHtml(idea) {
   return `
     <div class="calendar-sidebar-card${openIdeaId === idea.id ? " is-open" : ""}"
-         draggable="true" title="${escapeHtml(idea.title)}"
-         ondragstart="handleDragStart(event, '${idea.id}')"
-         ondragend="handleDragEnd(event)"
-         onclick="openCalendarCard(event, '${idea.id}')">
+         title="${escapeHtml(idea.title)}" tabindex="0" role="button"
+         onpointerdown="calPointerDown(event, '${idea.id}')" onkeydown="calCardKey(event, '${idea.id}')">
       ${categoryTileHtml(idea.activityType, "is-small")}
       <div class="row-title">${escapeHtml(idea.title)}</div>
     </div>
@@ -3575,10 +3563,8 @@ function calendarOutsideCardHtml(idea) {
       </div>`;
   }
   return `
-    <div class="calendar-sidebar-card outside"
-         draggable="true"
-         ondragstart="handleDragStart(event, '${idea.id}')"
-         ondragend="handleDragEnd(event)">
+    <div class="calendar-sidebar-card outside" tabindex="0" role="button"
+         onpointerdown="calPointerDown(event, '${idea.id}')" onkeydown="calCardKey(event, '${idea.id}')">
       <span class="pill pill-activity">${activityTypeIconHtml(idea.activityType)}${escapeHtml(activityTypeLabel(idea.activityType))}</span>
       <div class="row-title">${escapeHtml(idea.title)}</div>
       <div class="outside-date">${outsidePlacementLabel(idea)}</div>
@@ -3670,12 +3656,10 @@ function calendarWeekBlockHtml(week, trip, scheduledIdeas, itineraryIdeas, gaps,
           const col = 2 + i;
           if (!inTrip(date)) return `<div class="cal-cell outside-trip" style="grid-row:${row}; grid-column:${col};"></div>`;
           const dayKey = isoDateKey(date);
-          // Lodging is deliberately not a drop target this pass - see
-          // the note at the top of this section.
-          const dropAttrs = slot.key === "lodging"
-            ? ""
-            : ` ondragover="handleCalendarDragOver(event)" ondragleave="handleCalendarDragLeave(event)" ondrop="handleCalendarDrop(event, '${trip.id}', '${dayKey}', '${slot.key}')"`;
-          return `<div class="cal-cell" data-slot="${slot.key}" data-day="${dayKey}" style="grid-row:${row}; grid-column:${col};"${dropAttrs}></div>`;
+          // The drag finds where it is by these data-day/data-slot
+          // attributes (calendarTargetAt()); Lodging cells don't take
+          // drops until stays become editable (step 4b-2).
+          return `<div class="cal-cell" data-slot="${slot.key}" data-day="${dayKey}" style="grid-row:${row}; grid-column:${col};"></div>`;
         })
         .join("");
       return `<div class="cal-row-label" style="grid-row:${row}; grid-column:1;">${slot.label}</div>${cells}`;
@@ -4055,10 +4039,7 @@ function calendarPlacedItemsHtml(scheduledIdeas, weekDayKeys, trip, itineraryIde
     // backdrop cell underneath it.
     parts.push(`
       <div class="cal-placed-group"
-           style="grid-column:${col}; grid-row:${row} / span ${span};"
-           ondragover="handleCalendarDragOver(event)"
-           ondragleave="handleCalendarDragLeave(event)"
-           ondrop="handleCalendarDrop(event, '${trip.id}', '${dayKey}', '${slotKey}')">
+           style="grid-column:${col}; grid-row:${row} / span ${span};">
         ${items.map((idea) => calendarPlacedCardHtml(idea, trip, span)).join("")}
       </div>
     `);
@@ -4085,10 +4066,7 @@ function calendarPlacedItemsHtml(scheduledIdeas, weekDayKeys, trip, itineraryIde
       // same as dropping on the backdrop cell there would.
       parts.push(`
         <div class="cal-placed-group allday-group"
-             style="grid-column:${col} / span ${segmentDays.length}; grid-row:${CALENDAR_SLOT_ROWS.allday};"
-             ondragover="handleCalendarDragOver(event)"
-             ondragleave="handleCalendarDragLeave(event)"
-             ondrop="handleCalendarDrop(event, '${trip.id}', '${segmentDays[0]}', 'allday')">
+             style="grid-column:${col} / span ${segmentDays.length}; grid-row:${CALENDAR_SLOT_ROWS.allday};">
           ${calendarPlacedCardHtml(idea, trip, span, isLastSegment, isFirstSegment)}
         </div>
       `);
@@ -4638,17 +4616,23 @@ function calendarPlacedCardHtml(idea, trip, span, isLastSegment, isFirstSegment,
   // the card's edge. A bar cut by the end of a week gets a squared-off
   // end, and its next-week piece says so (round 2: "Rental car
   // (continued)"), like Google, Apple and Outlook calendars.
-  const dragAttrs = isInteractive
-    ? `draggable="true" ondragstart="handleDragStart(event, '${idea.id}')" ondragend="handleDragEnd(event)"`
-    : `draggable="false"`;
-  const segClasses = `${firstSegment ? "" : " seg-continued-start"}${lastSegment ? "" : " seg-continued-end"}`;
+  const locked = isLockedOnCalendar(idea);
+  const dragAttrs = isInteractive && !locked
+    ? `onpointerdown="calPointerDown(event, '${idea.id}')"`
+    : `onclick="openCalendarCard(event, '${idea.id}')"`;
+  // The stretch handle sits on the edge that grows: the bottom for parts
+  // of the day, the right end of an All day bar's last piece.
+  const handle = isInteractive && !locked && lastSegment
+    ? `<span class="stretch-handle ${slotKey === "allday" ? "stretch-right" : "stretch-bottom"}" title="Drag to make it longer or shorter" onpointerdown="calStretchDown(event, '${idea.id}')"></span>`
+    : "";
+  const segClasses = `${firstSegment ? "" : " seg-continued-start"}${lastSegment ? "" : " seg-continued-end"}${locked ? " is-locked" : ""}`;
   const fullTitle = `${idea.title}${timeLabel ? ` · ${formatTimeShort(timeLabel)}` : ""}`;
 
   return `
     <div class="cal-placed-card${isMultiDayBar ? " allday-bar" : ""}${slotKey === "lodging" ? " lodging-bar" : ""}${segClasses}${openIdeaId === idea.id ? " is-open" : ""}"
-         data-popover-anchor="${idea.id}" title="${escapeHtml(fullTitle)}"
-         ${dragAttrs}
-         onclick="openCalendarCard(event, '${idea.id}')">
+         data-popover-anchor="${idea.id}" title="${escapeHtml(fullTitle)}${locked ? " · placed by its booked dates" : ""}"
+         tabindex="0" role="button" onkeydown="calCardKey(event, '${idea.id}')"
+         ${dragAttrs}>
       <div class="placed-top-row">
         <span class="placed-label">
           ${firstSegment ? categoryTileHtml(idea.activityType, "is-tiny") : `<span class="seg-arrow" aria-hidden="true">‹</span>`}
@@ -4656,6 +4640,7 @@ function calendarPlacedCardHtml(idea, trip, span, isLastSegment, isFirstSegment,
         </span>
       </div>
       ${timeLabel ? `<div class="placed-time-row">${escapeHtml(formatTimeShort(timeLabel))}</div>` : ""}
+      ${handle}
     </div>
   `;
 }
@@ -4793,77 +4778,314 @@ function evictOverlappingAllDayIdeas(tripId, exceptIdeaId, days) {
   });
 }
 
-/* ---- Calendar drag-and-drop + extend/shrink handlers ---- */
-// Reuses the same draggedIdeaId / handleDragStart / handleDragEnd
-// already defined above for the kanban board - the Ideas and Itinerary
-// tabs are never both on screen at once, so there's no risk of the two
-// drag systems colliding, and it's one less thing to keep in sync.
+/* ---- Calendar drag, stretch and auto-scroll (LUV-22 redesign, step 4b) ----
+   Confirmed in round 2 (calendar interactions 2, 3, 5, 6, 1 and 14):
+   - drag a card from Building blocks onto a day, between days, or back
+     to Building blocks to take it off. It lifts and tilts like the
+     Ideas board's cards, and the cell it will land in lights up.
+   - stretch a card by its edge, bottom edge for parts of the day, right
+     edge for All day (including into the next week), to grow or
+     shrink it. This replaced the old - / + buttons.
+   - near the top or bottom of the screen, the page scrolls itself while
+     you carry a card; holding a card over a week tab for about half a
+     second jumps to that week.
+   - flights, timed transport and stays sit where their booked dates
+     put them, so they don't drag or stretch here (stays get their own
+     editing in 4b-2).
+   It replaces the browser's built-in drag-and-drop on the calendar,
+   which can't tilt a card, didn't work on touch screens, and couldn't
+   scroll the page while carrying something. */
 
-function handleCalendarDragOver(event) {
-  if (!draggedIdeaId) return;
-  event.preventDefault();
-  event.currentTarget.classList.add("drag-over");
-}
+let calPress = null;
+let calDrag = null;
+let calStretch = null;
+let calPointer = { x: 0, y: 0 };
+let calAutoScrollRunning = false;
+let calSpringTab = null;
 
-function handleCalendarDragLeave(event) {
-  event.currentTarget.classList.remove("drag-over");
-}
-
-function handleCalendarDrop(event, tripId, dayKey, slotKey) {
-  event.preventDefault();
-  event.currentTarget.classList.remove("drag-over");
-  if (!draggedIdeaId) return;
-
-  const idea = getIdeas(tripId).find((i) => i.id === draggedIdeaId);
-  if (!idea) return;
-
-  const wasPlaced = !!idea.scheduled.date;
-  const wasAllDay = idea.scheduled.slot === "allday";
-  const droppingOnAllDay = slotKey === "allday";
-
-  // An already-placed All Day bar can only move to another All Day
-  // cell - dropping it onto a single slot doesn't mean anything and is
-  // ignored outright, matching the confirmed mockup.
-  if (wasPlaced && wasAllDay && !droppingOnAllDay) return;
-
-  if (wasPlaced && wasAllDay && droppingOnAllDay) {
-    // Moving an existing All Day bar to a new start day keeps its
-    // length, as long as the trip has enough days left from that point
-    // - otherwise this is a silent no-op. (Auto-shrink-to-fit instead
-    // of no-op is still an open question - see product-decisions.md.)
-    const trip = getActiveTrip();
-    const existingSpan = idea.scheduled.span || 1;
-    const range = scheduledDateRange(dayKey, existingSpan);
-    if (parseLocalDate(range[range.length - 1]) > parseLocalDate(trip.endDate)) return;
+// The calendar spot under the pointer: a day cell (by its data-day and
+// data-slot), Building blocks, or a week tab. Looks through everything
+// stacked under the pointer, since placed cards sit on top of cells.
+function calendarTargetAt(x, y) {
+  const stack = document.elementsFromPoint(x, y);
+  for (const el of stack) {
+    if (el.closest(".drag-ghost")) continue;
+    const tab = el.closest(".cal-week-tab");
+    if (tab) return { kind: "tab", el: tab, week: Number(tab.dataset.weekTab) };
+    if (el.closest(".calendar-sidebar")) return { kind: "sidebar", el: el.closest(".calendar-sidebar") };
+    if (el.matches(".cal-cell[data-day][data-slot]")) return { kind: "cell", el, day: el.dataset.day, slot: el.dataset.slot };
   }
-  // Any other case - a fresh sidebar card, a regular-slot placed card
-  // being moved to a new slot/day, or a placed card being moved onto
-  // All Day - always starts fresh at span 1. The overlap rules live in
-  // placeIdeaOnCalendar(), shared with the side panel's Day and Time
-  // of day controls.
-  placeIdeaOnCalendar(tripId, draggedIdeaId, dayKey, slotKey);
-  renderTabContent(getActiveTrip());
-  if (openIdeaId === draggedIdeaId) refreshIdeaPanel();
+  return null;
 }
 
-function handleSidebarDragOver(event) {
-  if (!draggedIdeaId) return;
+function isLockedOnCalendar(idea) {
+  return AUTO_SCHEDULE_TYPES.includes(idea.activityType) && !!computeAutoSchedule(idea);
+}
+
+function calPointerDown(event, ideaId) {
+  if (event.button > 0 || calDrag || calStretch) return;
+  if (event.target.closest(".stretch-handle, button, a, input")) return;
+  calPress = { card: event.currentTarget, id: ideaId, x: event.clientX, y: event.clientY, touch: event.pointerType === "touch", holdTimer: null };
+  if (calPress.touch) {
+    const press = calPress;
+    press.holdTimer = setTimeout(() => { if (calPress === press) startCalDrag(); }, TOUCH_HOLD_MS);
+  }
+}
+
+function calCardKey(event, ideaId) {
+  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openCalendarCard(null, ideaId); }
+}
+
+function startCalDrag() {
+  const press = calPress;
+  calPress = null;
+  const trip = getActiveTrip();
+  const idea = trip && getIdeas(trip.id).find((i) => i.id === press.id);
+  if (!idea || isLockedOnCalendar(idea)) return;
+  const card = press.card;
+  const rect = card.getBoundingClientRect();
+  card.style.width = `${rect.width}px`;
+  card.style.height = `${rect.height}px`;
+  card.classList.add("drag-ghost");
+  document.body.appendChild(card);
+  document.body.classList.add("is-dragging-card");
+  calDrag = {
+    card, id: press.id, grabX: press.x - rect.left, grabY: press.y - rect.top, x: rect.left, y: rect.top,
+    lastX: press.x, vx: 0, rot: 0, rotV: 0, scale: 1, scaleV: 0, dropping: false, target: null, home: rect
+  };
+  requestAnimationFrame(calDragTick);
+  startCalAutoScroll();
+}
+
+function calDragTick() {
+  const d = calDrag;
+  if (!d) return;
+  if (dragSpringStep(d)) return finishCalDrag();
+  d.card.style.transform = `translate3d(${d.x}px, ${d.y}px, 0) rotate(${d.rot}deg) scale(${d.scale})`;
+  requestAnimationFrame(calDragTick);
+}
+
+// Lights up the cell the card would land in (or Building blocks), and
+// springs to a week when a card is held over its tab.
+function updateCalDragTarget() {
+  const d = calDrag;
+  const t = calendarTargetAt(calPointer.x, calPointer.y);
+  document.querySelectorAll(".drop-hot").forEach((el) => el.classList.remove("drop-hot"));
+  d.target = null;
+  if (t && t.kind === "cell" && t.slot !== "lodging") { t.el.classList.add("drop-hot"); d.target = t; }
+  if (t && t.kind === "sidebar") { t.el.classList.add("drop-hot"); d.target = t; }
+  springWeekTab(t && t.kind === "tab" ? t : null);
+}
+
+function springWeekTab(t) {
+  if (calSpringTab && (!t || calSpringTab.week !== t.week)) {
+    clearTimeout(calSpringTab.timer);
+    calSpringTab.el.classList.remove("is-springing");
+    calSpringTab = null;
+  }
+  if (t && !calSpringTab) {
+    t.el.classList.add("is-springing");
+    calSpringTab = { week: t.week, el: t.el, timer: setTimeout(() => {
+      t.el.classList.remove("is-springing");
+      jumpToCalendarWeek(t.week);
+      calSpringTab = null;
+    }, 550) };
+  }
+}
+
+function endCalDrag() {
+  const d = calDrag;
+  springWeekTab(null);
+  // Settle into the cell it's dropping into, or float back home.
+  const r = d.target ? d.target.el.getBoundingClientRect() : d.home;
+  d.toX = r.left + (d.target && d.target.kind === "cell" ? 2 : 0);
+  d.toY = r.top + (d.target && d.target.kind === "cell" ? 2 : 0);
+  d.dropping = true;
+}
+
+function finishCalDrag() {
+  const d = calDrag;
+  calDrag = null;
+  stopCalAutoScroll();
+  document.body.classList.remove("is-dragging-card");
+  document.querySelectorAll(".drop-hot").forEach((el) => el.classList.remove("drop-hot"));
+  d.card.remove();
+  const trip = getActiveTrip();
+  if (d.target) calendarDrop(trip, d.id, d.target);
+  renderTabContent(trip);
+  if (openIdeaId === d.id) refreshIdeaPanel();
+}
+
+// What a drop does. The overlap rules are placeIdeaOnCalendar()'s.
+function calendarDrop(trip, ideaId, target) {
+  const idea = getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea) return;
+  if (target.kind === "sidebar") {
+    if (idea.scheduled && idea.scheduled.date) unscheduleIdea(trip.id, ideaId);
+    return;
+  }
+  // Flights, transport and stays go where their dates say, so a drop
+  // can't place them; say what will.
+  if (AUTO_SCHEDULE_TYPES.includes(idea.activityType)) {
+    showToast(idea.activityType === "lodging"
+      ? "Stays go on the calendar from their check-in and check-out dates. Click the card to add them."
+      : "Flights and transport go on the calendar from their departure date and time. Click the card to add them.");
+    return;
+  }
+  placeIdeaOnCalendar(trip.id, ideaId, target.day, target.slot);
+}
+
+/* Stretching by the edge */
+function calStretchDown(event, ideaId) {
+  event.stopPropagation();
   event.preventDefault();
-  event.currentTarget.classList.add("drag-over");
+  const trip = getActiveTrip();
+  const idea = trip && getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea || !idea.scheduled.date) return;
+  const allday = idea.scheduled.slot === "allday";
+  calStretch = {
+    id: ideaId, allday, startDay: idea.scheduled.date,
+    startRow: allday ? 0 : REGULAR_SLOT_KEYS.indexOf(idea.scheduled.slot),
+    span0: idea.scheduled.span || 1, span: idea.scheduled.span || 1, tripEnd: trip.endDate
+  };
+  calPointer = { x: event.clientX, y: event.clientY };
+  document.body.classList.add(allday ? "is-stretching-x" : "is-stretching-y");
+  const card = event.target.closest(".cal-placed-card");
+  if (card) card.classList.add("is-stretching");
+  showStretchPreview();
+  startCalAutoScroll();
 }
 
-function handleSidebarDragLeave(event) {
-  event.currentTarget.classList.remove("drag-over");
+function updateCalStretch() {
+  const s = calStretch;
+  const t = calendarTargetAt(calPointer.x, calPointer.y);
+  if (t && t.kind === "cell") {
+    if (s.allday) {
+      if (t.day >= s.startDay && t.day <= s.tripEnd) s.span = daysBetweenDates(s.startDay, t.day) + 1;
+    } else if (t.day === s.startDay && REGULAR_SLOT_KEYS.includes(t.slot)) {
+      const row = REGULAR_SLOT_KEYS.indexOf(t.slot);
+      if (row >= s.startRow) s.span = row - s.startRow + 1;
+    }
+  }
+  showStretchPreview();
 }
 
-function handleSidebarDrop(event, tripId) {
-  event.preventDefault();
-  event.currentTarget.classList.remove("drag-over");
-  if (!draggedIdeaId) return;
-  unscheduleIdea(tripId, draggedIdeaId);
-  renderTabContent(getActiveTrip());
+// Outlines the cells the card will cover when you let go.
+function showStretchPreview() {
+  const s = calStretch;
+  document.querySelectorAll(".stretch-preview").forEach((el) => el.classList.remove("stretch-preview"));
+  if (s.allday) {
+    scheduledDateRange(s.startDay, s.span).forEach((day) => {
+      document.querySelectorAll(`.cal-cell[data-slot="allday"][data-day="${day}"]`).forEach((el) => el.classList.add("stretch-preview"));
+    });
+  } else {
+    for (let r = s.startRow; r < s.startRow + s.span; r++) {
+      document.querySelectorAll(`.cal-cell[data-slot="${REGULAR_SLOT_KEYS[r]}"][data-day="${s.startDay}"]`).forEach((el) => el.classList.add("stretch-preview"));
+    }
+  }
 }
 
+function endCalStretch() {
+  const s = calStretch;
+  calStretch = null;
+  stopCalAutoScroll();
+  document.body.classList.remove("is-stretching-x", "is-stretching-y");
+  document.querySelectorAll(".stretch-preview").forEach((el) => el.classList.remove("stretch-preview"));
+  const trip = getActiveTrip();
+  if (s.span !== s.span0) {
+    // Same overlap rules as everywhere else: a partly covered card goes
+    // back to Building blocks; an identical footprint stacks.
+    if (s.allday) {
+      evictOverlappingAllDayIdeas(trip.id, s.id, scheduledDateRange(s.startDay, s.span));
+      scheduleIdea(trip.id, s.id, { date: s.startDay, slot: "allday", span: s.span });
+    } else {
+      const rows = [];
+      for (let r = s.startRow; r < s.startRow + s.span; r++) rows.push(r);
+      evictOverlappingRegularSlotIdeas(trip.id, s.id, s.startDay, rows);
+      scheduleIdea(trip.id, s.id, { date: s.startDay, slot: REGULAR_SLOT_KEYS[s.startRow], span: s.span });
+    }
+  }
+  renderTabContent(trip);
+  if (openIdeaId === s.id) refreshIdeaPanel();
+}
+
+/* Auto-scroll: carry a card near the top or bottom of the screen (or
+   the sides of the calendar) and it scrolls, faster the closer you get. */
+function startCalAutoScroll() {
+  if (calAutoScrollRunning) return;
+  calAutoScrollRunning = true;
+  requestAnimationFrame(calAutoScrollTick);
+}
+function stopCalAutoScroll() { calAutoScrollRunning = false; }
+
+function calAutoScrollTick() {
+  if (!calAutoScrollRunning) return;
+  const edge = 70;
+  const tabs = document.querySelector(".cal-week-tabs");
+  const top = tabs ? tabs.getBoundingClientRect().bottom : 0;
+  const bottom = window.innerHeight - (document.querySelector(".tab-bar") ? 60 : 0);
+  let dy = 0;
+  // Over the week tabs or the header, don't scroll: that's where you
+  // hold a card to jump to a week, and the two would fight.
+  if (calPointer.y < top) dy = 0;
+  else if (calPointer.y < top + edge) dy = -Math.ceil((top + edge - calPointer.y) / 6);
+  else if (calPointer.y > bottom - edge) dy = Math.ceil((calPointer.y - (bottom - edge)) / 6);
+  if (dy) window.scrollBy(0, Math.max(-24, Math.min(24, dy)));
+  const wrap = document.querySelector(".calendar-grid-wrap");
+  if (wrap && wrap.scrollWidth > wrap.clientWidth) {
+    const b = wrap.getBoundingClientRect();
+    let dx = 0;
+    if (calPointer.x < b.left + 40) dx = -12; else if (calPointer.x > b.right - 40) dx = 12;
+    if (dx) wrap.scrollLeft += dx;
+  }
+  if (dy || calDrag || calStretch) {
+    if (calDrag && !calDrag.dropping) updateCalDragTarget();
+    else if (calStretch) updateCalStretch();
+  }
+  requestAnimationFrame(calAutoScrollTick);
+}
+
+document.addEventListener("pointermove", (event) => {
+  calPointer = { x: event.clientX, y: event.clientY };
+  if (calPress && !calDrag) {
+    const moved = Math.hypot(event.clientX - calPress.x, event.clientY - calPress.y);
+    if (calPress.touch) { if (moved > 8) { clearTimeout(calPress.holdTimer); calPress = null; } }
+    else if (moved > DRAG_START_PX) startCalDrag();
+  }
+  if (calDrag && !calDrag.dropping) {
+    calDrag.x = event.clientX - calDrag.grabX;
+    calDrag.y = event.clientY - calDrag.grabY;
+    calDrag.vx = event.clientX - calDrag.lastX;
+    calDrag.lastX = event.clientX;
+    updateCalDragTarget();
+  }
+  if (calStretch) updateCalStretch();
+});
+
+document.addEventListener("pointerup", () => {
+  if (calStretch) return endCalStretch();
+  if (calDrag) { if (!calDrag.dropping) endCalDrag(); return; }
+  if (calPress) {
+    clearTimeout(calPress.holdTimer);
+    const id = calPress.id;
+    calPress = null;
+    openCalendarCard(null, id);
+  }
+});
+
+document.addEventListener("pointercancel", () => {
+  if (calPress) { clearTimeout(calPress.holdTimer); calPress = null; }
+  if (calStretch) endCalStretch();
+  if (calDrag && !calDrag.dropping) endCalDrag();
+});
+
+document.addEventListener("touchmove", (event) => {
+  if (calDrag || calStretch) event.preventDefault();
+}, { passive: false });
+
+/* ---- Length in the side panel ---- */
+// One step longer or shorter, for the panel's Length - and + (the same
+// result as stretching the card's edge by one cell).
 function handleExtendScheduled(tripId, ideaId) {
   const idea = getIdeas(tripId).find((i) => i.id === ideaId);
   const trip = getActiveTrip();
