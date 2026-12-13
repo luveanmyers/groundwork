@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SetOut — Home options (round 2)</title>
+<!--
+  Round 2, Home (LUV-22, 2026-12-13). Three ways to lay out the first
+  screen, each on the laptop and the phone, in the locked look (D on the
+  laptop, B's clean tokens on the phone) with the locked dotted-S logo.
+  Each option can be seen in three states: before the trip, during it,
+  and with no trips at all. Today's Home (a "Continue" banner over four
+  tiles, two of them "coming soon") is what these replace.
+  Everything shown comes from data the app already saves, so no option
+  needs a schema change. Nothing here is saved; taps show a note.
+  Built by tools/home_build.py from tools/home_tpl.html.
+-->
+<style>
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-font-smoothing: antialiased; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink); line-height: 1.35; min-height: 100vh;
+  --canvas:
+    radial-gradient(1100px 650px at 5% -5%, #FFE9D6 0%, transparent 60%),
+    radial-gradient(900px 650px at 100% 5%, #FFD9DE 0%, transparent 55%),
+    radial-gradient(1000px 800px at 90% 80%, #F1D9F6 0%, transparent 60%),
+    radial-gradient(900px 800px at 0% 95%, #E6DEFC 0%, transparent 60%),
+    linear-gradient(165deg, #FFF6EF 0%, #FFEAE7 38%, #F8E3F3 68%, #ECE7FD 100%);
+  --ink: #1A1420; --ink-soft: #6E6676; --hair: #F0EBF0;
+  --shadow: 0 0 0 1px rgba(80,30,60,.03), 0 1px 2px rgba(80,30,60,.05), 0 6px 12px -2px rgba(120,50,90,.07), 0 22px 40px -16px rgba(120,50,90,.18);
+  --shadow-lift: 0 34px 60px -24px rgba(146,52,108,.45), 0 12px 22px -12px rgba(146,52,108,.3);
+  --brand-grad: linear-gradient(110deg, #9A5BE0 0%, #EC5D8C 55%, #FF8E6E 100%);
+  --btn-shadow: 0 10px 22px -10px rgba(60,40,130,.6);
+  --hero-bg: linear-gradient(135deg, #10173A 0%, #222C70 22%, #4E3A9A 40%, #A2448A 55%, #E8687A 64%, #FF9473 76%, #FFB08A 100%);
+  --past-bg: linear-gradient(135deg, #3A3550 0%, #5B5070 50%, #8C7486 100%);
+  --cat-shadow: 0 6px 12px -6px rgba(120,40,90,.5), inset 0 1px 0 rgba(255,255,255,.35);
+  --c-land: linear-gradient(140deg,#5FCB9A,#2E9C8A); --c-water: linear-gradient(140deg,#6CB8FF,#4A7BF0);
+  --c-food: linear-gradient(140deg,#FFB25E,#F2736A); --c-stay: linear-gradient(140deg,#8C8CF7,#5E5BD8);
+  --c-move: linear-gradient(140deg,#4FC6D8,#3A8FC4); --c-hist: linear-gradient(140deg,#B892FF,#7D5CE8);
+  --urgent-bg: #FFECEE; --urgent-ink: #C8243F; --need-bg: #FFF2DE; --need-ink: #A85A06;
+  --track: #F3ECF1;
+  background: var(--canvas);
+}
+.page { max-width: 1240px; margin: 0 auto; padding: 0 28px 120px; }
+
+/* Review chrome (not part of the design) */
+.switcher { position: sticky; top: 0; z-index: 50; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 12px 28px; margin: 0 -28px 8px; background: rgba(255,255,255,.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(0,0,0,.06); font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; color: #222; }
+.switcher b { margin: 0 4px 0 6px; }
+.switcher button { font: inherit; border: 1px solid rgba(0,0,0,.12); background: #fff; color: #222; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.switcher button.on { background: #111; color: #fff; border-color: #111; }
+.switcher .sep { width: 1px; height: 22px; background: rgba(0,0,0,.12); margin: 0 6px; }
+.brief { font-size: 14px; line-height: 1.5; color: #333; max-width: 900px; margin: 18px 0 6px; background: rgba(255,255,255,.85); border-radius: 14px; padding: 14px 18px; }
+.brief b { color: #111; }
+.screen-label { display: inline-block; margin: 34px 0 12px; padding: 6px 12px; border-radius: 999px; font: 600 11px/1 -apple-system, "Inter", sans-serif;
+  letter-spacing: .08em; text-transform: uppercase; background: #1A1420; color: #fff; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: .25s; z-index: 99;
+  background: #1A1420; color: #fff; font-size: 14px; font-weight: 600; padding: 11px 18px; border-radius: 999px; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Shared pieces */
+.card { background: #fff; border: 1px solid rgba(80,30,60,.05); border-radius: 20px; box-shadow: var(--shadow); position: relative; }
+.muted { color: var(--ink-soft); } .num { font-variant-numeric: tabular-nums; }
+.ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.cat { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; color: #fff; box-shadow: var(--cat-shadow); }
+.c-land { background: var(--c-land); } .c-water { background: var(--c-water); } .c-food { background: var(--c-food); }
+.c-stay { background: var(--c-stay); } .c-move { background: var(--c-move); } .c-hist { background: var(--c-hist); }
+.badge { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 650; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.b-urgent { background: var(--urgent-bg); color: var(--urgent-ink); } .b-need { background: var(--need-bg); color: var(--need-ink); }
+.tap { cursor: pointer; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .25s; }
+.tap:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+
+/* Laptop frame */
+.desk { border-radius: 26px; padding: 0 30px 34px; background: var(--canvas); box-shadow: 0 0 0 1px rgba(80,30,60,.06), 0 30px 60px -30px rgba(120,50,90,.35); min-height: 560px; }
+.appbar { display: flex; align-items: center; gap: 14px; padding: 22px 0 18px; }
+.appbar .logo { height: 26px; cursor: pointer; } .appbar .logo svg { height: 100%; width: auto; display: block; }
+.who { margin-left: auto; display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 5px 6px 5px 12px; border-radius: 999px; background: rgba(255,255,255,.6); }
+.sync { font-size: 12.5px; font-weight: 600; color: #12804B; display: flex; align-items: center; gap: 6px; }
+.sync::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2DB36F; }
+.avs { display: flex; } .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; border: 2px solid #fff; }
+.av + .av { margin-left: -8px; } .av-l { background: linear-gradient(135deg,#FF9A7B,#E5589E); } .av-d { background: linear-gradient(135deg,#6AA8FF,#7B6CF0); }
+.btn { font: inherit; font-size: 14px; font-weight: 700; padding: 10px 18px; border-radius: 999px; color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); border: 0; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.btn-ghost { font: inherit; font-size: 14px; font-weight: 650; padding: 9px 16px; border-radius: 999px; background: rgba(255,255,255,.7); color: var(--ink); border: 1px solid rgba(80,30,60,.08); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+
+/* Hero */
+.hero { overflow: hidden; color: #fff; background: var(--hero-bg); border: 1px solid rgba(255,255,255,.25); padding: 28px 30px; display: flex; flex-direction: column; min-height: 360px; }
+.hero .eyebrow { font-size: 13px; font-weight: 650; letter-spacing: .02em; opacity: .9; position: relative; z-index: 2; }
+.hero h1 { font-size: 46px; line-height: 1.02; letter-spacing: -.035em; font-weight: 800; margin-top: 8px; position: relative; z-index: 2; }
+.hero .dates { margin-top: 8px; font-size: 16px; opacity: .9; position: relative; z-index: 2; }
+.hero .count { margin-top: auto; display: flex; align-items: flex-end; gap: 28px; position: relative; z-index: 2; padding-top: 26px; }
+.hero .count .big { font-size: 64px; font-weight: 800; letter-spacing: -.04em; line-height: .9; text-shadow: 0 2px 18px rgba(20,16,60,.3); }
+.hero .count .mid { font-size: 40px; }
+.hero .count .lab { font-size: 13px; margin-top: 6px; text-shadow: 0 1px 8px rgba(20,16,60,.45); }
+.hero .stops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; position: relative; z-index: 2; }
+.hero .stop { font-size: 12.5px; font-weight: 650; padding: 6px 11px; border-radius: 999px; background: rgba(22,18,64,.42); color: #fff; backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.hero .stop.here { background: #fff; color: #2A1E5C; }
+.hero .waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 78%; pointer-events: none; }
+.hero .route { position: absolute; top: 22px; right: 22px; width: 260px; height: 150px; pointer-events: none; overflow: visible; }
+.hero .nowbox { position: relative; z-index: 2; margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 24px; }
+.hero .nowcell { border-radius: 16px; padding: 13px 15px; background: rgba(22,18,64,.42); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.hero .nowcell .k { font-size: 11px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.hero .nowcell .t { font-size: 17px; font-weight: 750; margin-top: 4px; } .hero .nowcell .s { font-size: 13px; opacity: .85; margin-top: 2px; }
+.hero.empty { min-height: 300px; justify-content: center; }
+.hero.empty h1 { font-size: 38px; }
+.hero.empty .acts { display: flex; gap: 10px; margin-top: 18px; position: relative; z-index: 2; }
+/* On the sky, the main button is solid white so it can't blend in. */
+.hero.empty .btn { background: #fff; color: #2A1E5C; }
+.hero.empty .btn-ghost { background: rgba(255,255,255,.18); color: #fff; border-color: rgba(255,255,255,.3); }
+.hero .acct { font-size: 13px; opacity: .85; margin-top: 10px; position: relative; z-index: 2; max-width: 440px; }
+
+/* Side panels */
+.grid1 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 22px; }
+.side { display: grid; gap: 16px; align-content: start; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tile { padding: 15px 16px; } .tile .k { font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+.tile .l { font-size: 12px; color: var(--ink-soft); display: flex; align-items: center; gap: 6px; }
+.tile .l i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.panel { padding: 18px; }
+.panel h3 { font-size: 15px; font-weight: 750; display: flex; justify-content: space-between; align-items: center; }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+.row + .row { border-top: 1px solid var(--hair); }
+.row .t { font-weight: 650; font-size: 14px; } .row .s { font-size: 12.5px; color: var(--ink-soft); } .row .end { margin-left: auto; }
+.progress { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; margin-top: 10px; }
+.progress i { display: block; height: 100%; border-radius: 99px; background: var(--brand-grad); }
+
+/* Trip cards */
+.sec-h { display: flex; align-items: baseline; gap: 10px; margin: 28px 0 12px; }
+.sec-h h2 { font-size: 19px; font-weight: 800; letter-spacing: -.02em; } .sec-h .muted { font-size: 13px; }
+.trips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.tcard { overflow: hidden; padding: 0; }
+.tcard .sky { height: 92px; background: var(--hero-bg); position: relative; overflow: hidden; }
+.tcard .sky.past { background: var(--past-bg); } .tcard .sky.nodate { background: linear-gradient(135deg, #E9DDFB, #FBDDE8 60%, #FFE6D8); }
+.tcard .sky svg { position: absolute; inset: auto 0 0 0; width: 100%; height: 70%; }
+.tcard .body { padding: 13px 15px 15px; }
+.tcard .n { font-weight: 750; font-size: 16px; letter-spacing: -.01em; } .tcard .d { font-size: 12.5px; color: var(--ink-soft); margin-top: 3px; }
+.tcard .pill { position: absolute; top: 10px; left: 10px; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: rgba(22,18,64,.42); color: #fff; backdrop-filter: blur(8px); }
+.tcard .nodate .pill { background: rgba(255,255,255,.75); color: #5A3596; }
+.newcard { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 160px; border: 1.5px dashed rgba(154,91,224,.35); background: rgba(255,255,255,.45); box-shadow: none; color: #6B3FB8; font-weight: 700; font-size: 14px; }
+.newcard .plus { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); }
+
+/* Option 2: switcher */
+.tswitch { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; z-index: 3; }
+.tswitch .chev { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.2); margin-top: 6px; }
+.menu { position: absolute; top: 104px; left: 30px; z-index: 10; width: 300px; padding: 8px; display: none; color: var(--ink); }
+.menu.open { display: block; }
+.menu .mi { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; cursor: pointer; }
+.menu .mi:hover { background: #F7F2F6; }
+.menu .sw { width: 34px; height: 34px; border-radius: 10px; background: var(--hero-bg); flex: none; }
+.menu .sw.past { background: var(--past-bg); } .menu .sw.nodate { background: linear-gradient(135deg, #E9DDFB, #FFE6D8); }
+.menu .mi .t { font-weight: 650; font-size: 14px; } .menu .mi .s { font-size: 12px; color: var(--ink-soft); }
+.menu .mi.on { background: #F4EEFB; } .menu hr { border: 0; border-top: 1px solid var(--hair); margin: 6px 4px; }
+.menu .mi.add .sw { background: var(--brand-grad); display: grid; place-items: center; color: #fff; }
+.jump { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 22px; }
+.jump .card { padding: 16px; display: flex; gap: 12px; align-items: center; }
+.jump .t { font-weight: 700; font-size: 15px; } .jump .s { font-size: 12.5px; color: var(--ink-soft); }
+
+/* Option 3: gallery */
+.gal-h { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 16px; }
+.gal-h h2 { font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+.gbig { display: grid; grid-template-columns: 1fr; }
+.gbig .hero { min-height: 300px; }
+.hero .tag { position: absolute; z-index: 2; right: 30px; bottom: 28px; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.92); color: #2A1E5C; display: flex; align-items: center; gap: 6px; }
+.gbig .hero .route { right: 30px; }
+.trips.three { grid-template-columns: repeat(3, 1fr); }
+
+/* Phone frame: B's clean tokens with the midnight-weighted accent (locked) */
+.phones { display: flex; gap: 34px; flex-wrap: wrap; align-items: flex-start; }
+.phone { width: 390px; height: 800px; border-radius: 52px; padding: 12px; background: #0C0E14; box-shadow: 0 40px 70px -30px rgba(40,20,60,.55); flex: none; }
+.scr { width: 100%; height: 100%; border-radius: 42px; overflow: hidden auto; position: relative; scrollbar-width: none;
+  background: linear-gradient(180deg, #FFFFFF 0px, #F3F4F7 380px, #EEF0F4 100%);
+  --ink: #0C0E14; --ink-soft: #6B7180; --hair: #EDEEF2;
+  --shadow: 0 0 0 1px rgba(12,14,20,.03), 0 1px 2px rgba(12,14,20,.05), 0 6px 12px -2px rgba(12,14,20,.06), 0 18px 34px -16px rgba(12,14,20,.14);
+  --brand-grad: linear-gradient(110deg, #26306F 0%, #9A5F86 100%);
+  --btn-shadow: 0 8px 18px -8px rgba(40,40,120,.6);
+  --hero-bg: radial-gradient(320px 200px at 100% 100%, rgba(255,150,120,.5), transparent 70%), linear-gradient(160deg, #10173A 0%, #20296A 50%, #4A3793 80%, #8E3F86 100%);
+  --track: #ECEEF3; color: var(--ink); }
+.scr::-webkit-scrollbar { display: none; }
+.sbar { height: 50px; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 30px 6px; font-size: 15px; font-weight: 650; }
+.pbar { display: flex; align-items: center; padding: 8px 18px 10px; }
+.pbar .logo { height: 21px; } .pbar .logo svg { height: 100%; width: auto; display: block; }
+.pbar .who { padding: 3px; background: transparent; gap: 6px; } .pbar .av { width: 30px; height: 30px; }
+.pbody { padding: 0 16px 40px; display: grid; gap: 14px; align-content: start; }
+.scr .hero { min-height: 0; padding: 20px; border-radius: 22px; }
+.scr .hero h1 { font-size: 34px; } .scr .hero .dates { font-size: 14px; }
+.scr .hero .count .big { font-size: 46px; } .scr .hero .count .mid { font-size: 30px; } .scr .hero .count { gap: 20px; }
+/* No room for the route map beside a phone-width title; the stop
+   chips already name the places. */
+.scr .hero .route { display: none; }
+.scr .hero .nowbox { grid-template-columns: 1fr; gap: 8px; }
+.scr .hero .nowcell .t { font-size: 15px; }
+.scr .panel { padding: 15px 16px; border-radius: 18px; }
+.scr .tile { border-radius: 16px; padding: 12px 13px; } .scr .tile .k { font-size: 24px; }
+.scr .sec-h { margin: 8px 2px 0; } .scr .sec-h h2 { font-size: 17px; }
+.plist { display: grid; gap: 10px; }
+.plist .card { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 16px; }
+.plist .sw { width: 52px; height: 52px; border-radius: 13px; background: var(--hero-bg); flex: none; }
+.plist .sw.past { background: var(--past-bg); } .plist .sw.nodate { background: linear-gradient(135deg, #E9DDFB, #FBDDE8 60%, #FFE6D8); }
+.plist .n { font-weight: 700; font-size: 15px; } .plist .d { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+.plist .chev { margin-left: auto; color: var(--ink-soft); }
+.plist .newrow { border: 1.5px dashed rgba(38,48,111,.25); background: rgba(255,255,255,.6); box-shadow: none; color: #26306F; font-weight: 700; }
+.plist .newrow .sw { background: var(--brand-grad); display: grid; place-items: center; color: #fff; width: 40px; height: 40px; border-radius: 12px; }
+.scr .menu { top: 160px; left: 16px; width: 310px; }
+.scr .jump { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 0; }
+.scr .jump .card { padding: 12px; border-radius: 16px; }
+.scr .hero .tag { position: relative; right: auto; bottom: auto; align-self: flex-start; margin-top: 14px; }
+.scr .gal-h h2 { font-size: 26px; } .scr .gal-h { margin: 0 2px; }
+.note { font-size: 13px; color: #6E6676; max-width: 340px; line-height: 1.5; }
+.note b { color: #1A1420; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="switcher">
+    <b>Option</b><button data-opt="1" class="on">1 · Next trip + shelf</button><button data-opt="2">2 · The trip is Home</button><button data-opt="3">3 · Trip gallery</button>
+    <span class="sep"></span>
+    <b>State</b><button data-state="before" class="on">Before the trip</button><button data-state="during">During the trip</button><button data-state="none">No trips</button>
+  </div>
+  <div class="brief" id="brief"></div>
+  <div class="screen-label">Laptop</div>
+  <div id="desk"></div>
+  <div class="screen-label">Phone</div>
+  <div class="phones"><div class="phone"><div class="scr" id="phone"></div></div><div class="note" id="pnote"></div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"/><path d="M6 15V10h12v5"/><path d="M9 10V7h6v3"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 4 0V3"/><path d="M9 3v18"/><path d="M17 3c-2 2-2 6 0 8v10"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
+</svg>
+
+<script>
+const LOGO = `{{LOCKUP}}`;
+const ICON = `{{ICON}}`;
+
+/* Sample data: what the app already stores, summarised. Real numbers
+   would be counted from the trip's ideas, dayLocations and packing. */
+const SCOT = { name: "Scotland", dates: "Tue 6 – Sun 18 July 2027", len: "13 days", days: 205,
+  stops: ["Edinburgh", "Glencoe", "Fort William", "Isle of Skye", "Inverness"],
+  ideas: 24, plan: 9, booked: 6, pack: [25, 40],
+  book: [["c-move","i-ferry","Mallaig → Armadale ferry","Car spaces sell out in spring","b-urgent","Urgent"],
+         ["c-food","i-fork","The Three Chimneys","Isle of Skye · dinner","b-need","Reserve"],
+         ["c-stay","i-bed","Portree, 3 nights","No lodging chosen yet","b-need","Reserve"]] };
+const OTHERS = [{ name: "South Africa", d: "Oct 2026 · 11 days", kind: "past", pill: "Past" },
+                { name: "Lisbon", d: "No dates yet · 7 ideas", kind: "nodate", pill: "Someday" }];
+const NOW = { day: 8, of: 13, here: "Isle of Skye", next: ["Up next · 10:30", "Fairy Pools", "Glenbrittle · 35 min drive"], tonight: ["Tonight", "Cuillin Hills Hotel", "Portree · check-in from 15:00"] };
+
+let opt = "1", st = "before", menuOpen = false;
+const $ = (s) => document.querySelector(s);
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("show"), 1700); }
+const ico = (id, sz) => `<svg class="ico" ${sz ? `style="width:${sz}px;height:${sz}px"` : ""}><use href="#${id}"/></svg>`;
+
+const WAVES = `<svg class="waves" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice">
+  <path d="M0 210 C120 170 210 190 300 150 C390 112 470 160 560 128 C610 112 650 118 680 112 L680 300 L0 300Z" fill="rgba(255,255,255,.14)"/>
+  <path d="M0 245 C140 205 240 232 340 196 C430 166 520 204 600 182 C640 172 665 176 680 172 L680 300 L0 300Z" fill="rgba(255,255,255,.2)"/>
+  <path d="M0 278 C150 252 270 268 380 242 C470 222 560 240 680 226 L680 300 L0 300Z" fill="rgba(255,255,255,.28)"/></svg>`;
+const MINIWAVES = `<svg viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M0 30 C20 22 35 28 50 20 C65 13 80 20 100 15 L100 60 L0 60Z" fill="rgba(255,255,255,.16)"/><path d="M0 44 C22 38 40 42 58 36 C74 31 88 35 100 33 L100 60 L0 60Z" fill="rgba(255,255,255,.24)"/></svg>`;
+function route(here) {
+  const pts = [[30,122,"EDI"],[57,74,"GLENCOE"],[100,42,"FORT WILLIAM"],[145,30,"SKYE"],[222,40,"INV"]];
+  const lab = { EDI: [44,136,""], GLENCOE: [49,78,"end"], "FORT WILLIAM": [30,24,""], SKYE: [132,16,""], INV: [206,66,""] };
+  return `<svg class="route" viewBox="0 0 260 150"><defs><filter id="gl${Math.random().toString(36).slice(2,6)}"/></defs>
+    <path d="M30 122 C 60 50, 130 14, 222 40" stroke="#FFE3C8" stroke-width="2.5" fill="none" stroke-dasharray="2 8" stroke-linecap="round"/>
+    ${pts.map(([x,y,n],i) => { const end = i === 0 || i === 4; const on = here && n === "SKYE";
+      return `${end || on ? `<circle cx="${x}" cy="${y}" r="11" fill="${on ? "#fff" : "#FFD2B0"}" opacity="${on ? .35 : .55}"/>` : ""}<circle cx="${x}" cy="${y}" r="${end || on ? 5 : 4}" fill="#fff"/>`; }).join("")}
+    <g font-family="-apple-system, Inter, sans-serif" font-size="10" font-weight="700" letter-spacing="1" fill="rgba(255,255,255,.88)">
+    ${pts.map(([,, n]) => `<text x="${lab[n][0]}" y="${lab[n][1]}" ${lab[n][2] ? `text-anchor="end"` : ""}>${n}</text>`).join("")}</g></svg>`;
+}
+
+/* ---- The hero, in each state ---- */
+function hero({ switcher = false, tag = false } = {}) {
+  if (st === "none") return `<div class="card hero empty">${WAVES}
+      <div class="eyebrow">No trips on this account</div><h1>Where to next?</h1>
+      <div class="acct">Signed in as <b>luvean@…</b>. Expecting trips? They may be on a different Google account.</div>
+      <div class="acts"><button class="btn" onclick="toast('Opens New trip')">${ico("i-plus",16)}Start a trip</button><button class="btn-ghost" onclick="toast('Switch Google account')">Switch account</button></div></div>`;
+  const title = switcher ? `<div class="tswitch" onclick="event.stopPropagation(); menuOpen = !menuOpen; draw()"><h1>${SCOT.name}</h1><span class="chev">${ico("i-down",18)}</span></div>` : `<h1>${SCOT.name}</h1>`;
+  if (st === "during") return `<div class="card hero ${switcher ? "" : "tap"}" ${switcher ? "" : `onclick="toast('Opens Scotland, on Today')"`}>${WAVES}${route(true)}
+      <div class="eyebrow">Day ${NOW.day} of ${NOW.of} · you &amp; Dave</div>${title}
+      <div class="dates num">Tue 13 July · ${NOW.here}</div>
+      <div class="nowbox"><div class="nowcell"><div class="k">${NOW.next[0]}</div><div class="t">${NOW.next[1]}</div><div class="s">${NOW.next[2]}</div></div>
+        <div class="nowcell"><div class="k">${NOW.tonight[0]}</div><div class="t">${NOW.tonight[1]}</div><div class="s">${NOW.tonight[2]}</div></div></div>
+      ${tag ? `<span class="tag">${ico("i-sun",15)}Open today</span>` : ""}</div>`;
+  return `<div class="card hero ${switcher ? "" : "tap"}" ${switcher ? "" : `onclick="toast('Opens Scotland')"`}>${WAVES}${route(false)}
+      <div class="eyebrow">Next trip · you &amp; Dave</div>${title}
+      <div class="dates num">${SCOT.dates} · ${SCOT.len}</div>
+      <div class="count"><div><div class="big num">${SCOT.days}</div><div class="lab">days to go</div></div>
+        <div><div class="big mid num">${SCOT.stops.length}</div><div class="lab">stops planned</div></div>
+        <div><div class="big mid num">${SCOT.book.length}</div><div class="lab">to book soon</div></div></div>
+      <div class="stops">${SCOT.stops.map((s) => `<span class="stop">${s}</span>`).join("")}</div>
+      ${tag ? `<span class="tag">Open trip ${ico("i-chev",15)}</span>` : ""}</div>`;
+}
+function bookPanel() {
+  return `<div class="card panel"><h3>Book soon <span class="badge b-urgent">${SCOT.book.length}</span></h3>
+    ${SCOT.book.map(([c,i,t,s,b,l]) => `<div class="row tap" style="border-radius:10px" onclick="toast('Opens ${t.replace(/'/g,"")} in the Ideas board')"><div class="cat ${c}">${ico(i)}</div><div><div class="t">${t}</div><div class="s">${s}</div></div><span class="badge ${b} end">${l}</span></div>`).join("")}</div>`;
+}
+function packPanel() {
+  const [a, b] = SCOT.pack;
+  return `<div class="card panel tap" onclick="toast('Opens Packing')"><h3>Packing <span class="muted num" style="font-size:12px;font-weight:600">${a} of ${b}</span></h3><div class="progress"><i style="width:${a/b*100}%"></i></div></div>`;
+}
+function tiles() {
+  return `<div class="tiles">${[["Ideas",SCOT.ideas,"var(--c-hist)"],["In the plan",SCOT.plan,"var(--c-water)"],["Booked",SCOT.booked,"var(--c-land)"]]
+    .map(([l,k,c]) => `<div class="card tile tap" onclick="toast('Opens the Ideas board')"><div class="k num">${k}</div><div class="l"><i style="background:${c}"></i>${l}</div></div>`).join("")}</div>`;
+}
+function tripCard(t) {
+  return `<div class="card tcard tap" onclick="toast('Opens ${t.name}')"><div class="sky ${t.kind}">${t.kind === "nodate" ? "" : MINIWAVES}<span class="pill">${t.pill}</span></div>
+    <div class="body"><div class="n">${t.name}</div><div class="d">${t.d}</div></div></div>`;
+}
+const newCard = `<div class="card newcard tap" onclick="toast('Opens New trip')"><span class="plus">${ico("i-plus",20)}</span>Start a new trip</div>`;
+function appbar() {
+  return `<div class="appbar"><div class="logo" onclick="toast('Home')">${LOGO}</div>
+    <div class="who" onclick="toast('Account and sync panel')"><span class="sync">Synced</span><div class="avs"><div class="av av-l">L</div><div class="av av-d">D</div></div></div></div>`;
+}
+function pbar() {
+  return `<div class="sbar"><span>9:41</span><span>●●● ▮</span></div><div class="pbar"><div class="logo" onclick="toast('Home')">${LOGO}</div>
+    <div class="who" onclick="toast('Account and sync panel')"><div class="avs"><div class="av av-l">L</div><div class="av av-d">D</div></div></div></div>`;
+}
+function plist(withSoonest) {
+  const all = (withSoonest ? [{ name: "Scotland", d: "6 – 18 July 2027", kind: "" }] : []).concat(OTHERS);
+  return `<div class="plist">${all.map((t) => `<div class="card tap" onclick="toast('Opens ${t.name}')"><div class="sw ${t.kind}"></div><div><div class="n">${t.name}</div><div class="d">${t.d}</div></div><span class="chev">${ico("i-chev")}</span></div>`).join("")}
+    <div class="card newrow tap" onclick="toast('Opens New trip')"><div class="sw">${ico("i-plus",18)}</div>Start a new trip</div></div>`;
+}
+function menu(phone) {
+  return `<div class="card menu ${menuOpen ? "open" : ""}" onclick="event.stopPropagation()">
+    <div class="mi on" onclick="menuOpen=false; draw()"><div class="sw"></div><div><div class="t">Scotland</div><div class="s">6 – 18 July 2027</div></div></div>
+    ${OTHERS.map((t) => `<div class="mi" onclick="menuOpen=false; draw(); toast('Switches Home to ${t.name}')"><div class="sw ${t.kind}"></div><div><div class="t">${t.name}</div><div class="s">${t.d}</div></div></div>`).join("")}
+    <hr><div class="mi add" onclick="menuOpen=false; draw(); toast('Opens New trip')"><div class="sw">${ico("i-plus",16)}</div><div class="t">Start a new trip</div></div></div>`;
+}
+function jump() {
+  if (st === "none") return "";
+  const items = [["i-bulb","Ideas board","24 ideas"],["i-cal","Calendar","13 days"],["i-bag","Packing","25 of 40"],["i-sun","Today", st === "during" ? "Day 8 · Skye" : "From 6 July"]];
+  return `<div class="jump">${items.map(([i,t,s]) => `<div class="card tap" onclick="toast('Opens ${t}')"><div class="cat" style="background:var(--brand-grad)">${ico(i)}</div><div><div class="t">${t}</div><div class="s">${s}</div></div></div>`).join("")}</div>`;
+}
+
+/* ---- Options ---- */
+const OPT = {
+  "1": {
+    brief: `<b>1 · Next trip + shelf.</b> The soonest trip gets the big night-to-dawn card with what needs doing (book soon, packing). Every other trip sits on a shelf below, with "Start a new trip" at the end. <b>Replaces:</b> today's four tiles and the separate My Trips screen; "Dashboard" stops being a "coming soon" tile because the hero <i>is</i> the dashboard.`,
+    pnote: `<b>Phone:</b> same order, stacked. The hero first, then Book soon, then your other trips as a list. During the trip, the hero swaps its countdown for Up next and Tonight, and tapping it opens straight to Today.`,
+    desk() {
+      if (st === "none") return `${appbar()}${hero()}`;
+      return `${appbar()}<div class="grid1">${hero()}<div class="side">${st === "during" ? "" : tiles()}${bookPanel()}${packPanel()}</div></div>
+        <div class="sec-h"><h2>Other trips</h2><span class="muted">${OTHERS.length}</span></div><div class="trips">${OTHERS.map(tripCard).join("")}${newCard}</div>`;
+    },
+    phone() {
+      if (st === "none") return `${pbar()}<div class="pbody">${hero()}</div>`;
+      return `${pbar()}<div class="pbody">${hero()}${st === "during" ? "" : bookPanel()}${st === "during" ? bookPanel() : packPanel()}<div class="sec-h"><h2>Other trips</h2></div>${plist(false)}</div>`;
+    } },
+  "2": {
+    brief: `<b>2 · The trip is Home.</b> Home <i>is</i> the trip you're working on, with big shortcuts into each part of it. Other trips live behind the trip name: tap "Scotland ▾" to switch or start a new one. <b>Simplest day to day</b>, since you mostly work on one trip, but other trips are one tap more hidden. <b>Replaces:</b> the four tiles and My Trips.`,
+    pnote: `<b>Phone:</b> the same. The trip name is the switcher; shortcuts sit in a 2×2 under the hero. During the trip, "Today" is the shortcut that matters.`,
+    desk() {
+      if (st === "none") return `${appbar()}${hero()}`;
+      return `${appbar()}<div style="position:relative">${hero({ switcher: true })}${menu()}</div>${jump()}
+        <div class="grid1" style="grid-template-columns:1.3fr 1fr;margin-top:16px">${bookPanel()}<div class="side">${st === "during" ? "" : tiles()}</div></div>`;
+    },
+    phone() {
+      if (st === "none") return `${pbar()}<div class="pbody">${hero()}</div>`;
+      return `${pbar()}<div class="pbody" style="position:relative">${hero({ switcher: true })}${menu(true)}${jump()}${bookPanel()}</div>`;
+    } },
+  "3": {
+    brief: `<b>3 · Trip gallery.</b> Home is your trips, like Flighty's list of flights: the soonest trip big, the rest as cards. No to-dos on Home; Book soon and Packing live inside the trip. <b>Calmest and the best fit if the app is ever shared or sold</b> (people with many trips), but Home tells you less about what needs doing. <b>Replaces:</b> the four tiles; My Trips becomes Home.`,
+    pnote: `<b>Phone:</b> a vertical list. The soonest trip is the big card; the rest are rows. During the trip, the big card shows today and says "Open today."`,
+    desk() {
+      if (st === "none") return `${appbar()}${hero()}`;
+      return `${appbar()}<div class="gal-h"><h2>Your trips</h2><button class="btn" onclick="toast('Opens New trip')">${ico("i-plus",16)}New trip</button></div>
+        <div class="gbig">${hero({ tag: true })}</div><div class="sec-h"><h2>More trips</h2></div><div class="trips three">${OTHERS.map(tripCard).join("")}</div>`;
+    },
+    phone() {
+      if (st === "none") return `${pbar()}<div class="pbody">${hero()}</div>`;
+      return `${pbar()}<div class="pbody"><div class="gal-h"><h2>Your trips</h2></div>${hero({ tag: true })}${plist(false)}</div>`;
+    } }
+};
+
+function draw() {
+  const o = OPT[opt];
+  $("#brief").innerHTML = o.brief;
+  $("#pnote").innerHTML = o.pnote;
+  $("#desk").innerHTML = `<div class="desk">${o.desk()}</div>`;
+  $("#phone").innerHTML = o.phone();
+  document.querySelectorAll("[data-opt]").forEach((b) => b.classList.toggle("on", b.dataset.opt === opt));
+  document.querySelectorAll("[data-state]").forEach((b) => b.classList.toggle("on", b.dataset.state === st));
+}
+document.querySelectorAll("[data-opt]").forEach((b) => b.onclick = () => { opt = b.dataset.opt; menuOpen = false; draw(); });
+document.querySelectorAll("[data-state]").forEach((b) => b.onclick = () => { st = b.dataset.state; menuOpen = false; draw(); });
+document.addEventListener("click", () => { if (menuOpen) { menuOpen = false; draw(); } });
+draw();
+</script>
+</body>
+</html>
