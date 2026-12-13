@@ -379,10 +379,12 @@ body[data-dir="d"] {
   --chip-bg: #FFFFFF; --chip-border: rgba(80,30,60,.08);
   --avatar-ring: #fff;
   --col-bg: rgba(255,255,255,.32); --col-border: rgba(255,255,255,.7);
+  /* Deeper than A's hero (Luvean, 2026-12-13) so the white route map
+     on Home stands out clearly. */
   --hero-bg:
-    radial-gradient(600px 300px at 90% 0%, rgba(255,214,170,.9), transparent 60%),
-    linear-gradient(150deg, #FF9C7A 0%, #EE5B86 48%, #9E5BDB 100%);
-  --hero-ink: #fff; --hero-border: 1px solid rgba(255,255,255,.35); --hero-chip: rgba(255,255,255,.22);
+    radial-gradient(520px 260px at 92% 0%, rgba(255,190,150,.45), transparent 60%),
+    linear-gradient(150deg, #E8704F 0%, #CC3F72 45%, #6E3BB8 100%);
+  --hero-ink: #fff; --hero-border: 1px solid rgba(255,255,255,.25); --hero-chip: rgba(255,255,255,.18);
   --cat-shadow: 0 6px 12px -6px rgba(120,40,90,.5), inset 0 1px 0 rgba(255,255,255,.35);
   --c-land: linear-gradient(140deg,#5FCB9A,#2E9C8A); --c-water: linear-gradient(140deg,#6CB8FF,#4A7BF0);
   --c-hist: linear-gradient(140deg,#B892FF,#7D5CE8); --c-food: linear-gradient(140deg,#FFB25E,#F2736A);
@@ -466,7 +468,7 @@ body[data-dir="c"] .idea, body[data-dir="c"] .tile, body[data-dir="c"] .panel { 
 
 /* Hero art: each direction gets its own. Only one shows. */
 .art { display: none; }
-body[data-dir="a"] .art-a, body[data-dir="b"] .art-b, body[data-dir="c"] .art-c, body[data-dir="d"] .art-a { display: block; }
+body[data-dir="a"] .art-a, body[data-dir="b"] .art-b, body[data-dir="c"] .art-c, body[data-dir="d"] .art-d { display: block; }
 
 /* Annotations: each direction's explainer. */
 .note { display: none; }
@@ -562,6 +564,24 @@ body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note
         <path d="M0 245 L130 190 L220 225 L330 165 L430 225 L520 185 L600 215 L680 200 L680 300 L0 300Z" fill="url(#r2)" filter="url(#dropC)"/>
         <path d="M0 278 L150 240 L280 268 L410 232 L540 262 L680 240 L680 300 L0 300Z" fill="url(#r3)" filter="url(#dropC)"/>
         <path d="M290 105 L268 126 L280 124 L290 116 L301 125 L311 121Z" fill="#fff" opacity=".9"/>
+      </svg>
+
+      <!-- D: B's route map (where the trip goes), on a single soft wave.
+           The sun and two of A's three waves were removed so the route
+           reads cleanly (Luvean, 2026-12-13). -->
+      <svg class="hero-art art art-d" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="arcD" x1="0" x2="1"><stop offset="0" stop-color="#FFE3C8"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+          <filter id="glowD" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5"/></filter>
+        </defs>
+        <path d="M0 282 C150 258 270 272 380 250 C470 232 560 246 680 234 L680 300 L0 300Z" fill="rgba(255,255,255,.12)"/>
+        <path d="M420 190 C 450 110, 520 60, 610 92" stroke="url(#arcD)" stroke-width="2.5" fill="none" stroke-dasharray="2 8" stroke-linecap="round"/>
+        <circle cx="420" cy="190" r="12" fill="#FFD2B0" filter="url(#glowD)"/><circle cx="420" cy="190" r="5" fill="#fff"/>
+        <circle cx="450" cy="136" r="4" fill="#fff"/><circle cx="492" cy="99" r="4" fill="#fff"/><circle cx="535" cy="84" r="4" fill="#fff"/>
+        <circle cx="610" cy="92" r="12" fill="#F2C6FF" filter="url(#glowD)"/><circle cx="610" cy="92" r="5" fill="#fff"/>
+        <g font-family="-apple-system, Inter, sans-serif" font-size="11" font-weight="700" letter-spacing="1" fill="rgba(255,255,255,.85)">
+          <text x="436" y="200">EDI</text><text x="384" y="140">GLENCOE</text><text x="420" y="88">FORT WILLIAM</text><text x="518" y="68">SKYE</text><text x="590" y="122">INV</text>
+        </g>
       </svg>
 
       <div class="count">
@@ -744,7 +764,7 @@ body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note
         <ul>
           <li><b>From B:</b> the structure, crisp white cards with stacked shadows, and bold tabular numbers. Dense screens stay fully legible.</li>
           <li><b>From C:</b> working surfaces (board columns, the calendar) are mostly-white glass, not pure white, and location bars are gradients, warmed to this palette.</li>
-          <li><b>From A:</b> a softer version of the warm wash on the canvas, the layered-wave hero, gradient category icons, and the coral-to-violet accent on buttons, today and progress.</li>
+          <li><b>From A:</b> a softer version of the warm wash on the canvas, the warm hero gradient (deepened so B's route map reads clearly), gradient category icons, and the coral-to-violet accent on buttons, today and progress.</li>
           <li><b>Phone:</b> B's clean white style with the twilight "up next" card, because on the trip, readability beats mood.</li>
           <li><b>Motion:</b> cards lift on hover, then tilt and float with a warm shadow while you drag. They settle back flat when dropped.</li>
           <li><b>Still open:</b> canvas brightness, icon style beyond these stand-ins, and any layout changes.</li>
