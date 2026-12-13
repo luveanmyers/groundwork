@@ -134,6 +134,34 @@ body[data-opt="2"] .block-list .chipcard { flex: none; width: 210px; }
 .warn .wtxt { display: inline-block; max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .35s var(--spring); }
 .warn:hover, .warn.open { padding: 5px 10px 5px 8px; z-index: 7; }
 .warn:hover .wtxt, .warn.open .wtxt { max-width: 220px; }
+/* Continuation (familiar from Google/Apple Calendar): a bar cut by the
+   end of a week gets a squared-off end, and its next-week piece repeats
+   the name after a small arrow, so it still reads as one thing. */
+.placed.cont, .loc.cont, .lodge.cont { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+.placed.cut, .loc.cut, .lodge.cut { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+.placed.cut::after, .loc.cut::after, .lodge.cut::after { content: "›"; position: absolute; right: 6px; top: 50%; transform: translateY(-52%); font-weight: 800; opacity: .45; }
+.contarrow { font-weight: 800; opacity: .5; margin-right: -2px; }
+/* Notch: where a transport warning sits between two place bars, both
+   bars pull back to leave a clear seat for the icon. */
+.loc.notch-end { margin-right: 16px; }
+.loc.notch-start { margin-left: 16px; }
+/* Titles wrap to two lines instead of cutting off; full title on hover. */
+.grid .placed .lbl b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
+.grid .placed[data-slot="allday"] .lbl b { -webkit-line-clamp: 1; white-space: nowrap; display: block; }
+.loc, .lodge { position: relative; }
+.placed.cut, .loc.cut, .lodge.cut { padding-right: 20px; }
+/* Week tabs, pinned to the top while scrolling (option 1). */
+.weektabs { display: none; position: sticky; top: 58px; z-index: 30; gap: 6px; padding: 8px; margin: -4px -4px 10px; border-radius: 18px;
+  background: rgba(255,255,255,.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow-sm); }
+body[data-opt="1"] .weektabs { display: flex; }
+.weektabs button { border: 0; background: transparent; border-radius: 12px; padding: 7px 12px; font-size: 13px; font-weight: 700; color: var(--ink-soft); cursor: pointer;
+  display: inline-flex; gap: 6px; align-items: center; transition: background .2s, transform .3s var(--spring); }
+.weektabs button .rng { font-weight: 600; color: var(--ink-faint); }
+.weektabs button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow-sm); }
+.weektabs button .reddot { width: 7px; height: 7px; border-radius: 50%; background: var(--urgent-ink); }
+.weektabs button.spring { background: rgba(236,93,140,.14); transform: scale(1.06); }
+.weektabs .wt-note { margin-left: auto; font-size: 12px; color: var(--ink-faint); align-self: center; padding-right: 6px; }
+body.dragging .weektabs .wt-note::after { content: "Hold a card over a week to jump there"; }
 .placed { position: relative; z-index: 2; border-radius: 13px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; background: #fff; box-shadow: var(--shadow-sm);
   font-size: 12.5px; font-weight: 680; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
   transition: transform .3s var(--spring), box-shadow .3s; }
@@ -384,7 +412,7 @@ const items = [
   { id: 2, t: "Edinburgh Castle", cat: "hist", day: 7, slot: "afternoon", span: 1 },
   { id: 3, t: "Arthur's Seat", cat: "land", day: 8, slot: "morning", span: 1 },
   { id: 4, t: "The Kitchin", cat: "food", day: 8, slot: "evening", span: 1, when: "19:00" },
-  { id: 5, t: "Rental car pickup", cat: "car", day: 9, slot: "morning", span: 1, when: "09:30", auto: true },
+  { id: 5, t: "Rental car", cat: "car", day: 9, slot: "allday", span: 9, when: "Pick up 09:30 · Waverley" },
   { id: 6, t: "Glencoe drive", cat: "see", day: 9, slot: "afternoon", span: 2 },
   { id: 7, t: "Glenfinnan Viaduct", cat: "see", day: 11, slot: "morning", span: 1, when: "10:45" },
   { id: 8, t: "Ben Nevis path", cat: "land", day: 12, slot: "morning", span: 2 },
@@ -434,12 +462,14 @@ function gridHtml(days, colW) {
   LOCS.forEach(([a, b, name]) => {
     const seg = days.filter((d) => d >= a && d <= b); if (!seg.length) return;
     const cls = `${seg[0] > a ? "cont" : ""} ${seg[seg.length - 1] < b ? "cut" : ""}`;
-    h += `<div class="loc ${cls}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in"><svg class="ico"><use href="#i-pin"/></svg>${name}${seg[0] > a ? " (cont.)" : ""}</span></div>`;
+    // Notch where the Skye -> Inverness transport warning sits.
+    const notch = `${b === 16 && has(17) ? "notch-end" : ""} ${a === 17 && has(16) ? "notch-start" : ""}`;
+    h += `<div class="loc ${cls} ${notch}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in">${seg[0] > a ? `<span class="contarrow">‹</span>` : `<svg class="ico"><use href="#i-pin"/></svg>`}${name}${seg[0] > a ? " (continued)" : ""}</span></div>`;
   });
   // Lodging bars + no-lodging runs
   STAYS.forEach(([s, n, name]) => {
     const seg = days.filter((d) => d >= s && d < s + n); if (!seg.length) return;
-    h += `<div class="lodge" style="grid-row:8;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in"><svg class="ico"><use href="#i-bed"/></svg>${name}</span></div>`;
+    h += `<div class="lodge ${seg[0] > s ? "cont" : ""} ${seg[seg.length - 1] < s + n - 1 ? "cut" : ""}" style="grid-row:8;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in"><svg class="ico"><use href="#i-bed"/></svg>${name}</span></div>`;
   });
   const gapNights = NIGHTS.filter((d) => !nightHasStay(d) && has(d));
   if (gapNights.length) {
@@ -447,18 +477,20 @@ function gridHtml(days, colW) {
     h += `<div class="gap" style="grid-row:8;grid-column:${colOf(gapNights[0])} / span ${gapNights.length}"><span class="bar-in"><svg class="ico"><use href="#i-alert"/></svg>No lodging · ${all.length} nights</span></div>`;
   }
   // Placed cards
-  items.filter((i) => i.day && has(i.day)).forEach((i) => {
-    let place;
+  const shows = (i) => i.day && (has(i.day) || (i.slot === "allday" && days.some((d) => d > i.day && d < i.day + i.span)));
+  items.filter(shows).forEach((i) => {
+    let place, cont = false, cut = false;
     if (i.slot === "allday") {
       const seg = days.filter((d) => d >= i.day && d < i.day + i.span);
-      place = `grid-row:3;grid-column:${colOf(i.day)} / span ${seg.length}`;
+      cont = seg[0] > i.day; cut = seg[seg.length - 1] < i.day + i.span - 1;
+      place = `grid-row:3;grid-column:${colOf(seg[0])} / span ${seg.length}`;
     } else {
       const span = Math.min(i.span, 5 - SLOTS.indexOf(i.slot));
       place = `grid-row:${ROW[i.slot]} / span ${span};grid-column:${colOf(i.day)}`;
     }
-    h += `<div class="placed ${i.auto ? "auto" : ""} ${i.id === openId ? "is-open" : ""}" data-id="${i.id}" style="${place}">${tile(i.cat)}
-      <div class="lbl"><b>${i.t}</b>${i.when ? `<span class="when num">${i.when}</span>` : ""}</div>
-      ${i.auto ? "" : `<span class="handle ${i.slot === "allday" ? "h" : "v"}" data-handle="${i.id}"></span>`}</div>`;
+    h += `<div class="placed ${i.auto ? "auto" : ""} ${i.id === openId ? "is-open" : ""} ${cont ? "cont" : ""} ${cut ? "cut" : ""}" data-id="${i.id}" data-slot="${i.slot}" title="${i.t}" style="${place}">${cont ? "" : tile(i.cat)}
+      <div class="lbl"><b>${cont ? `<span class="contarrow">‹</span> ` : ""}${i.t}${cont ? " (continued)" : ""}</b>${i.when && !cont ? `<span class="when num">${i.when}</span>` : ""}</div>
+      ${i.auto || cut ? "" : `<span class="handle ${i.slot === "allday" ? "h" : "v"}" data-handle="${i.id}"></span>`}</div>`;
   });
   h += `</div>`;
   return h;
@@ -470,13 +502,16 @@ function addWarn(container) {
   // Sits on the Location row, where one place ends and the next begins,
   // because the question is how you get from one to the other.
   const cells = [...container.querySelectorAll('.cell[data-day="16"][data-slot="allday"], .cell[data-day="17"][data-slot="allday"]')];
+  const locRow = [...container.querySelectorAll(".loc.notch-end")][0];
   if (cells.length < 2) return;
   const g = cells[0].parentElement.getBoundingClientRect(), a = cells[0].getBoundingClientRect(), b = cells[1].getBoundingClientRect();
   const w = document.createElement("div"); w.className = "warn";
   // Compact until hovered or tapped, so it never hides a place name.
   w.innerHTML = `<svg class="ico"><use href="#i-alert"/></svg><span class="wtxt">Skye → Inverness: how do you get there?</span>`;
   w.onclick = () => w.classList.toggle("open");
-  w.style.left = (a.right + b.left) / 2 - g.left + "px"; w.style.top = a.top - g.top - 25 + "px";
+  const lr = locRow ? locRow.getBoundingClientRect() : null;
+  w.style.left = (a.right + b.left) / 2 - g.left + "px";
+  w.style.top = (lr ? lr.top + lr.height / 2 : a.top - 25) - g.top + "px";
   cells[0].parentElement.appendChild(w);
 }
 
@@ -491,6 +526,20 @@ function markVisibleDays() {
   });
 }
 
+// Week tabs: jump on click, highlight the week in view, and "spring"
+// to a week when a dragged card is held over its tab.
+function jumpToWeek(n) {
+  const el = document.getElementById("week-" + n); if (!el) return;
+  window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 120, behavior: drag ? "auto" : "smooth" });
+}
+function markWeekTab() {
+  let current = 0;
+  WEEKS.forEach((w, n) => { const el = document.getElementById("week-" + n); if (el && el.getBoundingClientRect().top < 260) current = n; });
+  document.querySelectorAll("[data-wtab]").forEach((b) => b.classList.toggle("on", Number(b.dataset.wtab) === current));
+}
+window.addEventListener("scroll", markWeekTab, { passive: true });
+let springTimer = null, springTab = null;
+
 function render() {
   const o = opt();
   const blocks = items.filter((i) => !i.day);
@@ -498,7 +547,11 @@ function render() {
     <p>In The Itinerary, not on a day yet. Drag one onto the calendar, or drag a card back here to unplace it.</p></div>
     <div class="block-list">${blocks.map((i) => `<div class="chipcard" data-id="${i.id}">${tile(i.cat)}<div><div class="t">${i.t}</div><div class="s">${i.sub || ""}</div></div></div>`).join("")}</div>`;
   if (o === "1") {
-    $("#cal").innerHTML = WEEKS.map((w, n) => `<div class="week"><div class="week-h"><h2>Week ${n + 1}</h2><span class="muted num">${w[0]} – ${w[6]} July</span></div>${gridHtml(w, "minmax(0,1fr)")}</div>`).join("");
+    const tabs = `<div class="weektabs">${WEEKS.map((w, n) => {
+      const unbooked = NIGHTS.some((d) => w.includes(d) && !nightHasStay(d));
+      return `<button data-wtab="${n}">Week ${n + 1} <span class="rng num">${Math.max(w[0], 6) === Math.min(w[6], 18) ? Math.max(w[0], 6) : Math.max(w[0], 6) + "–" + Math.min(w[6], 18)} Jul</span>${unbooked ? `<span class="reddot" title="Unbooked nights"></span>` : ""}</button>`;
+    }).join("")}<span class="wt-note"></span></div>`;
+    $("#cal").innerHTML = tabs + WEEKS.map((w, n) => `<div class="week" id="week-${n}"><div class="week-h"><h2>Week ${n + 1}</h2><span class="muted num">${w[0]} – ${w[6]} July</span></div>${gridHtml(w, "minmax(0,1fr)")}</div>`).join("");
   } else if (o === "2") {
     const w = WEEKS[focusWeek];
     $("#cal").innerHTML = `<div class="week"><div class="week-h"><h2>Week ${focusWeek + 1}</h2><span class="muted num">${w[0]} – ${w[6]} July</span>
@@ -577,6 +630,8 @@ function wire() {
     press = { el, x: e.clientX, y: e.clientY };
   }));
   document.querySelectorAll("[data-wk]").forEach((b) => b.onclick = () => { focusWeek += Number(b.dataset.wk); render(); });
+  document.querySelectorAll("[data-wtab]").forEach((b) => b.onclick = () => jumpToWeek(Number(b.dataset.wtab)));
+  markWeekTab();
 }
 function hitCell(x, y) {
   const el = document.elementFromPoint(x, y);
@@ -595,6 +650,13 @@ document.addEventListener("pointermove", (e) => {
 function retarget() {
   const e = { clientX: drag.px, clientY: drag.py };
   const { cell, blocks, placed } = hitCell(e.clientX, e.clientY);
+  const overEl = document.elementFromPoint(e.clientX, e.clientY);
+  const tab = overEl && overEl.closest("[data-wtab]");
+  if (tab !== springTab) {
+    clearTimeout(springTimer); document.querySelectorAll(".spring").forEach((t) => t.classList.remove("spring"));
+    springTab = tab;
+    if (tab) { tab.classList.add("spring"); springTimer = setTimeout(() => jumpToWeek(Number(tab.dataset.wtab)), 450); }
+  }
   let target = cell;
   if (!target && placed) { const p = items.find((i) => i.id === Number(placed.dataset.id)); target = document.querySelector(`.cell[data-day="${p.day}"][data-slot="${p.slot}"]`); }
   document.querySelectorAll(".cell.hot").forEach((c) => c !== target && c.classList.remove("hot"));
