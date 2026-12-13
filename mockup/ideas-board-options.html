@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SetOut — Ideas board options (round 2)</title>
+<!--
+  Round 2, Ideas board (LUV-22, 2026-12-13). Three options for the two
+  interactions that matter most on this screen: ADDING an idea and
+  OPENING one. All three use the locked direction D look (see
+  mockup/design-directions.html), and all three keep the drag-between-
+  columns micro-interaction Luvean approved.
+  Exploration only: its own copy of D's tokens, nothing saved, Scotland
+  sample data. Switch options with the tabs or keys 1 / 2 / 3.
+-->
+<style>
+/* ---------------- Direction D tokens (locked 2026-12-13) ---------------- */
+:root {
+  --canvas:
+    radial-gradient(1100px 650px at 5% -5%, #FFE9D6 0%, transparent 60%),
+    radial-gradient(900px 650px at 100% 5%, #FFD9DE 0%, transparent 55%),
+    radial-gradient(1000px 800px at 90% 80%, #F1D9F6 0%, transparent 60%),
+    radial-gradient(900px 800px at 0% 95%, #E6DEFC 0%, transparent 60%),
+    linear-gradient(165deg, #FFF6EF 0%, #FFEAE7 38%, #F8E3F3 68%, #ECE7FD 100%);
+  --ink: #1A1420; --ink-soft: #6E6676; --ink-faint: #A69DAA; --hair: #F0EBF0;
+  --surface: #FFFFFF; --surface-border: rgba(80,30,60,.05);
+  --radius: 20px;
+  --shadow: 0 0 0 1px rgba(80,30,60,.03), 0 1px 2px rgba(80,30,60,.05), 0 6px 12px -2px rgba(120,50,90,.07), 0 22px 40px -16px rgba(120,50,90,.18);
+  --shadow-sm: 0 1px 2px rgba(80,30,60,.06), 0 4px 10px -4px rgba(120,50,90,.16);
+  --shadow-lift: 0 34px 60px -24px rgba(146,52,108,.45), 0 12px 22px -12px rgba(146,52,108,.3);
+  --shadow-panel: -30px 0 80px -30px rgba(90,40,100,.35), 0 0 0 1px rgba(255,255,255,.8);
+  --brand-grad: linear-gradient(110deg, #9A5BE0 0%, #EC5D8C 55%, #FF8E6E 100%);
+  --btn-shadow: 0 10px 22px -10px rgba(222,72,120,.6);
+  --seg-bg: rgba(255,255,255,.55); --seg-on: #FFFFFF; --seg-shadow: 0 1px 4px rgba(120,50,90,.16);
+  --chip-bg: #FFFFFF; --chip-border: rgba(80,30,60,.08);
+  --field-bg: #FAF7F9; --field-border: #EEE6EC;
+  --c-land: linear-gradient(140deg,#5FCB9A,#2E9C8A); --c-water: linear-gradient(140deg,#6CB8FF,#4A7BF0);
+  --c-hist: linear-gradient(140deg,#B892FF,#7D5CE8); --c-food: linear-gradient(140deg,#FFB25E,#F2736A);
+  --c-see: linear-gradient(140deg,#FF8FB8,#E5508D); --c-stay: linear-gradient(140deg,#8C8CF7,#5E5BD8);
+  --c-move: linear-gradient(140deg,#4FC6D8,#3A8FC4); --c-fly: linear-gradient(140deg,#7DA2FF,#5363E8);
+  --c-other: linear-gradient(140deg,#B9B1C2,#8C8396);
+  --urgent-bg: #FFECEE; --urgent-ink: #C8243F; --need-bg: #FFF2DE; --need-ink: #A85A06; --ok-bg: #E5F7EE; --ok-ink: #12804B;
+  --spring: cubic-bezier(.34,1.56,.64,1);
+}
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-font-smoothing: antialiased; }
+body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink); background: var(--canvas); min-height: 100vh; line-height: 1.35; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.page { max-width: 1240px; margin: 0 auto; padding: 0 28px 80px; }
+
+/* Review chrome */
+.switcher { position: sticky; top: 0; z-index: 60; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 12px 28px; margin: 0 -28px; background: rgba(255,255,255,.75); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(0,0,0,.06); font: 500 13px/1 -apple-system, "Inter", sans-serif; }
+.switcher b { margin-right: 6px; }
+.switcher button { border: 1px solid rgba(0,0,0,.12); background: #fff; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.switcher button.on { background: #1A1420; color: #fff; border-color: #1A1420; }
+.switcher .hint { margin-left: auto; color: #777; }
+.brief { max-width: 900px; margin: 18px 0 4px; background: rgba(255,255,255,.82); border-radius: 16px; padding: 14px 18px; font-size: 14px; line-height: 1.5; }
+.brief h2 { font-size: 17px; letter-spacing: -.01em; margin-bottom: 4px; }
+.brief ul { padding-left: 18px; margin-top: 6px; }
+.brief li { margin: 3px 0; }
+
+/* Icons and badges */
+.ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.cat { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; color: #fff;
+  box-shadow: 0 6px 12px -6px rgba(120,40,90,.5), inset 0 1px 0 rgba(255,255,255,.35); }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 650; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.b-urgent { background: var(--urgent-bg); color: var(--urgent-ink); } .b-need { background: var(--need-bg); color: var(--need-ink); }
+.b-ok { background: var(--ok-bg); color: var(--ok-ink); } .b-soft { background: #F4EFF3; color: var(--ink-soft); }
+
+/* App bar + toolbar */
+.appbar { display: flex; align-items: center; gap: 16px; padding: 22px 0 8px; }
+.wordmark { font-weight: 800; font-size: 22px; letter-spacing: -.03em; }
+.wordmark span { background: var(--brand-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.trip-title { font-size: 30px; font-weight: 800; letter-spacing: -.03em; margin-top: 10px; }
+.trip-sub { color: var(--ink-soft); font-size: 14px; }
+.tabs { display: flex; gap: 4px; margin: 16px 0 18px; padding: 4px; border-radius: 999px; background: var(--seg-bg); width: max-content; }
+.tabs span { padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--ink-soft); }
+.tabs span.on { background: var(--seg-on); color: var(--ink); box-shadow: var(--seg-shadow); }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.seg { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--seg-bg); }
+.seg span { padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--ink-soft); }
+.seg span.on { background: var(--seg-on); color: var(--ink); box-shadow: var(--seg-shadow); }
+.chip { font-size: 13px; font-weight: 600; padding: 8px 13px; border-radius: 999px; background: var(--chip-bg); border: 1px solid var(--chip-border); display: inline-flex; gap: 6px; align-items: center; }
+.btn-primary { border: 0; cursor: pointer; font-size: 14px; font-weight: 700; padding: 10px 18px; border-radius: 999px; color: #fff;
+  background: var(--brand-grad); box-shadow: var(--btn-shadow); display: inline-flex; gap: 6px; align-items: center;
+  transition: transform .3s var(--spring), box-shadow .3s; }
+.btn-primary:hover { transform: translateY(-2px) scale(1.03); }
+.btn-primary:active { transform: scale(.97); }
+.btn-ghost { border: 0; background: transparent; cursor: pointer; font-weight: 650; color: var(--ink-soft); padding: 8px 12px; border-radius: 999px; }
+.btn-ghost:hover { background: rgba(0,0,0,.04); color: var(--ink); }
+.toolbar .btn-primary { margin-left: auto; }
+
+/* Board */
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: start; }
+.col { padding: 14px; border-radius: 26px; background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.85);
+  backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 18px 40px -24px rgba(146,52,108,.25);
+  transition: box-shadow .25s, transform .3s var(--spring); min-height: 200px; }
+.col.drop-target { transform: translateY(-2px); box-shadow: 0 0 0 2px rgba(200,95,160,.35) inset, 0 24px 50px -24px rgba(146,52,108,.35); }
+.col-h { display: flex; align-items: center; gap: 8px; padding: 4px 6px 12px; font-weight: 750; font-size: 15px; }
+.col-h .n { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.8); color: var(--ink-soft); }
+.col-h .dot { width: 10px; height: 10px; border-radius: 50%; }
+.col-h .hint { margin-left: auto; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); }
+.cards { display: flex; flex-direction: column; gap: 12px; }
+
+.idea { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; position: relative;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: transform .32s var(--spring), box-shadow .32s; }
+.idea:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+.idea .cat { transition: transform .4s var(--spring); }
+.idea:hover .cat { transform: rotate(-8deg) scale(1.1); }
+.idea.is-open { box-shadow: 0 0 0 2px rgba(200,95,160,.45), var(--shadow-lift); }
+.idea.pop-in { animation: popIn .55s var(--spring); }
+@keyframes popIn { 0% { transform: scale(.6) translateY(-12px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.idea .top { display: flex; gap: 12px; align-items: flex-start; }
+.idea .title { font-weight: 720; font-size: 15px; letter-spacing: -.01em; }
+.idea .where { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; display: flex; align-items: center; gap: 4px; }
+.idea .where .ico { width: 13px; height: 13px; }
+.idea .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.idea .meta:empty { display: none; }
+.idea .needs { font-size: 12px; color: var(--ink-faint); margin-top: 8px; font-style: italic; }
+
+/* Drag (same feel as the locked D mockup) */
+.drag-ghost { position: fixed !important; left: 0 !important; top: 0 !important; margin: 0 !important; z-index: 1000; pointer-events: none;
+  transition: none !important; will-change: transform; box-shadow: 0 40px 70px -24px rgba(110,40,120,.5), 0 14px 26px -14px rgba(110,40,120,.35) !important; }
+.drag-ghost .cat { transform: rotate(-8deg) scale(1.1); }
+body.dragging, body.dragging * { cursor: grabbing !important; }
+.drop-slot { border: 2px dashed rgba(200,95,160,.45); border-radius: var(--radius); background: linear-gradient(110deg, rgba(154,91,224,.08), rgba(255,142,110,.1));
+  animation: slotPulse 1.2s ease-in-out infinite; }
+@keyframes slotPulse { 50% { border-color: rgba(200,95,160,.8); } }
+
+/* Shared form styling for detail views */
+.f-section { padding: 16px 0; border-top: 1px solid var(--hair); }
+.f-section:first-of-type { border-top: 0; }
+.f-section h4 { font-size: 11.5px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px; }
+.f-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+.f input, .f textarea, .f select { width: 100%; min-width: 0; }
+.f { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; font-size: 12.5px; font-weight: 650; color: var(--ink-soft); }
+.f input, .f textarea, .f select { font-size: 14px; font-weight: 500; color: var(--ink); background: var(--field-bg); border: 1px solid var(--field-border);
+  border-radius: 12px; padding: 10px 12px; outline: none; transition: border-color .2s, box-shadow .2s, background .2s; }
+.f textarea { min-height: 70px; resize: vertical; }
+.f input:focus, .f textarea:focus, .f select:focus { background: #fff; border-color: rgba(200,95,160,.6); box-shadow: 0 0 0 4px rgba(236,93,140,.12); }
+.title-input { width: 100%; border: 0; outline: none; background: transparent; font-size: 24px; font-weight: 800; letter-spacing: -.025em; padding: 2px 0; }
+.title-input::placeholder { color: var(--ink-faint); }
+.cat-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-pick button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--chip-border); background: #fff; border-radius: 999px;
+  padding: 5px 10px 5px 5px; font-size: 12.5px; font-weight: 650; cursor: pointer; transition: transform .25s var(--spring), box-shadow .2s; }
+.cat-pick button .cat { width: 22px; height: 22px; border-radius: 7px; }
+.cat-pick button .cat .ico { width: 12px; height: 12px; }
+.cat-pick button:hover { transform: translateY(-1px); }
+.cat-pick button.on { box-shadow: 0 0 0 2px rgba(200,95,160,.5); }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; font-size: 14px; font-weight: 600; }
+.switch { width: 44px; height: 26px; border-radius: 99px; background: #E9E2E8; position: relative; cursor: pointer; border: 0; transition: background .25s; flex: none; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .35s var(--spring); }
+.switch.on { background: var(--brand-grad); }
+.switch.on::after { transform: translateX(18px); }
+.stage-pick { display: flex; gap: 6px; }
+.stage-pick button { flex: 1; border: 1px solid var(--chip-border); background: #fff; border-radius: 12px; padding: 9px 8px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--ink-soft); }
+.stage-pick button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.more-toggle { border: 0; background: none; cursor: pointer; font-weight: 700; font-size: 13px; color: #B24C86; padding: 6px 0; display: inline-flex; gap: 6px; align-items: center; }
+.more-toggle .ico { width: 14px; height: 14px; transition: transform .3s var(--spring); }
+.more-toggle.open .ico { transform: rotate(180deg); }
+.collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s var(--spring); }
+.collapse > div { overflow: hidden; }
+.collapse.open { grid-template-rows: 1fr; }
+.logi { display: none; } .logi.show { display: block; }
+
+/* ===== Option 1: quick add + side panel ===== */
+.quick-add { display: none; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; margin-bottom: 12px; border-radius: 16px;
+  background: rgba(255,255,255,.8); border: 1.5px dashed rgba(200,95,160,.35); transition: border-color .2s, box-shadow .2s, background .2s; }
+.quick-add:focus-within { border-style: solid; border-color: rgba(200,95,160,.6); background: #fff; box-shadow: 0 0 0 4px rgba(236,93,140,.1); }
+.quick-add .ico { color: #B24C86; }
+.quick-add input { flex: 1; border: 0; outline: none; background: transparent; font-size: 14px; font-weight: 600; min-width: 0; }
+.quick-add input::placeholder { color: var(--ink-faint); font-weight: 500; }
+.quick-add .qa-cat { border: 0; background: #F6F0F4; border-radius: 10px; padding: 5px; cursor: pointer; display: grid; place-items: center; }
+.quick-add .qa-cat .cat { width: 24px; height: 24px; border-radius: 8px; }
+.quick-add .qa-cat .cat .ico { width: 13px; height: 13px; color: #fff; }
+.quick-add kbd { font: 600 11px/1 -apple-system, sans-serif; color: var(--ink-faint); border: 1px solid var(--hair); border-radius: 6px; padding: 4px 6px; background: #fff; }
+body[data-opt="1"] .col[data-col="ideas"] .quick-add { display: flex; }
+
+.scrim { position: fixed; inset: 0; z-index: 80; background: rgba(40,20,50,.12); opacity: 0; pointer-events: none; transition: opacity .3s; }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.panel { position: fixed; z-index: 90; top: 12px; right: 12px; bottom: 12px; width: 460px; border-radius: 28px; background: rgba(255,255,255,.92);
+  backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%); box-shadow: var(--shadow-panel);
+  transform: translateX(calc(100% + 24px)); transition: transform .5s var(--spring); display: flex; flex-direction: column; }
+.panel.on { transform: none; }
+.panel-head { padding: 22px 24px 10px; display: flex; gap: 14px; align-items: flex-start; }
+.panel-head .cat { width: 44px; height: 44px; border-radius: 14px; }
+.panel-head .cat .ico { width: 22px; height: 22px; }
+.panel-body { padding: 0 24px 24px; overflow: auto; flex: 1; }
+.panel-foot { padding: 14px 24px; border-top: 1px solid var(--hair); display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-faint); }
+.close-x { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #F4EEF2; cursor: pointer; display: grid; place-items: center; flex: none; transition: transform .3s var(--spring); }
+.close-x:hover { transform: rotate(90deg); }
+.close-x .ico { width: 16px; height: 16px; }
+
+/* ===== Option 2: focus card (morphs from the card) ===== */
+.focus-wrap { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; }
+.focus-backdrop { position: fixed; inset: 0; z-index: 85; background: rgba(40,20,50,.18); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  opacity: 0; pointer-events: none; transition: opacity .35s; }
+.focus-backdrop.on { opacity: 1; pointer-events: auto; }
+.focus { pointer-events: auto; width: min(760px, calc(100vw - 48px)); max-height: calc(100vh - 80px); overflow: auto; border-radius: 30px;
+  background: #fff; box-shadow: 0 60px 120px -40px rgba(80,30,90,.5), 0 20px 40px -20px rgba(80,30,90,.3); transform-origin: top left; }
+.focus-hero { padding: 26px 28px 20px; border-radius: 30px 30px 0 0; color: #fff; position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #10173A 0%, #222C70 26%, #4E3A9A 46%, #A2448A 62%, #E8687A 76%, #FFB08A 100%); }
+.focus-hero svg.waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 70%; pointer-events: none; }
+.focus-hero .row1 { display: flex; gap: 14px; align-items: center; position: relative; }
+.focus-hero .cat { width: 48px; height: 48px; border-radius: 15px; }
+.focus-hero .cat .ico { width: 24px; height: 24px; }
+.focus-hero .title-input { color: #fff; font-size: 28px; }
+.focus-hero .title-input::placeholder { color: rgba(255,255,255,.6); }
+.focus-hero .close-x { background: rgba(255,255,255,.18); color: #fff; }
+.focus-hero .sub { position: relative; margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+.focus-hero .sub .pill { font-size: 12.5px; font-weight: 650; padding: 6px 11px; border-radius: 999px; background: rgba(22,18,64,.38); backdrop-filter: blur(8px); }
+.focus-body { padding: 8px 28px 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.focus-body .full { grid-column: 1 / -1; }
+.focus-foot { padding: 14px 28px 22px; display: flex; gap: 10px; align-items: center; }
+.focus-foot .note { color: var(--ink-faint); font-size: 12.5px; }
+/* The morph: animated with the Web Animations API in the script (FLIP). */
+
+/* ===== Option 3: inline (ghost card + expand in place) ===== */
+.ghost-add { display: none; width: 100%; border: 1.5px dashed rgba(200,95,160,.35); background: rgba(255,255,255,.45); border-radius: var(--radius);
+  padding: 14px; font-weight: 700; font-size: 14px; color: #B24C86; cursor: pointer; align-items: center; gap: 8px; justify-content: center;
+  transition: background .2s, transform .3s var(--spring); margin-bottom: 12px; }
+.ghost-add:hover { background: rgba(255,255,255,.85); transform: translateY(-2px); }
+body[data-opt="3"] .ghost-add { display: flex; }
+.inline-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--spring); }
+.inline-body > div { overflow: hidden; }
+.idea.expanded { cursor: default; transform: none !important; box-shadow: 0 0 0 2px rgba(200,95,160,.4), var(--shadow-lift); }
+.idea.expanded .inline-body { grid-template-rows: 1fr; }
+.idea.expanded .cat { transform: none !important; }
+.inline-body .f-section:first-of-type { padding-top: 14px; border-top: 1px solid var(--hair); margin-top: 12px; }
+.idea .chev { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #F6F0F4; border: 0; cursor: pointer; flex: none; transition: transform .35s var(--spring); }
+.idea .chev .ico { width: 14px; height: 14px; }
+.idea.expanded .chev { transform: rotate(180deg); }
+.chev { display: none !important; }
+body[data-opt="3"] .chev { display: grid !important; }
+.idea.new-inline .title-input { font-size: 15px; font-weight: 720; }
+
+.annot { margin-top: 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.annot .card { background: rgba(255,255,255,.85); border-radius: 18px; padding: 16px 18px; font-size: 13.5px; line-height: 1.5; box-shadow: var(--shadow-sm); }
+.annot h3 { font-size: 15px; margin-bottom: 6px; }
+.annot .card.on { box-shadow: 0 0 0 2px #1A1420, var(--shadow-sm); }
+.annot ul { padding-left: 16px; }
+</style>
+</head>
+<body data-opt="1">
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-mtn" viewBox="0 0 24 24"><path d="M3 20l6-11 4 7 2.5-4L21 20z"/><path d="M8 11.5l1-1.5 1.5 2"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 9c2 0 2-2 4.5-2S10 9 12 9s2-2 4.5-2S19 9 21 9"/><path d="M3 15c2 0 2-2 4.5-2s2.5 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2"/></symbol>
+  <symbol id="i-castle" viewBox="0 0 24 24"><path d="M4 21V8h3v3h2V8h2v3h2V8h2v3h2V8h3v13z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 4 0V3"/><path d="M9 3v18"/><path d="M17 3c-2 2-2 6 0 8v10"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+  <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"/><path d="M6 15V10h12v5"/><path d="M9 10V7h6v3"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14l-6 2 1-3 5-3V5a2 2 0 0 1 4 0v5l5 3 1 3-6-2v4l2 2h-8l2-2z"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="switcher">
+    <b>Ideas board</b>
+    <button data-opt="1" class="on">1 · Quick add + side panel</button>
+    <button data-opt="2">2 · Focus card</button>
+    <button data-opt="3">3 · Inline</button>
+    <span class="hint">Keys 1 / 2 / 3 · Direction D · nothing is saved</span>
+  </div>
+
+  <div class="brief" id="brief"></div>
+
+  <div class="appbar"><div class="wordmark">Set<span>Out</span></div></div>
+  <div class="trip-title">Scotland</div>
+  <div class="trip-sub">Tue 6 – Sun 18 July 2027 · you &amp; Dave</div>
+  <div class="tabs"><span class="on">Ideas</span><span>Itinerary</span><span>Packing</span><span>Budget</span><span>Notes</span></div>
+
+  <div class="toolbar">
+    <div class="seg"><span class="on">Board</span><span>Map</span></div>
+    <span class="chip"><svg class="ico" style="width:15px;height:15px"><use href="#i-filter"/></svg>Filters</span>
+    <button class="btn-primary" id="addBtn"><svg class="ico" style="width:16px;height:16px"><use href="#i-plus"/></svg>Add idea</button>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div class="annot">
+    <div class="card" data-note="1"><h3>1 · Quick add + side panel</h3><ul>
+      <li><b>Add:</b> type a title right at the top of The Ideas and press Enter. You can pick a category first. Details can wait.</li>
+      <li><b>Open:</b> click a card and a glass panel slides in from the right with every field. The board stays visible and draggable.</li>
+      <li><b>Best for:</b> brain-dumping lots of ideas fast, then filling in later.</li></ul></div>
+    <div class="card" data-note="2"><h3>2 · Focus card</h3><ul>
+      <li><b>Add:</b> "Add idea" opens a big focus card: title, category and region up front, the rest under "More details."</li>
+      <li><b>Open:</b> the card you click grows into the focus card, with a night-to-dawn header, and shrinks back when closed.</li>
+      <li><b>Best for:</b> giving each idea a moment. The most "Apple" feel, and one idea at a time.</li></ul></div>
+    <div class="card" data-note="3"><h3>3 · Inline</h3><ul>
+      <li><b>Add:</b> a "+ New idea" ghost card at the top of every column, so you can add straight into The Plan too.</li>
+      <li><b>Open:</b> the card expands right where it is, with springy sections. Closest to how the app works today, just cleaned up.</li>
+      <li><b>Best for:</b> staying in context. Long cards push the column down, though.</li></ul></div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-label="Idea details"></aside>
+<div class="focus-backdrop" id="focusBackdrop"></div>
+<div class="focus-wrap" id="focusWrap"></div>
+
+<script>
+/* ------------------------------------------------------------------
+   Sample data. Shapes mirror real idea cards (title, region, address,
+   activityType, style, reservation fields), with stage standing in for
+   the selected/finalized pair that decides the column.
+------------------------------------------------------------------- */
+const CATS = {
+  land: ["Land Activities", "i-mtn", "c-land"], water: ["Water & Diving", "i-wave", "c-water"],
+  historical: ["Historical & Cultural", "i-castle", "c-hist"], food: ["Food & Wine", "i-fork", "c-food"],
+  exploring: ["Exploring & Sightseeing", "i-eye", "c-see"], flight: ["Flight", "i-plane", "c-fly"],
+  lodging: ["Lodging", "i-bed", "c-stay"], transport: ["Transport", "i-ferry", "c-move"], other: ["Other", "i-dots", "c-other"],
+};
+const STYLES = ["Guided", "Self-guided", "Official route", "Casual", "None"];
+const COLS = [["ideas", "The Ideas", "var(--c-hist)"], ["plan", "The Plan", "var(--c-water)"], ["itinerary", "The Itinerary", "var(--c-land)"]];
+let nextId = 100;
+const ideas = [
+  { id: 1, stage: "ideas", title: "Quiraing loop", region: "Isle of Skye", cat: "land", style: "Self-guided", desc: "Classic ridge walk, best in the morning before the car park fills.", place: "Quiraing car park, Staffin" },
+  { id: 2, stage: "ideas", title: "Eilean Donan Castle", region: "Dornie", cat: "historical", style: "Guided", desc: "On the way to Skye." },
+  { id: 3, stage: "ideas", title: "Fairy Pools", region: "Glenbrittle", cat: "water", style: "Casual" },
+  { id: 4, stage: "plan", title: "The Three Chimneys", region: "Isle of Skye", cat: "food", needRes: true, urgent: false, place: "Colbost, Dunvegan" },
+  { id: 5, stage: "plan", title: "Mallaig → Armadale", region: "Mallaig", cat: "transport", needRes: true, urgent: true, urgentWhy: "Car spaces sell out in spring" },
+  { id: 6, stage: "plan", title: "Glenfinnan Viaduct", region: "Lochaber", cat: "exploring", time: "10:45" },
+  { id: 7, stage: "itinerary", title: "PHL → EDI", region: "", cat: "flight", needRes: true, reserved: true, sub: "Tue 6 Jul · 21:10 → 09:25 +1", conf: "BA 4471 · seats 23A/B" },
+  { id: 8, stage: "itinerary", title: "The Balmoral", region: "Edinburgh", cat: "lodging", needRes: true, reserved: true, sub: "Edinburgh · 3 nights" },
+];
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const opt = () => document.body.dataset.opt;
+const catTile = (cat) => { const [, ic, cls] = CATS[cat] || CATS.other; return `<div class="cat ${cls}" style="background:var(--${cls})"><svg class="ico"><use href="#${ic}"/></svg></div>`; };
+
+function badges(i) {
+  const b = [];
+  if (i.style && i.style !== "None" && !i.sub) b.push(`<span class="badge b-soft">${esc(i.style)}</span>`);
+  if (i.urgent) b.push(`<span class="badge b-urgent">Urgent</span>`);
+  if (i.needRes && !i.reserved) b.push(`<span class="badge b-need">Needs reservation</span>`);
+  if (i.needRes && i.reserved) b.push(`<span class="badge b-ok">Reserved</span>`);
+  return b.join("");
+}
+
+function cardHtml(i) {
+  const where = i.sub ? esc(i.sub) : (i.region ? `<svg class="ico"><use href="#i-pin"/></svg>${esc(i.region)}` : "");
+  const sparse = !i.region && !i.sub && !i.desc;
+  return `<div class="idea" data-id="${i.id}">
+    <div class="top">${catTile(i.cat)}
+      <div style="min-width:0;flex:1"><div class="title">${esc(i.title) || "Untitled idea"}</div>${where ? `<div class="where">${where}</div>` : ""}</div>
+      <button class="chev" data-chev aria-label="Expand"><svg class="ico"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="meta">${badges(i)}</div>
+    ${sparse && opt() === "1" ? `<div class="needs">Just a title for now · click to add details</div>` : ""}
+    ${opt() === "3" ? `<div class="inline-body"><div>${detailFields(i, false)}</div></div>` : ""}
+  </div>`;
+}
+
+function renderBoard(popId) {
+  $("#board").innerHTML = COLS.map(([key, label, color]) => {
+    const list = ideas.filter((i) => i.stage === key);
+    return `<div class="col" data-col="${key}">
+      <div class="col-h"><span class="dot" style="background:${color}"></span>${label}<span class="n">${list.length}</span></div>
+      ${key === "ideas" ? `<form class="quick-add" id="quickAdd">
+          <button type="button" class="qa-cat" id="qaCat" title="Category">${catTile(quickCat)}</button>
+          <input id="qaInput" placeholder="Add an idea…" autocomplete="off" />
+          <kbd>↵</kbd></form>` : ""}
+      <button class="ghost-add" data-ghost="${key}"><svg class="ico" style="width:16px;height:16px"><use href="#i-plus"/></svg>New idea</button>
+      <div class="cards">${list.map(cardHtml).join("")}</div>
+    </div>`;
+  }).join("");
+  wireBoard();
+  if (popId) { const c = $(`.idea[data-id="${popId}"]`); if (c) c.classList.add("pop-in"); }
+}
+
+/* The fields every detail view shares, grouped the way you'd think
+   about an idea: what/where, why, then booking. Flight/Lodging/
+   Transport add their logistics fields. */
+function detailFields(i, compact) {
+  const catButtons = Object.entries(CATS).map(([k, [label]]) =>
+    `<button type="button" class="${k === i.cat ? "on" : ""}" data-cat="${k}">${catTile(k)}${label.split(" ")[0].replace(",", "")}</button>`).join("");
+  const isLogi = ["flight", "transport", "lodging"].includes(i.cat);
+  return `
+    <div class="f-section"><h4>What &amp; where</h4>
+      ${compact ? "" : `<div class="f"><span>Category</span><div class="cat-pick">${catButtons}</div></div>`}
+      <div class="f-row">
+        <label class="f">Region<input value="${esc(i.region)}" placeholder="e.g. Isle of Skye" data-field="region"></label>
+        <label class="f">Style<select>${STYLES.map((s) => `<option ${s === i.style ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+      </div>
+      <label class="f">Address or meeting point<input value="${esc(i.place)}" placeholder="Where you physically go: the pier, not the island"></label>
+    </div>
+    <div class="f-section logi ${isLogi ? "show" : ""}"><h4>${esc((CATS[i.cat] || CATS.other)[0])} details</h4>
+      ${i.cat === "lodging"
+        ? `<div class="f-row"><label class="f">Check-in<input type="date" value="2027-07-06"></label><label class="f">Check-out<input type="date" value="2027-07-09"></label></div>`
+        : `<div class="f-row"><label class="f">From<input placeholder="e.g. Mallaig"></label><label class="f">To<input placeholder="e.g. Armadale"></label></div>
+           <div class="f-row"><label class="f">Departs<input type="datetime-local"></label><label class="f">Arrives<input type="datetime-local"></label></div>`}
+    </div>
+    <div class="f-section"><h4>Why &amp; link</h4>
+      <label class="f">Notes<textarea placeholder="Why it's interesting, where you saw it…">${esc(i.desc)}</textarea></label>
+      <label class="f">Link<input placeholder="e.g. threechimneys.co.uk"></label>
+    </div>
+    <div class="f-section"><h4>Booking</h4>
+      <div class="toggle-row">Needs a reservation<button class="switch ${i.needRes ? "on" : ""}" data-switch="needRes"></button></div>
+      <div class="collapse ${i.needRes ? "open" : ""}" data-when="needRes"><div>
+        <div class="toggle-row">Reserved<button class="switch ${i.reserved ? "on" : ""}" data-switch="reserved"></button></div>
+        <div class="toggle-row">Urgent<button class="switch ${i.urgent ? "on" : ""}" data-switch="urgent"></button></div>
+        <label class="f">Why it's urgent<input value="${esc(i.urgentWhy)}" placeholder="e.g. sells out fast"></label>
+        <div class="f-row"><label class="f">Reservation time<input type="time" value="${esc(i.time)}"></label><span></span></div>
+        <label class="f">Confirmation details<textarea placeholder="Confirmation #, phone, pickup instructions…">${esc(i.conf)}</textarea></label>
+      </div></div>
+    </div>`;
+}
+
+function stagePicker(i) {
+  return `<div class="f"><span>Stage</span><div class="stage-pick">${COLS.map(([k, l]) =>
+    `<button type="button" data-stage="${k}" class="${i.stage === k ? "on" : ""}">${l.replace("The ", "")}</button>`).join("")}</div></div>`;
+}
+
+/* Wiring that every detail view shares: switches, category chips,
+   the stage picker and the title all update the sample card live. */
+function wireDetail(root, i, after) {
+  root.querySelectorAll("[data-switch]").forEach((sw) => sw.addEventListener("click", () => {
+    const k = sw.dataset.switch; i[k] = !i[k]; sw.classList.toggle("on", i[k]);
+    if (k === "needRes") { root.querySelector('[data-when="needRes"]').classList.toggle("open", i.needRes); if (!i.needRes) { i.reserved = false; i.urgent = false; } }
+    after();
+  }));
+  root.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => {
+    i.cat = b.dataset.cat;
+    root.querySelectorAll("[data-cat]").forEach((x) => x.classList.toggle("on", x === b));
+    root.querySelectorAll(".js-cat").forEach((el) => { el.outerHTML = catTile(i.cat).replace('class="cat', 'class="cat js-cat'); });
+    const logi = root.querySelector(".logi");
+    if (logi) { logi.classList.toggle("show", ["flight", "transport", "lodging"].includes(i.cat)); logi.querySelector("h4").textContent = CATS[i.cat][0] + " details"; }
+    after();
+  }));
+  root.querySelectorAll("[data-stage]").forEach((b) => b.addEventListener("click", () => {
+    i.stage = b.dataset.stage; root.querySelectorAll("[data-stage]").forEach((x) => x.classList.toggle("on", x === b)); after();
+  }));
+  const t = root.querySelector(".title-input");
+  if (t) t.addEventListener("input", () => { i.title = t.value; after(); });
+  const r = root.querySelector('[data-field="region"]');
+  if (r) r.addEventListener("input", () => { i.region = r.value; after(); });
+}
+
+/* ================= Option 1: quick add + side panel ================= */
+let quickCat = "land";
+let openId = null;
+function openPanel(i) {
+  openId = i.id;
+  const panel = $("#panel");
+  panel.innerHTML = `
+    <div class="panel-head">${catTile(i.cat).replace('class="cat', 'class="cat js-cat')}
+      <div style="flex:1;min-width:0"><input class="title-input" value="${esc(i.title)}" placeholder="Name this idea"></div>
+      <button class="close-x" id="panelClose" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div class="panel-body">${stagePicker(i)}${detailFields(i, false)}</div>
+    <div class="panel-foot">Saves as you type<button class="btn-ghost" style="margin-left:auto;color:#C8243F"><svg class="ico" style="width:15px;height:15px;vertical-align:-3px"><use href="#i-trash"/></svg> Delete</button></div>`;
+  wireDetail(panel, i, () => { renderBoard(); markOpen(); });
+  $("#panelClose").onclick = closePanel;
+  panel.classList.add("on"); $("#scrim").classList.add("on");
+  markOpen();
+}
+function markOpen() { document.querySelectorAll(".idea").forEach((c) => c.classList.toggle("is-open", Number(c.dataset.id) === openId)); }
+function closePanel() { openId = null; $("#panel").classList.remove("on"); $("#scrim").classList.remove("on"); markOpen(); }
+$("#scrim").onclick = closePanel;
+
+/* ================= Option 2: focus card (morph) ================= */
+// FLIP: the focus card starts exactly over the clicked card (same size
+// and spot), then animates to the center. On close it shrinks back to
+// wherever that card is now. That continuity is what makes it feel
+// like the card itself opened, rather than a popup appearing.
+let focusFrom = null;
+function openFocus(i, fromEl, isNew) {
+  const wrap = $("#focusWrap");
+  wrap.innerHTML = `<div class="focus" id="focus">
+    <div class="focus-hero">
+      <svg class="waves" viewBox="0 0 680 200" preserveAspectRatio="none"><path d="M0 120 C120 90 210 110 300 80 C390 52 470 90 560 68 C610 56 650 60 680 56 L680 200 L0 200Z" fill="rgba(255,255,255,.12)"/><path d="M0 150 C140 120 240 140 340 115 C430 95 520 120 600 106 C640 99 665 102 680 100 L680 200 L0 200Z" fill="rgba(255,255,255,.17)"/><path d="M0 178 C150 160 270 170 380 154 C470 142 560 152 680 144 L680 200 L0 200Z" fill="rgba(255,255,255,.24)"/></svg>
+      <div class="row1">${catTile(i.cat).replace('class="cat', 'class="cat js-cat')}
+        <input class="title-input" value="${esc(i.title)}" placeholder="${isNew ? "What's the idea?" : "Name this idea"}" style="flex:1;min-width:0">
+        <button class="close-x" id="focusClose" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+      <div class="sub">${i.region ? `<span class="pill">${esc(i.region)}</span>` : ""}<span class="pill">${COLS.find((c) => c[0] === i.stage)[1]}</span></div>
+    </div>
+    <div class="focus-body">
+      <div class="full" style="padding-top:16px">${stagePicker(i)}</div>
+      <div class="full">${isNew ? quickFields(i) : ""}</div>
+      ${isNew ? `<div class="full"><button class="more-toggle" id="moreToggle">More details <svg class="ico"><use href="#i-chev"/></svg></button></div>
+        <div class="full collapse" id="moreBody"><div><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 28px">${twoCol(i, true)}</div></div></div>`
+      : twoCol(i, false)}
+    </div>
+    <div class="focus-foot"><span class="note">Saves as you type</span>${isNew ? `<button class="btn-primary" id="focusDone" style="margin-left:auto">Add to The Ideas</button>` : ""}</div>
+  </div>`;
+  const focus = $("#focus");
+  wireDetail(focus, i, () => renderBoard());
+  $("#focusClose").onclick = closeFocus;
+  if ($("#moreToggle")) $("#moreToggle").onclick = (e) => { e.currentTarget.classList.toggle("open"); $("#moreBody").classList.toggle("open"); };
+  if ($("#focusDone")) $("#focusDone").onclick = () => { if (!i.title.trim()) i.title = "Untitled idea"; ideas.unshift(i); focusFrom = null; closeFocus(i.id); };
+  $("#focusBackdrop").classList.add("on");
+  focusFrom = fromEl;
+  morph(focus, fromEl.getBoundingClientRect(), false);
+  if (isNew) setTimeout(() => focus.querySelector(".title-input").focus(), 380);
+}
+function quickFields(i) {
+  const catButtons = Object.entries(CATS).map(([k, [label]]) =>
+    `<button type="button" class="${k === i.cat ? "on" : ""}" data-cat="${k}">${catTile(k)}${label.split(" ")[0]}</button>`).join("");
+  return `<div class="f"><span>Category</span><div class="cat-pick">${catButtons}</div></div>
+    <label class="f">Region<input data-field="region" placeholder="e.g. Isle of Skye"></label>`;
+}
+// Splits the shared sections into the focus card's two columns.
+function twoCol(i, hideCat) {
+  const html = detailFields(i, hideCat);
+  const parts = html.split('<div class="f-section').filter((p) => p.trim()).map((p) => '<div class="f-section' + p);
+  return `<div>${parts[0]}${parts[1]}</div><div>${parts.slice(2).join("")}</div>`;
+}
+function morph(el, fromRect, reverse, done) {
+  const to = el.getBoundingClientRect();
+  const sx = fromRect.width / to.width, sy = fromRect.height / to.height;
+  const dx = fromRect.left - to.left, dy = fromRect.top - to.top;
+  const start = { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, borderRadius: "20px", opacity: .6 };
+  const end = { transform: "none", borderRadius: "30px", opacity: 1 };
+  const anim = el.animate(reverse ? [end, start] : [start, end],
+    { duration: reverse ? 320 : 520, easing: reverse ? "cubic-bezier(.4,0,.6,1)" : "cubic-bezier(.34,1.3,.64,1)", fill: "both" });
+  if (done) anim.onfinish = done;
+}
+function closeFocus(popId) {
+  const focus = $("#focus"); if (!focus) return;
+  $("#focusBackdrop").classList.remove("on");
+  const from = focusFrom && focusFrom.isConnected ? focusFrom.getBoundingClientRect() : $("#addBtn").getBoundingClientRect();
+  morph(focus, from, true, () => { $("#focusWrap").innerHTML = ""; renderBoard(typeof popId === "number" ? popId : undefined); });
+}
+$("#focusBackdrop").onclick = closeFocus;
+
+/* ================= Option 3: inline ================= */
+function toggleInline(card, i) {
+  const open = !card.classList.contains("expanded");
+  document.querySelectorAll(".idea.expanded").forEach((c) => c.classList.remove("expanded"));
+  if (open) { card.classList.add("expanded"); wireDetail(card, i, () => {}); }
+}
+
+/* ================= Board wiring + drag ================= */
+function wireBoard() {
+  document.querySelectorAll(".idea").forEach((card) => card.addEventListener("pointerdown", onDown));
+  const qa = $("#quickAdd");
+  if (qa) {
+    qa.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const t = $("#qaInput").value.trim(); if (!t) return;
+      const i = { id: nextId++, stage: "ideas", title: t, region: "", cat: quickCat, style: "None" };
+      ideas.unshift(i); renderBoard(i.id); $("#qaInput").focus();
+    });
+    // Category quick-pick: each click cycles to the next category.
+    $("#qaCat").onclick = () => { const keys = Object.keys(CATS); quickCat = keys[(keys.indexOf(quickCat) + 1) % keys.length]; $("#qaCat").innerHTML = catTile(quickCat); $("#qaInput").focus(); };
+  }
+  document.querySelectorAll("[data-ghost]").forEach((b) => b.onclick = () => {
+    const i = { id: nextId++, stage: b.dataset.ghost, title: "", region: "", cat: "other", style: "None" };
+    ideas.unshift(i); renderBoard(i.id);
+    const card = $(`.idea[data-id="${i.id}"]`);
+    card.classList.add("new-inline");
+    card.querySelector(".title").outerHTML = `<input class="title-input" placeholder="What's the idea?">`;
+    toggleInline(card, i);
+    const inp = card.querySelector(".title-input"); inp.focus();
+    inp.addEventListener("input", () => { i.title = inp.value; });
+  });
+  markOpen();
+}
+
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let drag = null, press = null;
+// A press only becomes a drag after the pointer moves 6px, so a plain
+// click still opens the card. Same drag feel as the locked D mockup.
+function onDown(e) {
+  if (e.button > 0 || drag) return;
+  if (e.target.closest("input, textarea, select, button, .inline-body")) return;
+  const card = e.currentTarget;
+  press = { card, x: e.clientX, y: e.clientY };
+}
+document.addEventListener("pointermove", (e) => {
+  if (press && !drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) startDrag(press.card, press.x, press.y);
+  if (drag && !drag.dropping) moveDrag(e);
+});
+document.addEventListener("pointerup", () => {
+  if (drag) return endDrag();
+  if (press) {
+    const i = ideas.find((x) => x.id === Number(press.card.dataset.id));
+    if (opt() === "1") openPanel(i);
+    else if (opt() === "2") openFocus(i, press.card, false);
+    else toggleInline(press.card, i);
+    press = null;
+  }
+});
+function startDrag(card, px, py) {
+  press = null;
+  card.classList.remove("expanded", "pop-in");
+  const r = card.getBoundingClientRect();
+  const slot = document.createElement("div"); slot.className = "drop-slot"; slot.style.height = r.height + "px";
+  card.after(slot);
+  card.style.width = r.width + "px"; card.classList.add("drag-ghost"); document.body.appendChild(card); document.body.classList.add("dragging");
+  drag = { card, slot, grabX: px - r.left, grabY: py - r.top, x: r.left, y: r.top, lastX: px, vx: 0, rot: 0, rotV: 0, scale: 1, scaleV: 0, dropping: false };
+  requestAnimationFrame(tick);
+}
+function moveDrag(e) {
+  drag.x = e.clientX - drag.grabX; drag.y = e.clientY - drag.grabY; drag.vx = e.clientX - drag.lastX; drag.lastX = e.clientX;
+  const cols = [...document.querySelectorAll(".col")];
+  const col = cols.find((c) => { const b = c.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right; });
+  cols.forEach((c) => c.classList.toggle("drop-target", c === col));
+  if (!col) return;
+  const list = col.querySelector(".cards");
+  const next = [...list.querySelectorAll(".idea")].find((c) => { const b = c.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+  if (next ? drag.slot.nextElementSibling !== next : drag.slot.parentElement !== list || drag.slot.nextElementSibling) {
+    if (next) next.before(drag.slot); else list.appendChild(drag.slot);
+  }
+}
+function tick() {
+  if (!drag) return;
+  const target = drag.dropping ? 0 : (reduceMotion ? 0 : -3 + Math.max(-14, Math.min(14, drag.vx * 0.9)));
+  drag.vx *= 0.85;
+  drag.rotV = (drag.rotV + (target - drag.rot) * 0.16) * 0.78; drag.rot += drag.rotV;
+  drag.scaleV = (drag.scaleV + ((drag.dropping ? 1 : 1.05) - drag.scale) * 0.22) * 0.7; drag.scale += drag.scaleV;
+  if (drag.dropping) {
+    drag.x += (drag.toX - drag.x) * 0.22; drag.y += (drag.toY - drag.y) * 0.22;
+    if (Math.abs(drag.toX - drag.x) < .5 && Math.abs(drag.toY - drag.y) < .5 && Math.abs(drag.rot) < .2 && Math.abs(drag.scale - 1) < .003) return finishDrag();
+  }
+  drag.card.style.transform = `translate3d(${drag.x}px, ${drag.y}px, 0) rotate(${drag.rot}deg) scale(${drag.scale})`;
+  requestAnimationFrame(tick);
+}
+function endDrag() {
+  const r = drag.slot.getBoundingClientRect(); drag.toX = r.left; drag.toY = r.top; drag.dropping = true;
+  document.querySelectorAll(".col").forEach((c) => c.classList.remove("drop-target"));
+}
+function finishDrag() {
+  const i = ideas.find((x) => x.id === Number(drag.card.dataset.id));
+  const col = drag.slot.closest(".col");
+  // Reorder the sample data to match where it was dropped.
+  const after = drag.slot.nextElementSibling;
+  ideas.splice(ideas.indexOf(i), 1);
+  i.stage = col.dataset.col;
+  const beforeIdea = after && ideas.find((x) => x.id === Number(after.dataset.id));
+  ideas.splice(beforeIdea ? ideas.indexOf(beforeIdea) : ideas.length, 0, i);
+  document.body.classList.remove("dragging");
+  drag.card.remove(); drag = null;
+  renderBoard();
+}
+
+/* ================= Option switching ================= */
+const BRIEFS = {
+  1: `<h2>Option 1 · Quick add + side panel</h2>Try it: type in "Add an idea…" at the top of The Ideas and press Enter. The icon to its left cycles through categories. Then click any card to open its panel. You can still drag cards while it's open.`,
+  2: `<h2>Option 2 · Focus card</h2>Try it: click any card and watch it grow into the focus card. Close it and it shrinks back. "Add idea" opens a blank focus card with the essentials up front and "More details" folded away.`,
+  3: `<h2>Option 3 · Inline</h2>Try it: click a card to expand it in place, or use "+ New idea" at the top of any column to add straight into that stage.`,
+};
+function setOpt(o) {
+  closePanel(); if ($("#focus")) { $("#focusWrap").innerHTML = ""; $("#focusBackdrop").classList.remove("on"); }
+  document.body.dataset.opt = o;
+  document.querySelectorAll(".switcher button").forEach((b) => b.classList.toggle("on", b.dataset.opt === o));
+  document.querySelectorAll("[data-note]").forEach((n) => n.classList.toggle("on", n.dataset.note === o));
+  $("#brief").innerHTML = BRIEFS[o];
+  history.replaceState(null, "", "#" + o);
+  renderBoard();
+}
+document.querySelectorAll(".switcher button").forEach((b) => b.onclick = () => setOpt(b.dataset.opt));
+document.addEventListener("keydown", (e) => { if (e.target.matches("input, textarea, select")) return; if (["1", "2", "3"].includes(e.key)) setOpt(e.key); if (e.key === "Escape") { closePanel(); closeFocus(); } });
+$("#addBtn").onclick = () => {
+  if (opt() === "1") { $("#qaInput").focus(); $("#quickAdd").animate([{ transform: "scale(1)" }, { transform: "scale(1.04)" }, { transform: "scale(1)" }], { duration: 400, easing: "cubic-bezier(.34,1.56,.64,1)" }); }
+  else if (opt() === "2") openFocus({ id: nextId++, stage: "ideas", title: "", region: "", cat: "land", style: "None" }, $("#addBtn"), true);
+  else document.querySelector('[data-ghost="ideas"]').click();
+};
+setOpt(["1", "2", "3"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "1");
+</script>
+</body>
+</html>
