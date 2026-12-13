@@ -1279,111 +1279,195 @@ button.primary:active {
 
 
 /* ============================================================================
-   Home screen (bento) - built 2026-09-05
+   Home: the trip gallery (LUV-22 redesign, step 2)
    ============================================================================ */
-/* A state-aware hero banner (the only part that knows whether a trip is
-   active) sits above a tile grid that never changes shape regardless of
-   trip state - so nothing ever looks "broken" when there's no active
-   trip, only the banner above it changes. Reviewed first as
-   mockup/home-mockup.html (now retired) - see product-decisions.md for
-   the full design conversation. Tile colors below are placeholder,
-   reused from this file's existing --accent/--accent-2/--stage-*
-   tokens rather than new ones - not a design-language decision, see
-   hard-to-change-log.md. */
+/* The soonest trip as a big night-to-dawn card, other trips as smaller
+   cards, then three "Coming soon" sections. Confirmed as round 2's
+   option 3 (mockup/home-options.html on the design-directions branch).
+   Laptop and phone share this markup; the phone stacks it and turns
+   the trip cards into rows (see the 640px block at the end). */
 
-.hero-banner {
-  background: var(--hero-bg);
-  color: var(--on-accent);
+/* Line icons from the sprite in index.html */
+.ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+.screen.home { max-width: 1180px; width: 100%; margin: 0 auto; }
+
+.home-head { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 14px; }
+.home-head h2 { font-size: 1.9rem; letter-spacing: -0.03em; }
+.home-newbtn {
+  display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer;
+  font: inherit; font-size: 0.9rem; font-weight: 700; padding: 10px 18px; border-radius: var(--radius-pill);
+  color: var(--on-accent); background: var(--brand-grad); box-shadow: var(--btn-shadow);
+}
+.home-newbtn .ico { width: 16px; height: 16px; }
+
+/* The big card */
+.home-hero {
+  position: relative; overflow: hidden; cursor: pointer;
+  display: flex; flex-direction: column; min-height: 300px;
+  padding: 26px 30px 28px; border-radius: var(--radius);
+  background: var(--hero-bg); color: var(--on-accent);
   box-shadow: var(--shadow-card);
-  border-radius: var(--radius);
-  padding: 22px 22px;
-  margin-bottom: 16px;
-  cursor: pointer;
+  transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s;
 }
-.hero-banner .eyebrow {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: inherit;
-  opacity: 0.85;
-  font-weight: 700;
-  margin-bottom: 4px;
+.home-hero:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+.home-hero > *:not(.home-waves):not(.home-route):not(.home-open) { position: relative; z-index: 1; }
+.home-open { z-index: 1; }
+.home-waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 78%; pointer-events: none; }
+.home-route { position: absolute; top: 22px; right: 26px; width: 260px; height: 150px; pointer-events: none; overflow: visible; }
+.home-eyebrow { font-size: 0.82rem; font-weight: 650; opacity: 0.9; }
+.home-title { font-size: 2.9rem; line-height: 1.02; letter-spacing: -0.035em; margin-top: 8px; color: inherit; }
+.home-dates { margin-top: 8px; font-size: 1rem; opacity: 0.92; }
+.home-count { margin-top: auto; padding-top: 26px; display: flex; align-items: flex-end; gap: 28px; font-variant-numeric: tabular-nums; }
+.home-count .big { font-size: 4rem; font-weight: 800; letter-spacing: -0.04em; line-height: 0.9; text-shadow: 0 2px 18px rgba(20, 16, 60, .3); }
+.home-count .big.mid { font-size: 2.5rem; }
+.home-count .lab { font-size: 0.82rem; margin-top: 6px; text-shadow: 0 1px 8px rgba(20, 16, 60, .45); }
+.home-stops { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; max-width: calc(100% - 140px); }
+.home-stop, .home-nowcell {
+  background: rgba(22, 18, 64, .42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
-.hero-banner .muted {
-  color: inherit;
-  opacity: 0.85;
+.home-stop { font-size: 0.78rem; font-weight: 650; padding: 6px 11px; border-radius: var(--radius-pill); }
+.home-now { margin-top: auto; padding-top: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.home-nowcell { border-radius: 16px; padding: 13px 15px; }
+.home-nowcell .k { font-size: 0.7rem; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
+.home-nowcell .t { font-size: 1.05rem; font-weight: 750; margin-top: 4px; }
+.home-nowcell .s { font-size: 0.82rem; opacity: 0.85; margin-top: 2px; }
+.home-nowcell .muted-on-sky { font-weight: 600; opacity: 0.8; }
+.home-open {
+  position: absolute; right: 30px; bottom: 28px;
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.82rem; font-weight: 700; padding: 8px 12px 8px 14px; border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .92); color: #2A1E5C;
 }
-.hero-banner .trip-name {
-  font-size: 1.9rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-.hero-banner.empty {
-  text-align: center;
-  cursor: default;
-}
+.home-open .ico { width: 15px; height: 15px; }
+.home-now ~ .home-open { position: relative; right: auto; bottom: auto; align-self: flex-end; margin-top: 14px; }
 
-.bento-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(2, 130px);
-  grid-template-areas:
-    "trips trips new new"
-    "trips trips dash settings";
-  gap: 12px;
+/* No trips at all */
+.home-hero.is-empty { cursor: default; min-height: 260px; justify-content: center; }
+.home-hero.is-empty:hover { transform: none; box-shadow: var(--shadow-card); }
+.home-hero.is-empty .home-title { font-size: 2.4rem; }
+.home-acct { font-size: 0.85rem; opacity: 0.88; margin: 10px 0 0; max-width: 460px; }
+.home-empty-acts { display: flex; gap: 10px; margin-top: 18px; }
+.home-btn-light, .home-btn-ghost { font: inherit; font-size: 0.9rem; font-weight: 700; padding: 10px 18px; border-radius: var(--radius-pill); cursor: pointer; }
+.home-btn-light { border: 0; background: #fff; color: #2A1E5C; }
+.home-btn-ghost { background: rgba(255, 255, 255, .18); color: #fff; border: 1px solid rgba(255, 255, 255, .35); }
+
+/* Other trips */
+.home-trips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+.home-tcard {
+  position: relative; overflow: hidden; cursor: pointer; border-radius: var(--radius);
+  background: var(--surface); box-shadow: var(--shadow-card);
+  transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s;
 }
+.home-tcard:hover, .home-newcard:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+.home-tcard-sky { position: relative; height: 92px; background: var(--hero-bg); overflow: hidden; }
+.home-tcard-sky svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 70%; }
+.home-tcard.phase-past .home-tcard-sky { background: linear-gradient(135deg, #3A3550 0%, #5B5070 50%, #8C7486 100%); }
+.home-tcard.phase-undated .home-tcard-sky { background: linear-gradient(135deg, #E9DDFB, #FBDDE8 60%, #FFE6D8); }
+.home-pill {
+  position: absolute; top: 10px; left: 10px; font-size: 0.68rem; font-weight: 700;
+  padding: 4px 9px; border-radius: var(--radius-pill); background: rgba(22, 18, 64, .42); color: #fff;
+}
+.home-tcard.phase-undated .home-pill, .home-tip .home-pill { background: rgba(255, 255, 255, .85); color: #5A3596; }
+.home-tcard-body { padding: 13px 15px 15px; }
+.home-tcard-name { font-weight: 750; font-size: 1rem; letter-spacing: -0.01em; }
+.home-tcard-sub { font-size: 0.8rem; color: var(--ink-soft); margin-top: 3px; }
+.home-tcard-chev { display: none; }
+.home-newcard {
+  font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 160px; border-radius: var(--radius); border: 1.5px dashed rgba(154, 91, 224, .35);
+  background: rgba(255, 255, 255, .45); color: var(--accent); font-weight: 700; font-size: 0.9rem;
+  transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s;
+}
+.home-plus { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); }
+
+/* Coming soon sections: full color so the ideas can be shown, but they
+   don't respond to taps or hover until they're built. */
+.is-unbuilt, .is-unbuilt * { cursor: default; }
+.soon-pill {
+  font-size: 0.66rem; font-weight: 750; letter-spacing: 0.05em; text-transform: uppercase;
+  padding: 5px 10px; border-radius: var(--radius-pill); background: var(--ink); color: #fff; white-space: nowrap;
+}
+.home-hub { display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px; margin-top: 26px; align-items: start; }
+.home-hub .card { margin: 0; padding: 20px; position: relative; overflow: hidden; }
+.home-hub h3 { font-size: 1.05rem; display: flex; align-items: center; gap: 10px; }
+.home-hub h3 .soon-pill { margin-left: auto; }
+.home-sub { font-size: 0.82rem; color: var(--ink-soft); margin-top: 4px; }
+.home-expert::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(260px 160px at 100% 0%, rgba(236, 93, 140, .12), transparent 70%), radial-gradient(260px 180px at 0% 100%, rgba(154, 91, 224, .12), transparent 70%);
+}
+.home-spark { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); flex: none; }
+.home-spark .ico { width: 17px; height: 17px; }
+.home-ask {
+  position: relative; margin-top: 14px; display: flex; align-items: center; gap: 8px;
+  padding: 6px 6px 6px 16px; border-radius: var(--radius-pill); background: #fff; border: 1px solid var(--border);
+}
+.home-ask > span:first-child { flex: 1; color: var(--ink-faint); font-size: 0.88rem; }
+.home-ask-go { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--brand-grad); flex: none; }
+.home-ask-go .ico { width: 16px; height: 16px; }
+.home-sugg { position: relative; display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.home-sugg span { font-size: 0.78rem; font-weight: 600; padding: 7px 11px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
+.home-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; font-variant-numeric: tabular-nums; }
+.home-kpis .k { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; }
+.home-kpis .k.is-dash { color: var(--ink-faint); }
+.home-kpis .l { font-size: 0.75rem; color: var(--ink-soft); }
+.home-cats { margin-top: 14px; display: grid; gap: 7px; }
+.home-cbar { display: grid; grid-template-columns: 150px 1fr 26px; align-items: center; gap: 10px; font-size: 0.78rem; font-weight: 600; }
+.home-track { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.home-track i { display: block; height: 100%; border-radius: 99px; background: var(--brand-grad); }
+.home-track i.cat-land { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); }
+.home-track i.cat-water { background: linear-gradient(140deg, #6CB8FF, #4A7BF0); }
+.home-track i.cat-historical { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
+.home-track i.cat-food { background: linear-gradient(140deg, #FFB25E, #F2736A); }
+.home-track i.cat-exploring { background: linear-gradient(140deg, #FF8FB8, #E5508D); }
+.home-cbar .n { color: var(--ink-soft); text-align: right; }
+.home-foot { font-size: 0.72rem; color: var(--ink-soft); margin-top: 10px; }
+
+.home-sec-h { display: flex; align-items: center; gap: 10px; margin: 28px 0 12px; }
+.home-sec-h h2 { font-size: 1.2rem; }
+.home-tips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.home-tip { padding: 0; margin: 0; overflow: hidden; }
+.home-tip-art { position: relative; height: 96px; }
+.home-tip-body { padding: 12px 14px 14px; }
+.home-tip-body .t { font-weight: 700; font-size: 0.9rem; line-height: 1.3; }
+.home-tip-body .s { font-size: 0.75rem; color: var(--ink-soft); margin-top: 5px; }
+
+/* Phone: one column. Trip cards become rows; tips scroll sideways. */
 @media (max-width: 640px) {
-  .bento-grid {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 150px 90px 90px;
-    grid-template-areas:
-      "trips trips"
-      "new new"
-      "dash settings";
-  }
+  .home-head h2 { font-size: 1.6rem; }
+  .home-newbtn { display: none; }   /* the "Start a new trip" row at the end of the list does this job */
+  .home-hero { padding: 20px; min-height: 0; border-radius: 22px; }
+  .home-title { font-size: 2.1rem; }
+  .home-route { display: none; }    /* no room beside a phone-width title; the stop chips name the places */
+  .home-count { gap: 20px; }
+  .home-count .big { font-size: 2.9rem; }
+  .home-count .big.mid { font-size: 1.9rem; }
+  .home-stops { max-width: none; }
+  .home-now { grid-template-columns: 1fr; gap: 8px; }
+  .home-open { position: relative; right: auto; bottom: auto; align-self: flex-start; margin-top: 14px; }
+  .home-trips { grid-template-columns: 1fr; gap: 10px; }
+  .home-tcard { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; }
+  .home-tcard-sky { width: 52px; height: 52px; border-radius: 13px; flex: none; }
+  .home-tcard-sky svg, .home-tcard .home-pill { display: none; }
+  .home-tcard-body { padding: 0; }
+  .home-tcard-chev { display: block; margin-left: auto; color: var(--ink-soft); }
+  .home-newcard { flex-direction: row; justify-content: flex-start; min-height: 0; padding: 10px; gap: 12px; border-radius: 16px; }
+  .home-plus { width: 40px; height: 40px; border-radius: 12px; }
+  .home-hub { grid-template-columns: 1fr; gap: 14px; }
+  .home-hub .card { padding: 16px; border-radius: 18px; }
+  .home-kpis { grid-template-columns: repeat(2, 1fr); }
+  .home-cbar { grid-template-columns: 110px 1fr 22px; }
+  .home-tips { display: flex; overflow-x: auto; gap: 12px; margin: 0 -16px; padding: 2px 16px 10px; scroll-snap-type: x mandatory; scroll-padding-left: 16px; scrollbar-width: none; }
+  .home-tips::-webkit-scrollbar { display: none; }
+  .home-tip { flex: 0 0 220px; scroll-snap-align: start; border-radius: 16px; }
 }
-.tile {
-  border-radius: var(--radius);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  cursor: pointer;
-  color: var(--on-accent);
-  box-shadow: var(--shadow-card);
-}
-.tile .tile-icon {
-  width: 26px;
-  height: 26px;
-}
-.tile .tile-label {
-  font-weight: 700;
-  font-size: 1.02rem;
-  margin-top: 10px;
-}
-.tile .tile-sub {
-  font-size: 0.78rem;
-  opacity: 0.85;
-  margin-top: 2px;
-}
-.tile-trips { grid-area: trips; background: var(--hero-bg); }
-.tile-new { grid-area: new; background: var(--brand-grad); }
-.tile-dash { grid-area: dash; background: var(--stage-plan); }
-.tile-settings { grid-area: settings; background: var(--stage-ideas); }
-.tile.disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.coming-soon-badge {
-  font-size: 0.62rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  background: rgba(22, 18, 64, 0.35);
-  padding: 2px 7px;
-  border-radius: 999px;
-  display: inline-block;
-  margin-top: 6px;
-}
+
+/* Delete trip, at the bottom of the Edit Trip panel (moved off the old
+   My Trips screen in the redesign). */
+.edit-danger { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.edit-delete { font: inherit; font-size: 0.88rem; font-weight: 700; color: var(--danger); background: var(--danger-soft); border: 0; border-radius: var(--radius-pill); padding: 8px 14px; cursor: pointer; }
 
 /* --------------------------- Hamburger menu -------------------------- */
 /* The single navigation trigger shown on every screen except Home

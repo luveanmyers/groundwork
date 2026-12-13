@@ -117,8 +117,9 @@ let mapDemoPinsEnabled = false;
 let mapActiveIdeaId = null;
 let mapClickedIdeaId = null;
 
-// Which top-level screen is showing: "home" (the bento landing page),
-// "tripsList" (My Trips), "newTrip" (the create-trip form), or "trip"
+// Which top-level screen is showing: "home" (the trip gallery, which
+// replaced the separate My Trips list in the LUV-22 redesign), "newTrip"
+// (the create-trip form), or "trip"
 // (inside an active trip - itinerary/packing/etc. tabs). In-memory
 // only, like everything else in this block - always starts back at
 // "home" on a fresh load, by design (see product-decisions.md's Home
@@ -181,9 +182,7 @@ function render() {
     return;
   }
 
-  if (currentScreen === "tripsList") {
-    renderTripsListScreen();
-  } else if (currentScreen === "newTrip") {
+  if (currentScreen === "newTrip") {
     renderNewTripScreen();
   } else if (currentScreen === "trip") {
     const trip = getActiveTrip();
@@ -507,7 +506,7 @@ function menuButtonHtml() {
   const dropdown = isMenuOpen
     ? `
       <div class="menu-dropdown">
-        <div class="menu-item" onclick="event.stopPropagation(); goToScreen('tripsList')">${tripsIconSvg()} My Trips</div>
+        <div class="menu-item" onclick="event.stopPropagation(); goHome()">${tripsIconSvg()} All trips</div>
         <div class="menu-item" onclick="event.stopPropagation(); goToScreen('newTrip')">${plusIconSvg()} Start a New Trip</div>
         <div class="menu-item muted" title="Coming soon">${dashboardIconSvg()} Dashboard</div>
         <div class="menu-item muted" title="Coming soon">${settingsIconSvg()} Settings</div>
@@ -611,14 +610,21 @@ function closeAccountPanel() {
 }
 
 /* ========================================================================
-   SCREEN: Home (bento landing page)
+   SCREEN: Home (the trip gallery) - LUV-22 redesign, step 2
    ======================================================================== */
-// A hero banner (the only state-aware part - shows "Continue [trip]"
-// when one's active, an empty-state prompt when there isn't) sitting
-// above a tile grid that never changes shape regardless of trip state.
-// See product-decisions.md's Home screen section and
-// mockup/home-mockup.html (retired once this was reviewed) for what
-// was confirmed before this got built.
+// Home is your trips (round 2 "option 3", confirmed 2026-12-13): the
+// soonest trip as a big night-to-dawn card, every other trip as a
+// smaller card, then three sections that aren't built yet (an expert
+// chat, travel stats, tips and articles), shown with "Coming soon" so
+// the ideas can be talked about. They don't react to taps until built.
+// Replaces the old "Continue" banner, the four tiles, and the separate
+// My Trips screen. Mockup: mockup/home-options.html on the
+// design-directions branch. Reasoning: Linear's Product Decisions Log,
+// "Round 2 · Home direction".
+//
+// Everything here is counted from data the app already saves (trip
+// dates, the place set for each day, and the ideas), so nothing new is
+// stored.
 
 // Which trip Home's banner offers to continue on a device that hasn't
 // opened one yet (LUV-45). Which trip is open is saved per device, so
@@ -648,24 +654,315 @@ function soonestTrip(trips) {
   return trips[0] || null;
 }
 
+// Where a trip sits relative to today: "now" (today is inside its
+// dates), "upcoming", "past", or "undated" (no dates yet).
+function tripPhase(trip, todayKey) {
+  const start = trip.startDate || trip.endDate;
+  const end = trip.endDate || trip.startDate;
+  if (!start) return "undated";
+  if (end < todayKey) return "past";
+  if (start > todayKey) return "upcoming";
+  return "now";
+}
+
+// The trip's stops, in date order: each place set on the calendar's
+// Location row (trip.dayLocations), listed once, in the order you
+// first get there.
+function tripStops(trip) {
+  const days = trip.dayLocations || {};
+  const stops = [];
+  Object.keys(days).sort().forEach((day) => {
+    if (trip.startDate && day < trip.startDate) return;
+    if (trip.endDate && day > trip.endDate) return;
+    const name = (days[day] || "").trim();
+    if (name && stops[stops.length - 1] !== name && !stops.includes(name)) stops.push(name);
+  });
+  return stops;
+}
+
+// "To book soon": chosen ideas (in The Plan or The Itinerary) that need
+// a reservation that hasn't been made. Ideas still in The Ideas column
+// aren't counted, since you may never pick them.
+function tripToBookCount(trip) {
+  return getIdeas(trip.id).filter((i) =>
+    columnKeyForIdea(i) !== "ideas" && i.reservationNeeded && !i.reserved
+  ).length;
+}
+
+function tripLengthDays(trip) {
+  if (!trip.startDate || !trip.endDate) return 0;
+  return daysBetweenDates(trip.startDate, trip.endDate) + 1;
+}
+
+// "Apr 2028" from "2028-04-12".
+function monthYearLabel(dateKey) {
+  const d = new Date(dateKey + "T00:00:00");
+  if (isNaN(d)) return "";
+  return d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+}
+
+// During a trip: what's next today, and where you're sleeping tonight.
+// Calendar items only have a part of the day (morning, midday...), not
+// a clock time, so "next" means the first item in a part of the day
+// that hasn't ended yet. The part-of-day cutoffs are the same ones the
+// calendar already uses for flight times (slotForTime).
+const HOME_SLOT_ORDER = ["morning", "midday", "afternoon", "evening"];
+function tripTodayInfo(trip, todayKey, now) {
+  const placed = getIdeas(trip.id).filter((i) =>
+    columnKeyForIdea(i) === "itinerary" && i.scheduled && i.scheduled.date
+  );
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const currentSlot = slotForTime(hhmm);
+  const fromIndex = HOME_SLOT_ORDER.indexOf(currentSlot);
+  const upNext = placed
+    .filter((i) => i.scheduled.date === todayKey && HOME_SLOT_ORDER.indexOf(i.scheduled.slot) >= fromIndex)
+    .sort((a, b) => HOME_SLOT_ORDER.indexOf(a.scheduled.slot) - HOME_SLOT_ORDER.indexOf(b.scheduled.slot))[0];
+  // Tonight's stay: a lodging bar that covers today but isn't checking
+  // out today (its last day is the check-out morning).
+  const tonight = placed.find((i) => {
+    if (i.scheduled.slot !== "lodging") return false;
+    const range = scheduledDateRange(i.scheduled.date, i.scheduled.span || 1);
+    return range.includes(todayKey) && range[range.length - 1] !== todayKey;
+  });
+  const slotLabel = (key) => (CALENDAR_SLOTS.find((x) => x.key === key) || {}).label || "";
+  return {
+    day: daysBetweenDates(trip.startDate, todayKey) + 1,
+    of: tripLengthDays(trip),
+    place: (trip.dayLocations || {})[todayKey] || "",
+    upNext: upNext ? { title: upNext.title, when: slotLabel(upNext.scheduled.slot), where: upNext.region || "" } : null,
+    tonight: tonight ? { title: tonight.title, where: tonight.region || "" } : null
+  };
+}
+
+// Decorative route for the big card: a dotted arc with one dot per
+// stop. It isn't a map (the stops have no coordinates); the stop names
+// sit in the chips below it.
+function homeRouteSvg(stopCount) {
+  const n = Math.max(2, Math.min(stopCount, 7));
+  const pts = [];
+  for (let k = 0; k < n; k++) {
+    const t = k / (n - 1);
+    // Points along the same curve the mockup's route used.
+    const u = 1 - t;
+    const x = u * u * u * 30 + 3 * u * u * t * 60 + 3 * u * t * t * 130 + t * t * t * 222;
+    const y = u * u * u * 122 + 3 * u * u * t * 50 + 3 * u * t * t * 14 + t * t * t * 40;
+    pts.push([x, y]);
+  }
+  const dots = pts.map(([x, y], k) => {
+    const end = k === 0 || k === n - 1;
+    return `${end ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="#FFD2B0" opacity=".55"/>` : ""}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${end ? 5 : 4}" fill="#fff"/>`;
+  }).join("");
+  return `<svg class="home-route" viewBox="0 0 260 150" aria-hidden="true"><path d="M30 122 C 60 50, 130 14, 222 40" stroke="#FFE3C8" stroke-width="2.5" fill="none" stroke-dasharray="2 8" stroke-linecap="round"/>${dots}</svg>`;
+}
+
+// Three white waves along the bottom of the big card (the brand's sky).
+const HOME_WAVES_SVG = `<svg class="home-waves" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <path d="M0 210 C120 170 210 190 300 150 C390 112 470 160 560 128 C610 112 650 118 680 112 L680 300 L0 300Z" fill="rgba(255,255,255,.14)"/>
+  <path d="M0 245 C140 205 240 232 340 196 C430 166 520 204 600 182 C640 172 665 176 680 172 L680 300 L0 300Z" fill="rgba(255,255,255,.2)"/>
+  <path d="M0 278 C150 252 270 268 380 242 C470 222 560 240 680 226 L680 300 L0 300Z" fill="rgba(255,255,255,.28)"/></svg>`;
+
+// The big card, for the soonest trip. It changes with where the trip
+// sits: a countdown before, today's plan during, a summary after, and
+// a gentler version for a trip with no dates yet.
+function homeHeroHtml(trip, todayKey, now) {
+  const phase = tripPhase(trip, todayKey);
+  const stops = tripStops(trip);
+  const shownStops = stops.slice(0, 6);
+  const moreStops = stops.length - shownStops.length;
+  const chips = stops.length
+    ? `<div class="home-stops">${shownStops.map((s) => `<span class="home-stop">${escapeHtml(s)}</span>`).join("")}${moreStops > 0 ? `<span class="home-stop">+${moreStops}</span>` : ""}</div>`
+    : "";
+  const len = tripLengthDays(trip);
+  const dates = trip.startDate
+    ? `${formatDate(trip.startDate)}${trip.endDate && trip.endDate !== trip.startDate ? ` – ${formatDate(trip.endDate)}` : ""}${len > 1 ? ` · ${len} days` : ""}`
+    : "No dates yet";
+  const open = (label, icon) => `<span class="home-open">${icon || ""}${label} <svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></span>`;
+
+  let eyebrow, middle;
+  if (phase === "now") {
+    const info = tripTodayInfo(trip, todayKey, now);
+    eyebrow = `Day ${info.day} of ${info.of}`;
+    const cell = (k, item, empty) => `<div class="home-nowcell"><div class="k">${k}</div>${item
+      ? `<div class="t">${escapeHtml(item.title)}</div><div class="s">${escapeHtml(item.where)}</div>`
+      : `<div class="t muted-on-sky">${empty}</div>`}</div>`;
+    middle = `<div class="home-dates">${formatDate(todayKey)}${info.place ? ` · ${escapeHtml(info.place)}` : ""}</div>
+      <div class="home-now">${cell(info.upNext ? `Up next · ${info.upNext.when}` : "Up next", info.upNext, "Nothing else planned today")}${cell("Tonight", info.tonight, "No lodging set for tonight")}</div>`;
+  } else if (phase === "upcoming") {
+    eyebrow = "Next trip";
+    const days = daysBetweenDates(todayKey, trip.startDate);
+    middle = `<div class="home-dates">${dates}</div>
+      <div class="home-count">
+        <div><div class="big">${days}</div><div class="lab">${days === 1 ? "day" : "days"} to go</div></div>
+        <div><div class="big mid">${stops.length}</div><div class="lab">${stops.length === 1 ? "stop" : "stops"} planned</div></div>
+        <div><div class="big mid">${tripToBookCount(trip)}</div><div class="lab">to book soon</div></div>
+      </div>${chips}`;
+  } else if (phase === "past") {
+    eyebrow = "Your last trip";
+    middle = `<div class="home-dates">${dates}</div>
+      <div class="home-count"><div><div class="big mid">${len}</div><div class="lab">days</div></div><div><div class="big mid">${stops.length}</div><div class="lab">${stops.length === 1 ? "stop" : "stops"}</div></div></div>${chips}`;
+  } else {
+    eyebrow = "Planning";
+    const ideas = getIdeas(trip.id).length;
+    middle = `<div class="home-dates">No dates yet</div>
+      <div class="home-count"><div><div class="big mid">${ideas}</div><div class="lab">${ideas === 1 ? "idea" : "ideas"}</div></div><div><div class="big mid">${tripToBookCount(trip)}</div><div class="lab">to book soon</div></div></div>${chips}`;
+  }
+  const where = trip.destination && trip.destination !== trip.name ? ` · ${escapeHtml(trip.destination)}` : "";
+  return `
+    <div class="home-hero" role="button" tabindex="0" aria-label="Open ${escapeHtml(trip.name)}"
+         onclick="openTrip('${trip.id}'${phase === "now" ? ", 'itinerary'" : ""})"
+         onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
+      ${HOME_WAVES_SVG}${phase !== "undated" && stops.length > 1 ? homeRouteSvg(stops.length) : ""}
+      <div class="home-eyebrow">${eyebrow}${phase === "now" ? "" : where}</div>
+      <h2 class="home-title">${escapeHtml(trip.name)}</h2>
+      ${middle}
+      ${open(phase === "now" ? "Open today" : "Open trip")}
+    </div>`;
+}
+
+// One smaller card per other trip.
+function homeTripCardHtml(trip, todayKey) {
+  const phase = tripPhase(trip, todayKey);
+  const len = tripLengthDays(trip);
+  const pill = { now: "Now", upcoming: "Upcoming", past: "Past", undated: "Someday" }[phase];
+  const ideas = getIdeas(trip.id).length;
+  const sub = phase === "undated"
+    ? `No dates yet · ${ideas} ${ideas === 1 ? "idea" : "ideas"}`
+    : `${monthYearLabel(trip.startDate || trip.endDate)}${len > 1 ? ` · ${len} days` : ""}`;
+  const waves = phase === "undated" ? "" : `<svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 C20 22 35 28 50 20 C65 13 80 20 100 15 L100 60 L0 60Z" fill="rgba(255,255,255,.16)"/><path d="M0 44 C22 38 40 42 58 36 C74 31 88 35 100 33 L100 60 L0 60Z" fill="rgba(255,255,255,.24)"/></svg>`;
+  return `
+    <div class="home-tcard phase-${phase}" role="button" tabindex="0" aria-label="Open ${escapeHtml(trip.name)}"
+         onclick="openTrip('${trip.id}')" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
+      <div class="home-tcard-sky">${waves}<span class="home-pill">${pill}</span></div>
+      <div class="home-tcard-body">
+        <div class="home-tcard-name">${escapeHtml(trip.name)}</div>
+        <div class="home-tcard-sub">${sub}</div>
+      </div>
+      <svg class="ico home-tcard-chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+    </div>`;
+}
+
+// Order for the other trips: upcoming (soonest first), then trips with
+// no dates, then past trips (most recent first). A trip happening now
+// is always the big card, so it never lands here.
+function homeOtherTrips(trips, hero, todayKey) {
+  const rank = { now: 0, upcoming: 1, undated: 2, past: 3 };
+  return trips
+    .filter((t) => !hero || t.id !== hero.id)
+    .sort((a, b) => {
+      const pa = tripPhase(a, todayKey), pb = tripPhase(b, todayKey);
+      if (pa !== pb) return rank[pa] - rank[pb];
+      const ka = a.startDate || a.endDate || "", kb = b.startDate || b.endDate || "";
+      if (pa === "past") return kb.localeCompare(ka);
+      if (pa === "undated") return (a.name || "").localeCompare(b.name || "");
+      return ka.localeCompare(kb);
+    });
+}
+
+/* ---- The three Coming soon sections (not built yet) ----
+   Shown so the ideas can be seen and talked about (Luvean, 2026-12-13).
+   None of them reacts to taps. Each gets built under its own ticket:
+   the expert chat LUV-17, stats LUV-12, tips and articles LUV-74. */
+const COMING_SOON_PILL = `<span class="soon-pill">Coming soon</span>`;
+
+function homeExpertHtml(hero, todayKey) {
+  let prompt, ideas;
+  if (!hero) {
+    prompt = "Ask where to go next…";
+    ideas = ["Where's good in October?", "A week in Europe on a budget", "Help me pick a first trip"];
+  } else if (tripPhase(hero, todayKey) === "now") {
+    const place = (hero.dayLocations || {})[todayKey] || hero.destination || hero.name;
+    prompt = `Ask about today in ${place}…`;
+    ideas = ["Rain plan for today?", `Dinner near ${place} tonight`, "What's worth seeing nearby?"];
+  } else {
+    const dest = hero.destination || hero.name;
+    prompt = `Ask anything about ${dest}…`;
+    ideas = ["What should we book first?", `Best way to get around ${dest}?`, "What should we pack?"];
+  }
+  return `
+    <section class="card home-expert is-unbuilt" aria-label="Ask an expert, coming soon">
+      <h3><span class="home-spark"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg></span>Ask an expert ${COMING_SOON_PILL}</h3>
+      <div class="home-sub">${hero ? "Knows your trip, so you don't have to explain it." : "Not sure where to go? Start here."}</div>
+      <div class="home-ask" aria-hidden="true"><span>${escapeHtml(prompt)}</span><span class="home-ask-go"><svg class="ico"><use href="#i-arrow-right"/></svg></span></div>
+      <div class="home-sugg" aria-hidden="true">${ideas.map((q) => `<span>${escapeHtml(q)}</span>`).join("")}</div>
+    </section>`;
+}
+
+// Real counts, from what's saved: trips planned (not over yet) and
+// taken (over), places across every trip's calendar, and the kinds of
+// idea you add most. Miles count only trips you've taken (Luvean), and
+// need the drives between stops worked out, so they show a dash until
+// LUV-12 builds that.
+function homeStatsHtml(trips, todayKey) {
+  if (!trips.length) return "";
+  const taken = trips.filter((t) => tripPhase(t, todayKey) === "past").length;
+  const places = new Set();
+  trips.forEach((t) => tripStops(t).forEach((s) => places.add(s.toLowerCase())));
+  const counts = {};
+  trips.forEach((t) => getIdeas(t.id).forEach((i) => {
+    if (["flight", "lodging", "transport", "other"].includes(i.activityType)) return;
+    counts[i.activityType] = (counts[i.activityType] || 0) + 1;
+  }));
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const max = top.length ? top[0][1] : 1;
+  const bars = top.length
+    ? `<div class="home-cats">${top.map(([type, n]) => `<div class="home-cbar"><span>${escapeHtml(activityTypeLabel(type))}</span><span class="home-track"><i class="cat-${type}" style="width:${(n / max) * 100}%"></i></span><span class="n">${n}</span></div>`).join("")}</div>`
+    : `<div class="home-sub">Add ideas to see what you plan most.</div>`;
+  return `
+    <section class="card home-stats is-unbuilt" aria-label="Your travel stats, coming soon">
+      <h3>Your travel stats ${COMING_SOON_PILL}</h3>
+      <div class="home-sub">Plans and trips, all in one place</div>
+      <div class="home-kpis">
+        <div><div class="k">${trips.length - taken}</div><div class="l">trips planned</div></div>
+        <div><div class="k">${taken}</div><div class="l">trips taken</div></div>
+        <div><div class="k">${places.size}</div><div class="l">${places.size === 1 ? "place" : "places"}</div></div>
+        <div><div class="k is-dash">—</div><div class="l">miles traveled</div></div>
+      </div>
+      ${bars}
+      <div class="home-foot">Miles start counting once a trip is over.</div>
+    </section>`;
+}
+
+const HOME_TIPS = [
+  ["Packing for a trip with four seasons in a day", "5 min read", "#F2736A", "#FFB25E"],
+  ["Phone set-up before you fly: offline maps, eSIMs, backups", "6 min read", "#26306F", "#9A5F86"],
+  ["How to read a ferry or train timetable abroad", "4 min read", "#3A8FC4", "#4FC6D8"],
+  ["Booking early: what sells out, and what can wait", "4 min read", "#2E9C8A", "#4A7BF0"]
+];
+function homeTipsHtml() {
+  return `
+    <section class="home-tips-sec is-unbuilt" aria-label="Tips and articles, coming soon">
+      <div class="home-sec-h"><h2>Tips &amp; articles</h2>${COMING_SOON_PILL}</div>
+      <div class="home-tips">${HOME_TIPS.map(([t, m, a, b]) => `
+        <div class="card home-tip">
+          <div class="home-tip-art" style="background: linear-gradient(135deg, ${a}, ${b})"><span class="home-pill">General</span></div>
+          <div class="home-tip-body"><div class="t">${t}</div><div class="s">${m}</div></div>
+        </div>`).join("")}</div>
+    </section>`;
+}
+
 function renderHomeScreen() {
   const trips = getTrips();
-  const trip = getActiveTrip() || soonestTrip(trips);
+  const now = new Date();
+  const todayKey = isoDateKey(now);
+  const hero = soonestTrip(trips);
+  const others = homeOtherTrips(trips, hero, todayKey);
 
-  const banner = trip
-    ? `
-      <div class="hero-banner" onclick="openTrip('${trip.id}')">
-        <div class="eyebrow">Continue</div>
-        <div class="trip-name">${escapeHtml(trip.name)}</div>
-        <div class="muted small">${escapeHtml(trip.destination || "")} ${formatDateRange(trip.startDate, trip.endDate)}</div>
-      </div>`
-    : `
-      <div class="hero-banner empty">
-        <div class="eyebrow">No trips on this account</div>
-        <div class="trip-name">Ready to plan your next one?</div>
-        <p class="banner-account">Signed in as <b>${escapeHtml(signedInEmail || "")}</b>. Expecting trips? They may be on a different Google account.</p>
-        <button class="banner-link" type="button" onclick="handleSignOut()">Switch account</button>
-      </div>`;
+  const tripsBlock = hero
+    ? `${homeHeroHtml(hero, todayKey, now)}
+       <div class="home-trips">
+         ${others.map((t) => homeTripCardHtml(t, todayKey)).join("")}
+         <button class="home-newcard" type="button" onclick="goToScreen('newTrip')"><span class="home-plus"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></span>Start a new trip</button>
+       </div>`
+    : `<div class="home-hero is-empty">
+         ${HOME_WAVES_SVG}
+         <div class="home-eyebrow">No trips on this account</div>
+         <h2 class="home-title">Where to next?</h2>
+         <p class="home-acct">Signed in as <b>${escapeHtml(signedInEmail || "")}</b>. Expecting trips? They may be on a different Google account.</p>
+         <div class="home-empty-acts">
+           <button class="home-btn-light" type="button" onclick="goToScreen('newTrip')">Start a trip</button>
+           <button class="home-btn-ghost" type="button" onclick="handleSignOut()">Switch account</button>
+         </div>
+       </div>`;
 
   appRoot().innerHTML = `
     <header class="app-header">
@@ -675,66 +972,14 @@ function renderHomeScreen() {
         ${syncStatusHtml()}
       </button>
     </header>
-    <main class="screen">
-      ${banner}
-      <div class="bento-grid">
-        <div class="tile tile-trips" onclick="goToScreen('tripsList')">
-          ${tripsIconSvg("tile-icon")}
-          <div>
-            <div class="tile-label">My Trips</div>
-            <div class="tile-sub">${trips.length} trip${trips.length === 1 ? "" : "s"} saved</div>
-          </div>
-        </div>
-        <div class="tile tile-new" onclick="goToScreen('newTrip')">
-          ${plusIconSvg("tile-icon")}
-          <div class="tile-label">Start a New Trip</div>
-        </div>
-        <div class="tile tile-dash disabled" title="Coming soon">
-          ${dashboardIconSvg("tile-icon")}
-          <div>
-            <div class="tile-label">Dashboard</div>
-            <div class="coming-soon-badge">Coming soon</div>
-          </div>
-        </div>
-        <div class="tile tile-settings disabled" title="Coming soon">
-          ${settingsIconSvg("tile-icon")}
-          <div>
-            <div class="tile-label">Settings</div>
-            <div class="coming-soon-badge">Coming soon</div>
-          </div>
-        </div>
+    <main class="screen home">
+      ${hero ? `<div class="home-head"><h2>Your trips</h2><button class="home-newbtn" type="button" onclick="goToScreen('newTrip')"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New trip</button></div>` : ""}
+      ${tripsBlock}
+      <div class="home-hub">
+        ${homeExpertHtml(hero, todayKey)}
+        ${homeStatsHtml(trips, todayKey)}
       </div>
-    </main>
-  `;
-}
-
-/* ========================================================================
-   SCREEN: My Trips (list only - the create-trip form now lives on its
-   own screen, see renderNewTripScreen below)
-   ======================================================================== */
-
-function renderTripsListScreen() {
-  const trips = getTrips();
-
-  const tripRows = trips
-    .map(
-      (t) => `
-      <div class="card trip-row" onclick="openTrip('${t.id}')">
-        <div>
-          <div class="trip-name">${escapeHtml(t.name)}</div>
-          <div class="muted">${escapeHtml(t.destination || "")} ${formatDateRange(t.startDate, t.endDate)}</div>
-        </div>
-        <button class="icon-btn danger" onclick="event.stopPropagation(); confirmDeleteTrip('${t.id}')" aria-label="Delete trip">&times;</button>
-      </div>`
-    )
-    .join("");
-
-  appRoot().innerHTML = `
-    <header class="app-header">
-      ${subpageHeaderHtml('<h1 class="page-title">My Trips</h1>')}
-    </header>
-    <main class="screen">
-      ${trips.length ? tripRows : `<p class="muted empty-state">No trips on this account yet. <a href="#" onclick="event.preventDefault(); goToScreen('newTrip')">Start your first one</a>.</p>`}
+      ${homeTipsHtml()}
     </main>
   `;
 }
@@ -786,9 +1031,12 @@ function handleCreateTrip(event) {
   render();
 }
 
-function openTrip(tripId) {
+// `tab` lets Home open a trip that's happening now on its calendar
+// (Itinerary) instead of the usual Ideas board. The redesign's Today
+// view (step 5) will take that place when it's built.
+function openTrip(tripId, tab) {
   setActiveTrip(tripId);
-  currentTab = TRIP_START_TAB;
+  currentTab = tab || TRIP_START_TAB;
   currentScreen = "trip";
   isShareOpen = false;
   isEditTripOpen = false;
@@ -800,10 +1048,15 @@ function openTrip(tripId) {
   render();
 }
 
+// Lives in the Edit Trip panel since the redesign (it used to be an x
+// on each row of the old My Trips screen), so a single tap on Home
+// can't delete a trip. Deleting a shared trip deletes it for everyone
+// on it; the Firestore rules let any member do that.
 function confirmDeleteTrip(tripId) {
   if (confirm("Delete this trip and everything in it? This can't be undone.")) {
+    isEditTripOpen = false;
     deleteTrip(tripId);
-    render();
+    goHome();
   }
 }
 
@@ -1038,6 +1291,10 @@ function editTripPanelHtml(trip) {
             <button class="primary" type="submit" id="edit-trip-save"${editTripProblem(d) ? " disabled" : ""}>Save</button>
           </div>
         </form>
+        <div class="edit-danger">
+          <button class="edit-delete" type="button" onclick="confirmDeleteTrip('${trip.id}')">Delete this trip</button>
+          <span class="muted small">Deletes it for everyone it's shared with. Can't be undone.</span>
+        </div>
       </div>
     </div>`;
 }
