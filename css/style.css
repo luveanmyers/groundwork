@@ -1481,6 +1481,13 @@ button.primary:active {
   .home-tip { flex: 0 0 220px; scroll-snap-align: start; border-radius: 16px; }
 }
 
+/* A past trip flashes when the menu's Past trips item jumps to it. */
+.home-tcard.is-flash { animation: home-flash 1.6s ease; }
+@keyframes home-flash {
+  0%, 100% { box-shadow: var(--shadow-card); }
+  25%, 60% { box-shadow: 0 0 0 3px var(--accent-vivid), var(--shadow-lift); }
+}
+
 /* Delete trip, at the bottom of the Edit Trip panel (moved off the old
    My Trips screen in the redesign). */
 .edit-danger { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
@@ -1522,7 +1529,18 @@ button.primary:active {
 }
 .menu-dropdown .menu-item.muted {
   cursor: default;
-  color: var(--ink-soft);
+  color: var(--ink-faint);
+}
+/* "Soon" / "None yet" at the end of a greyed-out menu item */
+.menu-soon {
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  white-space: nowrap;
 }
 .menu-dropdown .menu-item.muted:hover {
   background: none;

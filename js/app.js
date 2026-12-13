@@ -387,6 +387,18 @@ function goHome() {
   render();
 }
 
+// From the menu: Home, scrolled down to the first past trip, which
+// flashes briefly so it's easy to spot. Past trips don't get a screen of
+// their own; they sit on Home after the upcoming and undated ones.
+function goToPastTrips() {
+  goHome();
+  const first = document.querySelector(".home-tcard.phase-past");
+  if (!first) return;
+  first.scrollIntoView({ behavior: "smooth", block: "center" });
+  first.classList.add("is-flash");
+  setTimeout(() => first.classList.remove("is-flash"), 1600);
+}
+
 function goToScreen(screen) {
   currentScreen = screen;
   isMenuOpen = false;
@@ -422,8 +434,14 @@ function plusIconSvg(cls) {
 function dashboardIconSvg(cls) {
   return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="19" x2="4" y2="10"/><line x1="12" y1="19" x2="12" y2="4"/><line x1="20" y1="19" x2="20" y2="14"/></svg>`;
 }
-function settingsIconSvg(cls) {
-  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+function pastTripsIconSvg(cls) {
+  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`;
+}
+function sparkIconSvg(cls) {
+  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>`;
+}
+function tipsIconSvg(cls) {
+  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2z"/><path d="M20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 0 2-2z"/></svg>`;
 }
 
 /* SetOut logo (LUV-22, locked 2026-12-13): the dotted S is the S in
@@ -498,18 +516,29 @@ function subpageHeaderHtml(titleHtml, extraHtml = "") {
 // Shown in the header of every screen except Home (whose bento tiles
 // already ARE the navigation - a menu there would just duplicate
 // them). Opens a dropdown that jumps straight to any section in one
-// tap, rather than forcing a detour back through Home first. Dashboard
-// and Settings are listed but disabled (muted, no click handler) since
-// neither is built yet - see backlog.md.
+// tap, rather than forcing a detour back through Home first. Since the
+// redesign (Luvean, 2026-12-13) it also lists the three planned features
+// that live on Home (the expert chat, travel stats, tips and articles),
+// greyed out with "Soon" until each is built, and Past trips, which
+// jumps to the past trips on Home and is greyed out until one exists.
+// The old Dashboard and Settings items are gone: Home's stats replaced
+// the Dashboard, and account settings live behind the account button.
 
 function menuButtonHtml() {
+  const todayKey = isoDateKey(new Date());
+  const hasPastTrips = getTrips().some((t) => tripPhase(t, todayKey) === "past");
   const dropdown = isMenuOpen
     ? `
       <div class="menu-dropdown">
         <div class="menu-item" onclick="event.stopPropagation(); goHome()">${tripsIconSvg()} All trips</div>
+        ${hasPastTrips
+          ? `<div class="menu-item" onclick="event.stopPropagation(); goToPastTrips()">${pastTripsIconSvg()} Past trips</div>`
+          : `<div class="menu-item muted" title="Shows up once a trip is over" onclick="event.stopPropagation()">${pastTripsIconSvg()} Past trips <span class="menu-soon">None yet</span></div>`}
         <div class="menu-item" onclick="event.stopPropagation(); goToScreen('newTrip')">${plusIconSvg()} Start a New Trip</div>
-        <div class="menu-item muted" title="Coming soon">${dashboardIconSvg()} Dashboard</div>
-        <div class="menu-item muted" title="Coming soon">${settingsIconSvg()} Settings</div>
+        <div class="menu-divider"></div>
+        <div class="menu-item muted" title="Coming soon" onclick="event.stopPropagation()">${sparkIconSvg()} Ask an expert <span class="menu-soon">Soon</span></div>
+        <div class="menu-item muted" title="Coming soon" onclick="event.stopPropagation()">${dashboardIconSvg()} Travel stats <span class="menu-soon">Soon</span></div>
+        <div class="menu-item muted" title="Coming soon" onclick="event.stopPropagation()">${tipsIconSvg()} Tips &amp; articles <span class="menu-soon">Soon</span></div>
         ${signedInEmail ? `
           <div class="menu-divider"></div>
           <div class="menu-item muted menu-account">Signed in as<small>${escapeHtml(signedInEmail)}</small></div>
