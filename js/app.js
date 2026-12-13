@@ -312,6 +312,18 @@ function googleMarkSvg() {
 function handleSyncReady() {
   markSyncReady();
   render();
+  // Look up any ideas still waiting for a map position: ones added
+  // offline, ones whose lookup was cut off, and (once, after LUV-8
+  // shipped) every idea saved before real geocoding existed.
+  if (window.setoutGeocode) window.setoutGeocode.locateAllPending();
+}
+
+// geocode.js calls this when a lookup finishes. Only the Map view shows
+// lookup results, so there's no point redrawing anything else - and
+// redrawing goes through handleRemoteChange() so it waits if you're
+// typing or dragging, exactly like a change from another device.
+function handleLocationFound() {
+  if (currentScreen === "trip" && currentTab === "ideas" && ideasView === "map") handleRemoteChange();
 }
 
 // Called by sync.js whenever the sync status changes (LUV-43). Only the
@@ -1732,7 +1744,7 @@ function handleUpdateIdeaField(tripId, ideaId, field, value) {
 // "pending" (and clearing lat/lng) here means an edited idea always
 // gets re-geocoded rather than silently keeping a stale pin position.
 function handleUpdateIdeaLocation(tripId, ideaId, placeName) {
-  setIdeaLocation(tripId, ideaId, { placeName, lat: null, lng: null, geocodeStatus: "pending" });
+  setIdeaLocation(tripId, ideaId, { placeName, lat: null, lng: null, geocodeStatus: "pending", precision: null });
   renderTabContent(getActiveTrip());
 }
 
@@ -1909,9 +1921,10 @@ function handleUpdateConfirmationInfo(tripId, ideaId, value) {
 //
 // Deliberately built strictly from real data: an idea only counts as
 // really "plotted" once geocode() has actually succeeded for it. Real
-// geocoding (Leaflet + Nominatim, behind a geocode()/renderMap()
-// abstraction) hasn't been wired up yet, so every idea's
-// location.geocodeStatus is still "pending" today.
+// geocoding (Nominatim, in js/geocode.js) landed in LUV-8, so ideas
+// now move from "Not shown on map" to the plotted list as their
+// lookups finish. Real pins on a real map (Leaflet, renderMap()) are
+// still to come in LUV-9.
 //
 // The pin rendering + hover/click sync with the list (the interaction
 // from the Zillow reference this feature is modeled on) WAS originally

@@ -548,17 +548,24 @@ function addIdea(tripId, input) {
     // physically go (the ferry pier, not the island), which is also what
     // the map geocodes and pins. The key keeps its original name because
     // renaming a saved field would need a migration (LUV-36).
+    //
+    // precision (LUV-8) records how exact a found location is: "address"
+    // (found from placeName), "place" (from the title plus region) or
+    // "region" (the region's center). null until a lookup succeeds. See
+    // Hard-to-Change entry 13 before renaming any of these values.
     location: {
       placeName: rawLocation.placeName || "",
       lat: null,
       lng: null,
-      geocodeStatus: "pending"
+      geocodeStatus: "pending",
+      precision: null
     },
     createdAt: new Date().toISOString()
   };
 
   state.ideas[tripId].push(idea);
   remote("setItem", tripId, "ideas", idea);
+  lookUpLocation(tripId, idea.id);
   return idea;
 }
 
@@ -578,10 +585,22 @@ function updateIdea(tripId, ideaId, updates) {
   const state = loadState();
   const idea = (state.ideas[tripId] || []).find((i) => i.id === ideaId);
   if (!idea) return;
+  const before = { title: idea.title, region: idea.region, activityType: idea.activityType };
   Object.assign(idea, updates);
   // Only the fields that changed are sent, so if Dave edits a different
   // field of the same card at the same time, neither edit is lost.
   remote("updateItem", tripId, "ideas", ideaId, updates);
+
+  // A found location can go stale when the words it was found from
+  // change (LUV-8). Title and region only matter when the pin did NOT
+  // come from the address: a pin found from "12 High St, Portree" is
+  // still right after renaming the card. A category change matters
+  // because Flight and Transport cards are never looked up (see
+  // geocode.js), so switching away from them needs a first lookup.
+  const inputsChanged = Object.keys(before).some((key) => key in updates && updates[key] !== before[key]);
+  if (inputsChanged && idea.location && idea.location.precision !== "address") {
+    setIdeaLocation(tripId, ideaId, { lat: null, lng: null, geocodeStatus: "pending", precision: null });
+  }
 }
 
 // Dedicated setter for the location sub-object. Pass only what changed,
@@ -597,6 +616,16 @@ function setIdeaLocation(tripId, ideaId, locationUpdates) {
   const fields = {};
   Object.keys(locationUpdates).forEach((key) => { fields[`location.${key}`] = locationUpdates[key]; });
   remote("updateItem", tripId, "ideas", ideaId, fields);
+  // Anything that resets a location to "pending" (an edited address, a
+  // changed title) asks for a fresh lookup right away.
+  if (locationUpdates.geocodeStatus === "pending") lookUpLocation(tripId, ideaId);
+}
+
+// Hands an idea to geocode.js to find its map position. Same pattern as
+// remote() above: if geocode.js isn't loaded, nothing breaks - the idea
+// just stays "pending" until a later launch looks it up.
+function lookUpLocation(tripId, ideaId) {
+  if (window.setoutGeocode) window.setoutGeocode.locate(tripId, ideaId);
 }
 
 function deleteIdea(tripId, ideaId) {
@@ -712,6 +741,18 @@ function migrateIdeasInState(state) {
           checkInTime: migrated.checkInTime || "",
           checkOutTime: migrated.checkOutTime || "",
           reservationTime: migrated.reservationTime || ""
+        };
+      }
+
+      // Migration 5: cards created before LUV-8 (real geocoding) have no
+      // location.precision. Backfill null, meaning "not found yet". No
+      // real lookups were ever stored before this, so nothing needs a
+      // real value.
+      if (migrated.location && migrated.location.precision === undefined) {
+        changed = true;
+        migrated = {
+          ...migrated,
+          location: { ...migrated.location, precision: null }
         };
       }
 

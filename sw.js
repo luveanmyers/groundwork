@@ -22,7 +22,7 @@
   activate.
 */
 
-const CACHE_NAME = "setout-v5";
+const CACHE_NAME = "setout-v6";
 
 // The "app shell" - everything needed to run the app with no network at all.
 // Trip DATA isn't here: Firestore keeps its own offline copy (see
@@ -41,6 +41,7 @@ const APP_SHELL = [
   "./manifest.json",
   "./css/style.css",
   "./js/storage.js",
+  "./js/geocode.js",
   "./js/app.js",
   "./js/firebase-config.js",
   "./js/auth.js",
