@@ -1492,11 +1492,40 @@ button.primary:active {
   .home-tip { flex: 0 0 220px; scroll-snap-align: start; border-radius: 16px; }
 }
 
-/* A past trip flashes when the menu's Past trips item jumps to it. */
-.home-tcard.is-flash { animation: home-flash 1.6s ease; }
-@keyframes home-flash {
-  0%, 100% { box-shadow: var(--shadow-card); }
-  25%, 60% { box-shadow: 0 0 0 3px var(--accent-vivid), var(--shadow-lift); }
+/* ============================================================================
+   Past trips (Luvean, 2026-12-13): its own screen, reached from the menu.
+   The "Postcards" layout from mockup/past-trips-mockup.html: a summary
+   of every trip taken, then one sky card per trip, most recent first.
+   ============================================================================ */
+.screen.past { max-width: 1180px; width: 100%; margin: 0 auto; }
+.past-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 4px 0 22px; }
+.past-summary .card { margin: 0; padding: 14px 16px; }
+.past-summary .k { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.past-summary .k.is-dash { color: var(--ink-faint); }
+.past-summary .l { font-size: 0.75rem; color: var(--ink-soft); }
+.past-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.postcard {
+  overflow: hidden; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card); cursor: pointer;
+  transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s;
+}
+.postcard:hover { transform: translateY(-3px) rotate(-.4deg); box-shadow: var(--shadow-lift); }
+.postcard-sky { position: relative; height: 150px; background: var(--hero-bg); overflow: hidden; color: #fff; padding: 16px 18px; }
+.postcard-sky .home-waves { height: 85%; }
+.postcard-year, .postcard-name { position: relative; z-index: 1; }
+.postcard-year { font-size: 0.75rem; font-weight: 700; opacity: 0.9; }
+.postcard-name { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; margin-top: 4px; }
+.postcard-body { padding: 14px 18px 16px; }
+.postcard-meta { font-size: 0.82rem; color: var(--ink-soft); }
+.postcard-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.postcard-chips span { font-size: 0.72rem; font-weight: 650; padding: 4px 9px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
+.past-empty { position: relative; overflow: hidden; border-radius: var(--radius); background: var(--hero-bg); color: #fff; padding: 34px 30px; min-height: 240px; box-shadow: var(--shadow-card); }
+.past-empty > *:not(.home-waves) { position: relative; z-index: 1; }
+.past-empty h2 { font-size: 2rem; letter-spacing: -0.03em; margin-top: 6px; color: #fff; }
+.past-empty p { margin: 10px 0 0; max-width: 460px; opacity: 0.9; font-size: 0.95rem; }
+@media (max-width: 640px) {
+  .past-summary { grid-template-columns: repeat(2, 1fr); }
+  .past-grid { grid-template-columns: 1fr; gap: 14px; }
+  .postcard-sky { height: 120px; }
 }
 
 /* Delete trip, at the bottom of the Edit Trip panel (moved off the old

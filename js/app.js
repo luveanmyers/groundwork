@@ -118,7 +118,8 @@ let mapActiveIdeaId = null;
 let mapClickedIdeaId = null;
 
 // Which top-level screen is showing: "home" (the trip gallery, which
-// replaced the separate My Trips list in the LUV-22 redesign), "newTrip"
+// replaced the separate My Trips list in the LUV-22 redesign),
+// "pastTrips" (trips that are over, reached from the menu), "newTrip"
 // (the create-trip form), or "trip"
 // (inside an active trip - itinerary/packing/etc. tabs). In-memory
 // only, like everything else in this block - always starts back at
@@ -182,7 +183,9 @@ function render() {
     return;
   }
 
-  if (currentScreen === "newTrip") {
+  if (currentScreen === "pastTrips") {
+    renderPastTripsScreen();
+  } else if (currentScreen === "newTrip") {
     renderNewTripScreen();
   } else if (currentScreen === "trip") {
     const trip = getActiveTrip();
@@ -387,18 +390,6 @@ function goHome() {
   render();
 }
 
-// From the menu: Home, scrolled down to the first past trip, which
-// flashes briefly so it's easy to spot. Past trips don't get a screen of
-// their own; they sit on Home after the upcoming and undated ones.
-function goToPastTrips() {
-  goHome();
-  const first = document.querySelector(".home-tcard.phase-past");
-  if (!first) return;
-  first.scrollIntoView({ behavior: "smooth", block: "center" });
-  first.classList.add("is-flash");
-  setTimeout(() => first.classList.remove("is-flash"), 1600);
-}
-
 function goToScreen(screen) {
   currentScreen = screen;
   isMenuOpen = false;
@@ -520,20 +511,16 @@ function subpageHeaderHtml(titleHtml, extraHtml = "") {
 // redesign (Luvean, 2026-12-13) it also lists the three planned features
 // that live on Home (the expert chat, travel stats, tips and articles),
 // greyed out with "Soon" until each is built, and Past trips, which
-// jumps to the past trips on Home and is greyed out until one exists.
+// opens its own screen (always on; it explains itself when empty).
 // The old Dashboard and Settings items are gone: Home's stats replaced
 // the Dashboard, and account settings live behind the account button.
 
 function menuButtonHtml() {
-  const todayKey = isoDateKey(new Date());
-  const hasPastTrips = getTrips().some((t) => tripPhase(t, todayKey) === "past");
   const dropdown = isMenuOpen
     ? `
       <div class="menu-dropdown">
         <div class="menu-item" onclick="event.stopPropagation(); goHome()">${tripsIconSvg()} All trips</div>
-        ${hasPastTrips
-          ? `<div class="menu-item" onclick="event.stopPropagation(); goToPastTrips()">${pastTripsIconSvg()} Past trips</div>`
-          : `<div class="menu-item muted" title="Shows up once a trip is over" onclick="event.stopPropagation()">${pastTripsIconSvg()} Past trips <span class="menu-soon">None yet</span></div>`}
+        <div class="menu-item" onclick="event.stopPropagation(); goToScreen('pastTrips')">${pastTripsIconSvg()} Past trips</div>
         <div class="menu-item" onclick="event.stopPropagation(); goToScreen('newTrip')">${plusIconSvg()} Start a New Trip</div>
         <div class="menu-divider"></div>
         <div class="menu-item muted" title="Coming soon" onclick="event.stopPropagation()">${sparkIconSvg()} Ask an expert <span class="menu-soon">Soon</span></div>
@@ -1010,6 +997,69 @@ function renderHomeScreen() {
       </div>
       ${homeTipsHtml()}
     </main>
+  `;
+}
+
+/* ========================================================================
+   SCREEN: Past trips (Luvean, 2026-12-13) - the "Postcards" layout from
+   mockup/past-trips-mockup.html
+   ======================================================================== */
+// Every trip whose last day has passed, most recent first, under a
+// summary of all of them. Counted from saved data like Home; miles show
+// a dash until travel stats (LUV-12) work them out.
+
+function renderPastTripsScreen() {
+  const todayKey = isoDateKey(new Date());
+  const trips = getTrips();
+  const past = trips
+    .filter((t) => tripPhase(t, todayKey) === "past")
+    .sort((a, b) => (b.endDate || b.startDate).localeCompare(a.endDate || a.startDate));
+
+  let body;
+  if (!past.length) {
+    // Name the next trip that will land here, if there is one.
+    const next = trips
+      .filter((t) => ["now", "upcoming"].includes(tripPhase(t, todayKey)))
+      .sort((a, b) => (a.endDate || a.startDate).localeCompare(b.endDate || b.startDate))[0];
+    body = `
+      <div class="past-empty">${HOME_WAVES_SVG}
+        <div class="home-eyebrow">No past trips yet</div>
+        <h2>Your trips land here</h2>
+        <p>Once a trip's last day has passed, it moves here with everything you planned for it.${next
+          ? ` ${escapeHtml(next.name)} arrives after ${formatDate(next.endDate || next.startDate)}.` : ""}</p>
+      </div>`;
+  } else {
+    const days = past.reduce((sum, t) => sum + tripLengthDays(t), 0);
+    const places = new Set();
+    past.forEach((t) => tripStops(t).forEach((s) => places.add(s.toLowerCase())));
+    body = `
+      <div class="past-summary">
+        <div class="card"><div class="k">${past.length}</div><div class="l">${past.length === 1 ? "trip" : "trips"} taken</div></div>
+        <div class="card"><div class="k">${days}</div><div class="l">days away</div></div>
+        <div class="card"><div class="k">${places.size}</div><div class="l">${places.size === 1 ? "place" : "places"}</div></div>
+        <div class="card"><div class="k is-dash">—</div><div class="l">miles (coming with stats)</div></div>
+      </div>
+      <div class="past-grid">${past.map((t) => {
+        const len = tripLengthDays(t);
+        const stops = tripStops(t);
+        const start = t.startDate || t.endDate;
+        return `
+        <div class="postcard" role="button" tabindex="0" aria-label="Open ${escapeHtml(t.name)}"
+             onclick="openTrip('${t.id}')" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
+          <div class="postcard-sky">${HOME_WAVES_SVG}<div class="postcard-year">${start.slice(0, 4)}</div><div class="postcard-name">${escapeHtml(t.name)}</div></div>
+          <div class="postcard-body">
+            <div class="postcard-meta">${formatDate(start)}${t.endDate && t.endDate !== start ? ` – ${formatDate(t.endDate)}` : ""}${len > 1 ? ` · ${len} days` : ""}</div>
+            ${stops.length ? `<div class="postcard-chips">${stops.map((s) => `<span>${escapeHtml(s)}</span>`).join("")}</div>` : ""}
+          </div>
+        </div>`;
+      }).join("")}</div>`;
+  }
+
+  appRoot().innerHTML = `
+    <header class="app-header">
+      ${subpageHeaderHtml('<h1 class="page-title">Past trips</h1>')}
+    </header>
+    <main class="screen past">${body}</main>
   `;
 }
 
