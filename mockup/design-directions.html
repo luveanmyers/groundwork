@@ -424,21 +424,14 @@ body[data-dir="d"] .loc { background: linear-gradient(90deg, #EEE3FF 0%, #FBE1EE
 body[data-dir="d"] .lodge { background: linear-gradient(100deg, #8F62DE 0%, #D45E9C 60%, #F2867A 100%);
   box-shadow: 0 6px 14px -8px rgba(160,70,140,.55); }
 
-/* Hero contrast fixes, two candidates to compare (review toggle under
-   the Home label). "chips": darker frosted pills and stat labels.
-   "midnight": the gradient's coral pushed further right, so midnight
-   covers more of the card behind the text. */
-body[data-dir="d"][data-hero="chips"] .hero .stop { background: rgba(22,18,64,.42); color: #fff;
+/* Hero readability (Luvean picked this over "more midnight"): darker
+   frosted pills and softly shadowed stat labels, because the white
+   waves lighten the bottom-right corner whatever the gradient does. */
+body[data-dir="d"] .hero .stop { background: rgba(22,18,64,.42); color: #fff;
   backdrop-filter: blur(10px) saturate(140%); -webkit-backdrop-filter: blur(10px) saturate(140%);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
-body[data-dir="d"][data-hero="chips"] .hero .count .lab { opacity: 1; text-shadow: 0 1px 8px rgba(20,16,60,.45); }
-body[data-dir="d"][data-hero="chips"] .hero .count .big { text-shadow: 0 2px 18px rgba(20,16,60,.3); }
-body[data-dir="d"][data-hero="midnight"] .hero {
-  background: linear-gradient(135deg, #10173A 0%, #1E2A6B 26%, #3A3388 44%, #6A3C9C 58%, #B04A88 70%, #E86C7A 80%, #FF9473 90%, #FFB08A 100%); }
-.hero-toggle { display: none; gap: 6px; align-items: center; margin: -2px 0 10px; font: 600 12px/1 -apple-system, "Inter", sans-serif; color: var(--ink-soft); }
-body[data-dir="d"] .hero-toggle { display: flex; }
-.hero-toggle button { font: inherit; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(0,0,0,.1); background: #fff; color: #333; cursor: pointer; }
-.hero-toggle button.on { background: #1A1420; color: #fff; border-color: #1A1420; }
+body[data-dir="d"] .hero .count .lab { opacity: 1; text-shadow: 0 1px 8px rgba(20,16,60,.45); }
+body[data-dir="d"] .hero .count .big { text-shadow: 0 2px 18px rgba(20,16,60,.3); }
 
 /* D's phone uses B's tokens wholesale (Luvean, 2026-12-13): on the trip
    the screen has to be as clean and readable as possible, so the warm
@@ -536,7 +529,7 @@ body[data-dir="a"] .art-a, body[data-dir="b"] .art-b, body[data-dir="c"] .art-c,
 body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note-c, body[data-dir="d"] .note-d { display: block; }
 </style>
 </head>
-<body data-dir="d" data-hero="chips">
+<body data-dir="d">
 
 <!-- Line icons, drawn for this exploration (generic shapes, no icon set chosen yet). -->
 <svg width="0" height="0" style="position:absolute">
@@ -574,11 +567,6 @@ body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note
 
   <!-- ================================ HOME ================================ -->
   <div class="screen-label">1 · Home</div>
-  <div class="hero-toggle">Readability fix to compare:
-    <button data-hero="chips" class="on">Darker pills</button>
-    <button data-hero="midnight">More midnight</button>
-    <button data-hero="none">Neither (before)</button>
-  </div>
   <div class="appbar">
     <div class="wordmark">Set<span>Out</span></div>
     <nav><a class="on">Trips</a><a>Ideas</a><a>Itinerary</a><a>Packing</a></nav>
@@ -896,11 +884,6 @@ body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note
   // card hanging from your fingertip), and springs into its new spot
   // while the other cards glide out of the way. Mockup only; nothing is
   // saved.
-  document.querySelectorAll(".hero-toggle button").forEach((b) => b.addEventListener("click", () => {
-    document.body.dataset.hero = b.dataset.hero;
-    document.querySelectorAll(".hero-toggle button").forEach((x) => x.classList.toggle("on", x === b));
-  }));
-
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const columns = [...document.querySelectorAll(".board .col")];
   let drag = null;
