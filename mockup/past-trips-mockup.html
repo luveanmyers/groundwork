@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SetOut — Past trips screen (mockup)</title>
+<!--
+  Past trips screen (Luvean, 2026-12-13): she asked for a screen of its
+  own rather than having the menu jump to past trips on Home. Two
+  layouts to choose from, each on the laptop and the phone, plus the
+  empty state (no trip is over yet, which is true until Scotland ends).
+  This page links the real css/style.css, so what you see is the app's
+  actual look; the few new classes are in the <style> below and would
+  move into style.css when it's built. Sample trips are made up.
+  Nothing is saved; taps show a note.
+-->
+<link rel="stylesheet" href="../css/style.css" />
+<style>
+/* ---- Review chrome (not part of the design) ---- */
+body.review { padding: 0 24px 80px; }
+.rv-bar { position: sticky; top: 0; z-index: 50; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 24px; margin: 0 -24px 14px;
+  background: rgba(255,255,255,.85); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid rgba(0,0,0,.06); font-size: 13px; }
+.rv-bar b { margin: 0 4px 0 8px; } .rv-bar .sep { width: 1px; height: 22px; background: rgba(0,0,0,.12); margin: 0 6px; }
+.rv-bar button { font: inherit; border: 1px solid rgba(0,0,0,.14); background: #fff; color: #222; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.rv-bar button.on { background: #1A1420; color: #fff; border-color: #1A1420; }
+.rv-brief { max-width: 920px; background: rgba(255,255,255,.88); border-radius: 14px; padding: 14px 18px; font-size: 14px; line-height: 1.5; margin-bottom: 18px; }
+.rv-lab { display: inline-block; margin: 10px 0 10px; padding: 6px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: #1A1420; color: #fff; }
+.rv-frames { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+.rv-frames iframe { border: 0; border-radius: 22px; background: #fff; box-shadow: 0 30px 60px -30px rgba(120,50,90,.45), 0 0 0 1px rgba(80,30,60,.06); }
+.rv-phone { padding: 12px; border-radius: 52px; background: #0C0E14; }
+.rv-phone iframe { border-radius: 40px; display: block; }
+.rv-list { max-width: 920px; background: rgba(255,255,255,.88); border-radius: 14px; padding: 14px 18px 14px 36px; font-size: 14px; line-height: 1.55; margin-top: 22px; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: .25s; z-index: 99; background: #1A1420; color: #fff; font-size: 14px; font-weight: 600; padding: 11px 18px; border-radius: 999px; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---- New for this screen (would move into style.css) ---- */
+.past-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 4px 0 22px; }
+.past-summary .card { margin: 0; padding: 14px 16px; }
+.past-summary .k { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.past-summary .l { font-size: 0.75rem; color: var(--ink-soft); }
+/* Option 1: postcards */
+.past-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.postcard { overflow: hidden; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card); cursor: pointer;
+  transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .25s; }
+.postcard:hover { transform: translateY(-3px) rotate(-.4deg); box-shadow: var(--shadow-lift); }
+.postcard .sky { position: relative; height: 150px; background: var(--hero-bg); overflow: hidden; color: #fff; padding: 16px 18px; }
+.postcard .sky .home-waves { height: 85%; }
+.postcard .sky .yr { position: relative; z-index: 1; font-size: 0.75rem; font-weight: 700; opacity: .9; }
+.postcard .sky .nm { position: relative; z-index: 1; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; margin-top: 4px; }
+.postcard .body { padding: 14px 18px 16px; }
+.postcard .meta { font-size: 0.82rem; color: var(--ink-soft); }
+.postcard .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.postcard .chips span { font-size: 0.72rem; font-weight: 650; padding: 4px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+/* Option 2: by year */
+.past-year { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; margin: 22px 0 10px; display: flex; align-items: baseline; gap: 10px; }
+.past-year small { font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); }
+.past-row { display: flex; align-items: center; gap: 16px; padding: 12px; margin-bottom: 10px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-card); cursor: pointer;
+  transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .25s; }
+.past-row:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+.past-row .sw { width: 64px; height: 64px; border-radius: 15px; flex: none; background: var(--hero-bg); position: relative; overflow: hidden; }
+.past-row .nm { font-weight: 750; font-size: 1.05rem; } .past-row .meta { font-size: 0.82rem; color: var(--ink-soft); margin-top: 2px; }
+.past-row .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.past-row .chips span { font-size: 0.7rem; font-weight: 650; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.past-row .home-tcard-chev { display: block; margin-left: auto; color: var(--ink-soft); }
+/* Empty */
+.past-empty { position: relative; overflow: hidden; border-radius: var(--radius); background: var(--hero-bg); color: #fff; padding: 34px 30px; min-height: 240px; box-shadow: var(--shadow-card); }
+.past-empty > *:not(.home-waves) { position: relative; z-index: 1; }
+.past-empty h2 { font-size: 2rem; letter-spacing: -0.03em; margin-top: 6px; color: #fff; }
+.past-empty p { margin: 10px 0 0; max-width: 460px; opacity: .9; font-size: 0.95rem; }
+@media (max-width: 640px) {
+  .past-summary { grid-template-columns: repeat(2, 1fr); }
+  .past-grid { grid-template-columns: 1fr; gap: 14px; }
+  .postcard .sky { height: 120px; }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+</svg>
+<script>
+const LOGO = `<svg aria-hidden="true" focusable="false" viewBox="-130 -60 7320 1650"><rect x="-63" y="1085" width="330" height="330" rx="72" fill="#20296A" transform="rotate(-18 102 1250)"/>
+<circle cx="416" cy="1357" r="98" fill="#5c3e97"/>
+<circle cx="712" cy="1367" r="98" fill="#6a4294"/>
+<circle cx="999" cy="1313" r="98" fill="#784791"/>
+<circle cx="1157" cy="1084" r="98" fill="#864b8e"/>
+<circle cx="985" cy="868" r="98" fill="#944f8b"/>
+<circle cx="702" cy="786" r="98" fill="#a25389"/>
+<circle cx="426" cy="687" r="98" fill="#b05786"/>
+<circle cx="281" cy="450" r="98" fill="#be5b83"/>
+<circle cx="456" cy="229" r="98" fill="#cc6080"/>
+<circle cx="743" cy="168" r="98" fill="#da647d"/>
+<circle cx="1036" cy="190" r="98" fill="#e8687a"/>
+<circle cx="1367" cy="330" r="172" fill="none" stroke="#FF8E6E" stroke-width="122"/><path d="M2108 1551Q1933 1551 1806.0 1481.5Q1679 1412 1611.5 1283.0Q1544 1154 1544 975Q1544 803 1611.5 673.0Q1679 543 1803.0 470.5Q1927 398 2095 398Q2213 398 2311.5 435.0Q2410 472 2482.5 544.5Q2555 617 2594.5 723.0Q2634 829 2634 968V1056H1668V853H2468L2305 901Q2305 823 2281.5 767.0Q2258 711 2212.0 681.0Q2166 651 2098 651Q2030 651 1983.0 681.5Q1936 712 1911.5 766.5Q1887 821 1887 894V1040Q1887 1126 1915.5 1183.5Q1944 1241 1995.0 1269.5Q2046 1298 2114 1298Q2161 1298 2199.5 1285.0Q2238 1272 2265.5 1246.0Q2293 1220 2307 1183L2618 1234Q2590 1330 2521.5 1401.5Q2453 1473 2348.5 1512.0Q2244 1551 2108 1551Z" fill="#1A1420"/><path d="M3420 412V671H2722V412ZM2870 146H3219V1188Q3219 1232 3240.0 1253.5Q3261 1275 3308 1275Q3326 1275 3358.5 1271.0Q3391 1267 3405 1263L3450 1517Q3391 1534 3336.0 1540.0Q3281 1546 3232 1546Q3054 1546 2962.0 1462.5Q2870 1379 2870 1219Z" fill="#1A1420"/><path d="M4276 1550Q4075 1550 3914.5 1461.0Q3754 1372 3660.0 1201.0Q3566 1030 3566 786Q3566 540 3660.0 369.0Q3754 198 3914.5 109.0Q4075 20 4276 20Q4476 20 4636.5 109.0Q4797 198 4890.5 369.0Q4984 540 4984 786Q4984 1031 4890.5 1202.0Q4797 1373 4636.5 1461.5Q4476 1550 4276 1550ZM4276 1240Q4384 1240 4462.0 1188.0Q4540 1136 4582.0 1034.5Q4624 933 4624 786Q4624 638 4582.0 536.0Q4540 434 4462.0 382.0Q4384 330 4276 330Q4167 330 4089.0 382.5Q4011 435 3969.0 536.5Q3927 638 3927 786Q3927 933 3969.0 1034.0Q4011 1135 4089.0 1187.5Q4167 1240 4276 1240Z" fill="#1A1420"/><path d="M5570 1544Q5453 1544 5365.5 1492.0Q5278 1440 5230.0 1345.0Q5182 1250 5182 1124V412H5531V1056Q5531 1150 5579.5 1203.5Q5628 1257 5713 1257Q5771 1257 5813.5 1232.5Q5856 1208 5880.0 1161.5Q5904 1115 5904 1050V412H6253V1530H5925L5919 1248H5934Q5892 1382 5804.0 1463.0Q5716 1544 5570 1544Z" fill="#1A1420"/><path d="M7086 412V671H6388V412ZM6536 146H6885V1188Q6885 1232 6906.0 1253.5Q6927 1275 6974 1275Q6992 1275 7024.5 1271.0Q7057 1267 7071 1263L7116 1517Q7057 1534 7002.0 1540.0Q6947 1546 6898 1546Q6720 1546 6628.0 1462.5Q6536 1379 6536 1219Z" fill="#1A1420"/></svg>`;
+const q = new URLSearchParams(location.search);
+const opt = q.get("opt") || "1", state = q.get("state") || "full";
+function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("show"), 1700); }
+const WAVES = `<svg class="home-waves" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 210 C120 170 210 190 300 150 C390 112 470 160 560 128 C610 112 650 118 680 112 L680 300 L0 300Z" fill="rgba(255,255,255,.14)"/><path d="M0 245 C140 205 240 232 340 196 C430 166 520 204 600 182 C640 172 665 176 680 172 L680 300 L0 300Z" fill="rgba(255,255,255,.2)"/><path d="M0 278 C150 252 270 268 380 242 C470 222 560 240 680 226 L680 300 L0 300Z" fill="rgba(255,255,255,.28)"/></svg>`;
+// Sample trips, as if it were 2028 (made up, apart from Scotland).
+const TRIPS = [
+  { name: "Scotland", year: 2027, dates: "Jul 6 – Jul 18, 2027", days: 13, stops: ["Edinburgh", "Glencoe", "Fort William", "Isle of Skye", "Inverness"] },
+  { name: "Charleston", year: 2027, dates: "Mar 12 – Mar 15, 2027", days: 4, stops: ["Charleston"] },
+  { name: "Iceland", year: 2026, dates: "Mar 10 – Mar 16, 2026", days: 7, stops: ["Reykjavík", "Vík", "Höfn"] }
+];
+
+if (!q.get("frame")) {
+  // ---------- Review page: the screen on a laptop and a phone ----------
+  document.body.className = "review";
+  const link = (o, s) => `?opt=${o}&state=${s}`;
+  document.getElementById("root").innerHTML = `
+    <div class="rv-bar"><b>Layout</b>
+      <button class="${opt === "1" ? "on" : ""}" onclick="location.search='${link(1, state)}'">1 · Postcards</button>
+      <button class="${opt === "2" ? "on" : ""}" onclick="location.search='${link(2, state)}'">2 · By year</button>
+      <span class="sep"></span><b>State</b>
+      <button class="${state === "full" ? "on" : ""}" onclick="location.search='${link(opt, "full")}'">With past trips</button>
+      <button class="${state === "empty" ? "on" : ""}" onclick="location.search='${link(opt, "empty")}'">None yet</button></div>
+    <div class="rv-brief">${opt === "1"
+      ? "<b>1 · Postcards.</b> Each past trip is a big sky card with its name and year, like a postcard, and its stops underneath. Most visual, and the one to show people. Takes more scrolling once you've got lots of trips."
+      : "<b>2 · By year.</b> Trips grouped under the year they happened, as compact rows. Quicker to scan once you've got many trips, but less of a moment."}
+      Both open with a short summary of every trip you've taken (days away, places, trips), which is the start of the stats idea. These are the real app styles.</div>
+    <span class="rv-lab">Laptop</span>
+    <div class="rv-frames"><iframe src="?frame=1&opt=${opt}&state=${state}" width="1180" height="760"></iframe></div>
+    <span class="rv-lab">Phone</span>
+    <div class="rv-frames"><div class="rv-phone"><iframe src="?frame=1&opt=${opt}&state=${state}" width="366" height="760"></iframe></div></div>
+    <ol class="rv-list">
+      <li><b>Logo:</b> Home.</li>
+      <li><b>☰ menu:</b> same menu as every other screen; <b>Past trips</b> brings you here (always on, even with none yet).</li>
+      <li><b>A past trip:</b> opens it, the same trip screen as any other trip.</li>
+      <li><b>Summary numbers:</b> not tappable.</li>
+      <li><b>Order:</b> most recent first.</li>
+    </ol>`;
+} else {
+  // ---------- The screen itself ----------
+  const header = `<header class="app-header">
+      <div class="header-left">
+        <div class="brand-lockup" onclick="toast('Home')">${LOGO}</div>
+        <h1 class="page-title">Past trips</h1>
+      </div>
+      <button class="icon-btn" onclick="toast('Opens the menu')" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+    </header>`;
+  let body;
+  if (state === "empty") {
+    body = `<div class="past-empty">${WAVES}<div class="home-eyebrow">No past trips yet</div><h2>Your trips land here</h2>
+      <p>Once a trip's last day has passed, it moves here with everything you planned for it. Scotland arrives after July 18, 2027.</p></div>`;
+  } else {
+    const places = new Set(TRIPS.flatMap((t) => t.stops)).size;
+    const summary = `<div class="past-summary">
+      <div class="card"><div class="k">${TRIPS.length}</div><div class="l">trips taken</div></div>
+      <div class="card"><div class="k">${TRIPS.reduce((a, t) => a + t.days, 0)}</div><div class="l">days away</div></div>
+      <div class="card"><div class="k">${places}</div><div class="l">places</div></div>
+      <div class="card"><div class="k" style="color:var(--ink-faint)">—</div><div class="l">miles (coming with stats)</div></div></div>`;
+    const chips = (t) => t.stops.map((s) => `<span>${s}</span>`).join("");
+    if (opt === "1") {
+      body = summary + `<div class="past-grid">${TRIPS.map((t) => `
+        <div class="postcard" onclick="toast('Opens ${t.name}')"><div class="sky">${WAVES}<div class="yr">${t.year}</div><div class="nm">${t.name}</div></div>
+          <div class="body"><div class="meta">${t.dates} · ${t.days} days</div><div class="chips">${chips(t)}</div></div></div>`).join("")}</div>`;
+    } else {
+      const years = [...new Set(TRIPS.map((t) => t.year))];
+      body = summary + years.map((y) => {
+        const ts = TRIPS.filter((t) => t.year === y);
+        return `<div class="past-year">${y}<small>${ts.length} ${ts.length === 1 ? "trip" : "trips"} · ${ts.reduce((a, t) => a + t.days, 0)} days</small></div>` +
+          ts.map((t) => `<div class="past-row" onclick="toast('Opens ${t.name}')"><div class="sw"></div><div><div class="nm">${t.name}</div><div class="meta">${t.dates} · ${t.days} days</div><div class="chips">${chips(t)}</div></div><svg class="ico home-tcard-chev"><use href="#i-chevron"/></svg></div>`).join("");
+      }).join("");
+    }
+  }
+  document.getElementById("root").innerHTML = `${header}<main class="screen">${body}</main>`;
+}
+</script>
+</body>
+</html>
