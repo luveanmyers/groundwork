@@ -182,7 +182,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 body[data-opt="1"] .col[data-col="ideas"] .quick-add { display: flex; }
 
 .scrim { position: fixed; inset: 0; z-index: 80; background: rgba(40,20,50,.12); opacity: 0; pointer-events: none; transition: opacity .3s; }
-.scrim.on { opacity: 1; pointer-events: auto; }
+/* The tint behind the panel never blocks the board: you can still
+   drag cards, or click another card to switch the panel to it. */
+.scrim.on { opacity: .5; pointer-events: none; }
 .panel { position: fixed; z-index: 90; top: 12px; right: 12px; bottom: 12px; width: 460px; border-radius: 28px; background: rgba(255,255,255,.92);
   backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%); box-shadow: var(--shadow-panel);
   transform: translateX(calc(100% + 24px)); transition: transform .5s var(--spring); display: flex; flex-direction: column; }
