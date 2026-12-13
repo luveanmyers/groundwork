@@ -427,17 +427,33 @@ function settingsIconSvg(cls) {
   return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 }
 
-/* SetOut brand lockup - "Set" [trail mark] "Out". Full version (with
-   the connector mark) on Home only; every other header uses the
-   compact text-only version (compact=true) - see product-decisions.md's
-   "SetOut wordmark, logo, and favicon" section for why. "Set" and "Out"
-   deliberately use different fonts/colors (see the .word-set/.word-out
-   CSS rules), independent of the app's page-title font. */
+/* SetOut logo (LUV-22, locked 2026-12-13): the dotted S is the S in
+   "SetOut". A trail of dots runs from a solid square (where the trip
+   starts) to an open ring (the part not planned yet). The letters are
+   traced from the Inter font, so this is a drawing, not text: it looks
+   identical on every device and needs no font download. It's generated
+   by tools/brand_gen.py on the design-directions branch; regenerate it
+   there rather than editing these numbers by hand.
+   The screen's own <h1>/aria-label carries the name "SetOut" for screen
+   readers, so the drawing itself is hidden from them. */
+const SETOUT_LOGO_SVG = `<svg aria-hidden="true" focusable="false" viewBox="-130 -60 7320 1650"><rect x="-63" y="1085" width="330" height="330" rx="72" fill="#20296A" transform="rotate(-18 102 1250)"/>
+<circle cx="416" cy="1357" r="98" fill="#5c3e97"/>
+<circle cx="712" cy="1367" r="98" fill="#6a4294"/>
+<circle cx="999" cy="1313" r="98" fill="#784791"/>
+<circle cx="1157" cy="1084" r="98" fill="#864b8e"/>
+<circle cx="985" cy="868" r="98" fill="#944f8b"/>
+<circle cx="702" cy="786" r="98" fill="#a25389"/>
+<circle cx="426" cy="687" r="98" fill="#b05786"/>
+<circle cx="281" cy="450" r="98" fill="#be5b83"/>
+<circle cx="456" cy="229" r="98" fill="#cc6080"/>
+<circle cx="743" cy="168" r="98" fill="#da647d"/>
+<circle cx="1036" cy="190" r="98" fill="#e8687a"/>
+<circle cx="1367" cy="330" r="172" fill="none" stroke="#FF8E6E" stroke-width="122"/><path d="M2108 1551Q1933 1551 1806.0 1481.5Q1679 1412 1611.5 1283.0Q1544 1154 1544 975Q1544 803 1611.5 673.0Q1679 543 1803.0 470.5Q1927 398 2095 398Q2213 398 2311.5 435.0Q2410 472 2482.5 544.5Q2555 617 2594.5 723.0Q2634 829 2634 968V1056H1668V853H2468L2305 901Q2305 823 2281.5 767.0Q2258 711 2212.0 681.0Q2166 651 2098 651Q2030 651 1983.0 681.5Q1936 712 1911.5 766.5Q1887 821 1887 894V1040Q1887 1126 1915.5 1183.5Q1944 1241 1995.0 1269.5Q2046 1298 2114 1298Q2161 1298 2199.5 1285.0Q2238 1272 2265.5 1246.0Q2293 1220 2307 1183L2618 1234Q2590 1330 2521.5 1401.5Q2453 1473 2348.5 1512.0Q2244 1551 2108 1551Z" fill="#1A1420"/><path d="M3420 412V671H2722V412ZM2870 146H3219V1188Q3219 1232 3240.0 1253.5Q3261 1275 3308 1275Q3326 1275 3358.5 1271.0Q3391 1267 3405 1263L3450 1517Q3391 1534 3336.0 1540.0Q3281 1546 3232 1546Q3054 1546 2962.0 1462.5Q2870 1379 2870 1219Z" fill="#1A1420"/><path d="M4276 1550Q4075 1550 3914.5 1461.0Q3754 1372 3660.0 1201.0Q3566 1030 3566 786Q3566 540 3660.0 369.0Q3754 198 3914.5 109.0Q4075 20 4276 20Q4476 20 4636.5 109.0Q4797 198 4890.5 369.0Q4984 540 4984 786Q4984 1031 4890.5 1202.0Q4797 1373 4636.5 1461.5Q4476 1550 4276 1550ZM4276 1240Q4384 1240 4462.0 1188.0Q4540 1136 4582.0 1034.5Q4624 933 4624 786Q4624 638 4582.0 536.0Q4540 434 4462.0 382.0Q4384 330 4276 330Q4167 330 4089.0 382.5Q4011 435 3969.0 536.5Q3927 638 3927 786Q3927 933 3969.0 1034.0Q4011 1135 4089.0 1187.5Q4167 1240 4276 1240Z" fill="#1A1420"/><path d="M5570 1544Q5453 1544 5365.5 1492.0Q5278 1440 5230.0 1345.0Q5182 1250 5182 1124V412H5531V1056Q5531 1150 5579.5 1203.5Q5628 1257 5713 1257Q5771 1257 5813.5 1232.5Q5856 1208 5880.0 1161.5Q5904 1115 5904 1050V412H6253V1530H5925L5919 1248H5934Q5892 1382 5804.0 1463.0Q5716 1544 5570 1544Z" fill="#1A1420"/><path d="M7086 412V671H6388V412ZM6536 146H6885V1188Q6885 1232 6906.0 1253.5Q6927 1275 6974 1275Q6992 1275 7024.5 1271.0Q7057 1267 7071 1263L7116 1517Q7057 1534 7002.0 1540.0Q6947 1546 6898 1546Q6720 1546 6628.0 1462.5Q6536 1379 6536 1219Z" fill="#1A1420"/></svg>`;
+
+// `compact` is kept so existing callers don't change; the logo is the
+// same everywhere now, and CSS sizes it smaller in sub-page headers.
 function brandLockupSvg(compact) {
-  if (compact) {
-    return `<span class="word-set">Set</span><span class="word-out">Out</span>`;
-  }
-  return `<span class="word-set">Set</span><svg width="51" height="20" viewBox="0 0 164 64" fill="none" aria-hidden="true"><rect x="2" y="38" width="20" height="20" rx="3" fill="var(--ink)"/><circle cx="40" cy="42" r="3.6" fill="var(--ink)"/><circle cx="60" cy="26" r="3" fill="var(--accent-vivid)"/><circle cx="78" cy="46" r="4.6" fill="var(--accent-vivid)"/><circle cx="102" cy="22" r="4" fill="var(--accent-vivid)"/><circle cx="126" cy="40" r="5.4" fill="var(--accent-vivid)"/><circle cx="152" cy="18" r="4.6" fill="var(--accent-vivid)"/></svg><span class="word-out">Out</span>`;
+  return SETOUT_LOGO_SVG;
 }
 
 /* Activity-type icons for the ideas board pills - line-icon set from
