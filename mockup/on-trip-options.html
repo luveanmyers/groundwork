@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SetOut — On-trip phone view options (round 2)</title>
+<!--
+  Round 2, In-Country day view (LUV-10, LUV-60; 2026-12-13). Three ways
+  to open the phone on the trip, side by side, all in the locked phone
+  style (B's clean tokens, midnight-weighted accent). All three keep the
+  converged direction from the Product Decisions Log: day strip, icon +
+  text items, map on demand, confirmation inline, edit + "+" on the go,
+  and no completion checkboxes.
+  Every phone is live: tap items, tap "+", switch days. Nothing is saved.
+  "Now" is fixed at Tue 13 July, 8:42 for the demo.
+-->
+<style>
+:root {
+  --canvas-page:
+    radial-gradient(1100px 650px at 5% -5%, #FFE9D6 0%, transparent 60%),
+    radial-gradient(900px 650px at 100% 5%, #FFD9DE 0%, transparent 55%),
+    radial-gradient(1000px 800px at 90% 80%, #F1D9F6 0%, transparent 60%),
+    linear-gradient(165deg, #FFF6EF 0%, #FFEAE7 38%, #F8E3F3 68%, #ECE7FD 100%);
+  /* Phone tokens: B's clean style, midnight-weighted accent (locked). */
+  --ink: #0C0E14; --ink-soft: #6B7180; --ink-faint: #9AA0AD; --hair: #EDEEF2;
+  --surface: #FFFFFF; --canvas: linear-gradient(180deg, #FFFFFF 0px, #F3F4F7 380px, #EEF0F4 100%);
+  --shadow: 0 0 0 1px rgba(12,14,20,.03), 0 1px 2px rgba(12,14,20,.05), 0 6px 12px -2px rgba(12,14,20,.06), 0 18px 34px -16px rgba(12,14,20,.14);
+  --shadow-sm: 0 1px 2px rgba(12,14,20,.06), 0 4px 10px -4px rgba(12,14,20,.12);
+  --mark: linear-gradient(135deg, #26306F 55%, #6A4A8A 100%);
+  --brand-grad: linear-gradient(110deg, #26306F 0%, #9A5F86 100%);
+  --hero: radial-gradient(320px 200px at 100% 100%, rgba(255,150,120,.5), transparent 70%), linear-gradient(160deg, #10173A 0%, #20296A 50%, #4A3793 80%, #8E3F86 100%);
+  --c-land: #19A866; --c-water: #2E8BFF; --c-hist: #8B5CF6; --c-food: #FF7A45; --c-see: #F0438C; --c-stay: #5B5BE8; --c-move: #0EA5B7; --c-fly: #3D7BFF;
+  --urgent-bg: #FFECEC; --urgent-ink: #D1242F; --ok-bg: #E6F8EE; --ok-ink: #0E8A4C; --need-bg: #FFF4E0; --need-ink: #B25E00;
+  --loc: linear-gradient(90deg, #EEE3FF 0%, #FBE1EE 55%, #FFE7DB 100%);
+  --spring: cubic-bezier(.34,1.56,.64,1);
+}
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-font-smoothing: antialiased; }
+body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif; background: var(--canvas-page); min-height: 100vh; color: var(--ink); }
+button, input, select { font: inherit; color: inherit; }
+.ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+.page { max-width: 1340px; margin: 0 auto; padding: 22px 24px 60px; }
+.brief { max-width: 980px; background: rgba(255,255,255,.85); border-radius: 16px; padding: 14px 18px; font-size: 14px; line-height: 1.5; margin-bottom: 22px; }
+.brief h2 { font-size: 18px; letter-spacing: -.01em; margin-bottom: 4px; }
+.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; justify-items: center; }
+.col-h { text-align: center; margin-bottom: 12px; }
+.col-h h3 { font-size: 17px; letter-spacing: -.01em; }
+.col-h p { font-size: 13px; color: #6E6676; max-width: 360px; margin: 4px auto 0; line-height: 1.45; }
+
+/* Phone frame */
+.phone { width: 390px; height: 844px; border-radius: 54px; padding: 12px; background: #111; box-shadow: 0 50px 90px -30px rgba(20,10,40,.45), 0 0 0 2px #2a2a2e inset; flex: none; }
+.scr { height: 100%; border-radius: 43px; overflow: hidden; background: var(--canvas); position: relative; }
+.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 120px; height: 34px; background: #000; border-radius: 20px; z-index: 50; }
+.status { position: relative; z-index: 2; display: flex; justify-content: space-between; padding: 17px 30px 0; font-size: 15px; font-weight: 650; }
+.body { position: absolute; inset: 44px 0 0 0; overflow-y: auto; padding: 14px 16px 120px; scrollbar-width: none; }
+.body::-webkit-scrollbar { display: none; }
+
+/* Shared bits */
+.eyebrow { font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.h1 { font-size: 30px; font-weight: 800; letter-spacing: -.035em; line-height: 1.05; }
+.days { display: flex; gap: 6px; margin: 12px -16px 0; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.days::-webkit-scrollbar { display: none; }
+.days button { flex: none; width: 46px; padding: 7px 0; border-radius: 15px; border: 1px solid #E4E6EC; background: #fff; font-size: 10.5px; font-weight: 700; color: var(--ink-soft);
+  cursor: pointer; scroll-snap-align: start; transition: transform .25s var(--spring); }
+.days button b { display: block; font-size: 16px; color: var(--ink); }
+.days button.today { border-color: #26306F; }
+.days button.on { background: var(--mark); color: rgba(255,255,255,.8); border-color: transparent; transform: translateY(-1px); }
+.days button.on b { color: #fff; }
+.days button.past { opacity: .5; }
+.loc { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; font-weight: 700; color: #5A3596; background: var(--loc); padding: 7px 12px; border-radius: 999px; }
+.loc .ico { width: 14px; height: 14px; }
+.cat { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+.cat .ico { width: 17px; height: 17px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.b-ok { background: var(--ok-bg); color: var(--ok-ink); } .b-need { background: var(--need-bg); color: var(--need-ink); } .b-urgent { background: var(--urgent-bg); color: var(--urgent-ink); }
+.card { background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); }
+.sec { font-size: 11px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin: 18px 4px 8px; display: flex; justify-content: space-between; }
+.fab { position: absolute; right: 18px; bottom: 30px; z-index: 20; width: 56px; height: 56px; border-radius: 50%; border: 0; color: #fff; background: var(--brand-grad);
+  box-shadow: 0 14px 28px -10px rgba(38,48,111,.6); display: grid; place-items: center; cursor: pointer; transition: transform .3s var(--spring); }
+.fab:active { transform: scale(.92); }
+.fab .ico { width: 24px; height: 24px; }
+.mapbtn { position: absolute; left: 18px; bottom: 36px; z-index: 20; display: inline-flex; gap: 6px; align-items: center; padding: 12px 16px; border-radius: 999px; border: 0;
+  background: rgba(255,255,255,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 24px -10px rgba(12,14,20,.35); font-weight: 750; font-size: 14px; cursor: pointer; }
+.mapbtn .ico { width: 16px; height: 16px; }
+
+/* Timeline items (option 1, and lists in 2 and 3) */
+.tl { position: relative; }
+.item { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 12px; cursor: pointer; border-radius: 16px; transition: background .2s, transform .25s var(--spring); }
+.item:active { transform: scale(.98); }
+.item:hover { background: rgba(255,255,255,.7); }
+.item .when { width: 50px; flex: none; text-align: right; padding-top: 2px; }
+.item .when b { display: block; font-size: 14px; font-weight: 750; }
+.item .when span { font-size: 11px; font-weight: 650; color: var(--ink-faint); }
+.item .what { flex: 1; min-width: 0; }
+.item .t { font-weight: 720; font-size: 15px; letter-spacing: -.01em; }
+.item .s { font-size: 12.5px; color: var(--ink-soft); margin-top: 1px; }
+.item .links { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: #F2F3F7; color: #2A2F45; border: 0; cursor: pointer; }
+.chip .ico { width: 13px; height: 13px; }
+.chip.conf { background: #EEF0FF; color: #34408F; font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .02em; }
+.item.next { background: #fff; box-shadow: var(--shadow); }
+.item.next::before { content: ""; position: absolute; left: 0; width: 4px; height: 40px; border-radius: 4px; background: var(--mark); }
+.item.done { opacity: .45; }
+.dotline { position: absolute; left: 80px; top: 30px; bottom: 30px; width: 2px; background: repeating-linear-gradient(#D6D9E2 0 4px, transparent 4px 8px); }
+.item .cat { position: relative; z-index: 1; }
+.night { margin-top: 10px; display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); cursor: pointer; }
+.night .t { font-weight: 720; font-size: 14.5px; }
+.night .s { font-size: 12.5px; color: var(--ink-soft); }
+.night.none { background: var(--urgent-bg); color: var(--urgent-ink); }
+.empty-day { text-align: center; color: var(--ink-faint); font-size: 14px; padding: 30px 10px; }
+
+/* Option 2: Now / Next glance */
+.hero { margin-top: 14px; border-radius: 24px; padding: 18px; color: #fff; background: var(--hero); box-shadow: 0 24px 40px -20px rgba(16,23,58,.6); position: relative; overflow: hidden; cursor: pointer; }
+.hero .lab { font-size: 11.5px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.hero .t { font-size: 23px; font-weight: 800; letter-spacing: -.025em; margin-top: 4px; }
+.hero .facts { display: flex; gap: 18px; margin-top: 12px; }
+.hero .facts div { font-size: 11.5px; opacity: .8; }
+.hero .facts b { display: block; font-size: 18px; opacity: 1; }
+.hero .acts { display: flex; gap: 8px; margin-top: 14px; }
+.hero .acts .chip { background: rgba(255,255,255,.16); color: #fff; }
+.hero .acts .chip.conf { background: rgba(255,255,255,.92); color: #20296A; }
+.count { font-size: 46px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.later { margin-top: 10px; }
+.later .item { padding: 10px 12px; }
+.tmr { margin-top: 10px; padding: 14px; display: flex; gap: 12px; align-items: center; cursor: pointer; }
+.tmr .t { font-weight: 750; }
+.tmr .s { font-size: 12.5px; color: var(--ink-soft); }
+.seg { display: flex; padding: 4px; border-radius: 14px; background: #E9EBF0; margin-top: 12px; }
+.seg button { flex: 1; border: 0; background: transparent; border-radius: 10px; padding: 8px; font-size: 13px; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
+.seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(12,14,20,.12); }
+
+/* Option 3: Wallet */
+.wallet { position: relative; margin-top: 14px; transition: height .5s var(--spring); }
+.pass { position: absolute; left: 0; right: 0; height: 150px; border-radius: 22px; padding: 16px; color: #fff; cursor: pointer;
+  box-shadow: 0 -2px 0 rgba(255,255,255,.18) inset, 0 18px 30px -16px rgba(12,14,20,.5); transition: transform .5s var(--spring), top .5s var(--spring); }
+.pass .ph { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+.pass .pt { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin-top: 8px; }
+.pass .pf { display: flex; gap: 16px; margin-top: 10px; font-size: 11px; opacity: .85; }
+.pass .pf b { display: block; font-size: 15px; opacity: 1; }
+.pass .code { position: absolute; right: 16px; bottom: 14px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; font-size: 13px; background: rgba(255,255,255,.92); color: #20296A; padding: 5px 9px; border-radius: 8px; }
+.wallet-hint { text-align: center; font-size: 12px; color: var(--ink-faint); margin-top: 8px; }
+
+/* Bottom sheets (item details, add) */
+.sheet-bg { position: absolute; inset: 0; z-index: 30; background: rgba(12,14,20,.28); opacity: 0; pointer-events: none; transition: opacity .3s; }
+.sheet-bg.on { opacity: 1; pointer-events: auto; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 88%; overflow-y: auto; background: #fff; border-radius: 28px 28px 0 0;
+  transform: translateY(105%); transition: transform .5s var(--spring); padding: 8px 18px 34px; box-shadow: 0 -20px 50px -20px rgba(12,14,20,.4); }
+.sheet.on { transform: none; }
+.grab { width: 38px; height: 5px; border-radius: 99px; background: #D9DCE3; margin: 4px auto 12px; }
+.sh-top { display: flex; gap: 12px; align-items: center; }
+.sh-top .cat { width: 44px; height: 44px; border-radius: 14px; }
+.sh-top .cat .ico { width: 22px; height: 22px; }
+.sh-title { font-size: 21px; font-weight: 800; letter-spacing: -.02em; }
+.sh-sub { font-size: 13px; color: var(--ink-soft); }
+.bigacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.bigacts button { border: 0; background: #F2F3F7; border-radius: 16px; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; cursor: pointer; transition: transform .2s var(--spring); }
+.bigacts button:active { transform: scale(.95); }
+.bigacts button .ico { width: 20px; height: 20px; color: #34408F; }
+.confbox { margin-top: 14px; border-radius: 16px; background: #F5F6FB; padding: 14px; }
+.confbox .lab { font-size: 11px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+.confbox .code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 22px; font-weight: 800; letter-spacing: .04em; margin-top: 4px; }
+.confbox .note { font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
+.sh-sec { font-size: 11px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin: 18px 0 8px; }
+.segs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #F0F1F5; }
+.segs button { flex: 1; border: 0; background: transparent; border-radius: 10px; padding: 9px 2px; font-size: 12px; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
+.segs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(12,14,20,.12); }
+.field { width: 100%; font-size: 15px; background: #F5F6F9; border: 1px solid #E8EAF0; border-radius: 12px; padding: 12px; outline: none; }
+.field:focus { border-color: #8E94C9; background: #fff; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sh-foot { display: flex; gap: 8px; margin-top: 18px; }
+.btn { flex: 1; border: 0; border-radius: 14px; padding: 13px; font-weight: 750; font-size: 14.5px; cursor: pointer; }
+.btn.primary { color: #fff; background: var(--brand-grad); }
+.btn.soft { background: #F2F3F7; }
+.btn.danger { background: var(--urgent-bg); color: var(--urgent-ink); }
+.pick { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; cursor: pointer; }
+.pick:hover { background: #F5F6F9; }
+.pick .t { font-weight: 700; font-size: 14px; } .pick .s { font-size: 12px; color: var(--ink-soft); }
+.toast { position: absolute; left: 16px; right: 16px; bottom: 100px; z-index: 40; background: #14172B; color: #fff; border-radius: 14px; padding: 12px 14px; font-size: 13.5px; font-weight: 600;
+  display: flex; justify-content: space-between; align-items: center; transform: translateY(20px); opacity: 0; transition: all .35s var(--spring); pointer-events: none; }
+.toast.on { transform: none; opacity: 1; pointer-events: auto; }
+.toast button { border: 0; background: none; color: #A9B4FF; font-weight: 800; cursor: pointer; }
+.mapview { position: absolute; inset: 0; z-index: 35; background: #E8ECF2; transform: translateY(100%); transition: transform .5s var(--spring); }
+.mapview.on { transform: none; }
+.mapview .close { position: absolute; top: 56px; left: 16px; z-index: 2; }
+.mapview .note { position: absolute; left: 16px; right: 16px; bottom: 30px; }
+
+.annot { margin-top: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.annot .box { background: rgba(255,255,255,.88); border-radius: 18px; padding: 16px 18px; font-size: 13.5px; line-height: 1.5; }
+.annot h4 { font-size: 15px; margin-bottom: 6px; }
+.annot ul { padding-left: 16px; }
+.shared { margin-top: 18px; background: rgba(255,255,255,.88); border-radius: 18px; padding: 16px 20px; font-size: 13.5px; line-height: 1.55; }
+.shared h4 { font-size: 15px; margin-bottom: 6px; }
+.shared ul { padding-left: 16px; columns: 2; column-gap: 30px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-mtn" viewBox="0 0 24 24"><path d="M3 20l6-11 4 7 2.5-4L21 20z"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 9c2 0 2-2 4.5-2S10 9 12 9s2-2 4.5-2S19 9 21 9"/><path d="M3 15c2 0 2-2 4.5-2s2.5 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2"/></symbol>
+  <symbol id="i-castle" viewBox="0 0 24 24"><path d="M4 21V8h3v3h2V8h2v3h2V8h2v3h2V8h3v13z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 4 0V3"/><path d="M9 3v18"/><path d="M17 3c-2 2-2 6 0 8v10"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+  <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"/><path d="M6 15V10h12v5"/><path d="M9 10V7h6v3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 0 0-4V4H3z"/><path d="M14 4v12" stroke-dasharray="2 2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="brief"><h2>On the trip · three ways to open your phone</h2>
+    It's Tuesday 13 July, 8:42, on the way to the Skye ferry. Every phone is live: tap any item for its details (directions, booking code, edit, move, remove), tap <b>+</b> to add something to the day, switch days on the strip, and tap <b>Day map</b>. Each phone has its own sample data, so you can play with all three.</div>
+  <div class="row3">
+    <div><div class="col-h"><h3>1 · Day timeline</h3><p>The whole day as a list, with "up next" highlighted. Reads like a schedule.</p></div><div class="phone"><div class="scr" data-opt="1"></div></div></div>
+    <div><div class="col-h"><h3>2 · Now &amp; next</h3><p>Flighty-style: one big "up next" card, the rest of today folded small, tomorrow as a peek.</p></div><div class="phone"><div class="scr" data-opt="2"></div></div></div>
+    <div><div class="col-h"><h3>3 · Wallet</h3><p>Today's bookings as stacked passes on top (tap to fan out), the day's plan below.</p></div><div class="phone"><div class="scr" data-opt="3"></div></div></div>
+  </div>
+  <div class="annot">
+    <div class="box"><h4>1 · Day timeline</h4><ul>
+      <li><b>Good:</b> the complete picture in one glance, familiar as a calendar's day view, and the same model as the phone calendar.</li>
+      <li><b>Watch:</b> you still read a list to find what's next. The highlight helps.</li></ul></div>
+    <div class="box"><h4>2 · Now &amp; next</h4><ul>
+      <li><b>Good:</b> the strongest answer to "fewer, shorter phone sessions." What's next, when, and the booking code are visible without scrolling.</li>
+      <li><b>Watch:</b> less of the day is visible at once. Planning the afternoon takes a tap to expand.</li></ul></div>
+    <div class="box"><h4>3 · Wallet</h4><ul>
+      <li><b>Good:</b> it goes straight at pain point #1, hunting for confirmations, and it's the most layered and Apple-like, with 3D stacked passes.</li>
+      <li><b>Watch:</b> unbooked plans (a hike) live only in the list below, so the day reads in two places.</li></ul></div>
+  </div>
+  <div class="shared"><h4>The same in all three</h4><ul>
+    <li><b>Day strip</b> across the top. Today is outlined, past days are faded, and tapping a day jumps to it.</li>
+    <li><b>Icon + text</b> for every item, with a time or time-of-day.</li>
+    <li><b>Tap an item</b> to open a sheet with Directions (opens Apple or Google Maps), Call, Copy code, the booking code in large type, and Edit: change the time of day, move it to another day, or remove it from the day.</li>
+    <li><b>+</b> adds to the day: type a quick title, or pick from Ideas not yet placed.</li>
+    <li><b>Day map on demand:</b> a button, never an always-on map.</li>
+    <li><b>Tonight's lodging</b>, or the No-lodging warning, at the bottom of the day.</li>
+    <li><b>No "done" checkboxes</b>, per your call. Earlier items just fade once their time has passed.</li>
+    <li><b>Removing something</b> shows an Undo toast instead of a confirm dialog.</li>
+  </ul></div>
+</div>
+
+<script>
+/* ------------------------------------------------------------------
+   Sample trip, Skye days. "Now" is fixed at Tue 13 July 8:42.
+------------------------------------------------------------------- */
+const NOW = { day: 13, mins: 8 * 60 + 42 };
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dow = (d) => DOW[new Date(2027, 6, d).getDay()];
+const CATS = { move: ["i-ferry", "--c-move"], hist: ["i-castle", "--c-hist"], land: ["i-mtn", "--c-land"], food: ["i-fork", "--c-food"],
+  see: ["i-eye", "--c-see"], water: ["i-wave", "--c-water"], stay: ["i-bed", "--c-stay"] };
+const SLOTS = ["morning", "midday", "afternoon", "evening"];
+const SLOT_LABEL = { allday: "All day", morning: "Morning", midday: "Midday", afternoon: "Afternoon", evening: "Evening" };
+const SLOT_MINS = { morning: 9 * 60, midday: 12 * 60, afternoon: 15 * 60, evening: 19 * 60 };
+const LOC = { 11: "Fort William", 12: "Fort William", 13: "Isle of Skye", 14: "Isle of Skye", 15: "Isle of Skye", 16: "Isle of Skye", 17: "Inverness", 18: "Inverness" };
+const NIGHT = { 11: ["Glen Nevis Lodge", "GNL-5521"], 12: ["Glen Nevis Lodge", "GNL-5521"], 13: ["Skeabost House", "SKB-20931"], 14: ["Skeabost House", "SKB-20931"], 15: ["Skeabost House", "SKB-20931"], 17: ["Rocpool Reserve", "RR-88410"] };
+function freshData() {
+  return [
+    { id: 1, day: 13, slot: "morning", time: "07:30", t: "Breakfast at Glen Nevis Lodge", cat: "food", s: "Check out by 10:00" },
+    { id: 2, day: 13, slot: "morning", time: "09:10", t: "Mallaig → Armadale ferry", cat: "move", s: "CalMac · 45 min crossing", conf: "CMAL-4471-XZ", confNote: "Pier 2 · car lane B · arrive 30 min early", booked: true, phone: true },
+    { id: 3, day: 13, slot: "midday", t: "Eilean Donan Castle", cat: "hist", s: "40 min drive from Armadale", conf: "ED-7732", confNote: "Timed entry 11:30 · 2 adults", booked: true },
+    { id: 4, day: 13, slot: "afternoon", t: "Quiraing loop", cat: "land", s: "Self-guided · 4 hrs · park at Staffin" },
+    { id: 5, day: 13, slot: "evening", time: "19:00", t: "Scorrybreac", cat: "food", s: "Portree · dinner", conf: "Resy · table for 2", confNote: "Under Myers", booked: true, phone: true },
+    { id: 6, day: 14, slot: "morning", time: "08:00", t: "Old Man of Storr", cat: "land", s: "Go early, before the car park fills" },
+    { id: 7, day: 14, slot: "afternoon", t: "Fairy Pools", cat: "water", s: "Glenbrittle" },
+    { id: 8, day: 14, slot: "evening", time: "19:30", t: "The Three Chimneys", cat: "food", s: "Colbost", conf: "TTC-30914", confNote: "Tasting menu · 2", booked: true, phone: true },
+    { id: 9, day: 12, slot: "morning", t: "Ben Nevis path", cat: "land", s: "Done" },
+    { id: 10, day: 15, slot: "midday", t: "Neist Point", cat: "see", s: "Lighthouse walk" },
+  ];
+}
+const IDEAS = [{ t: "Talisker Distillery", cat: "food", s: "Carbost · tours hourly" }, { t: "Dunvegan Castle", cat: "hist", s: "Dunvegan" }, { t: "Coral Beach", cat: "water", s: "Claigan" }];
+
+const tile = (cat, big) => `<div class="cat" style="background:var(${CATS[cat][1]})"><svg class="ico"><use href="#${CATS[cat][0]}"/></svg></div>`;
+const mins = (i) => i.time ? Number(i.time.slice(0, 2)) * 60 + Number(i.time.slice(3)) : SLOT_MINS[i.slot] || 0;
+const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/* One controller per phone, so each option has its own data. */
+function Phone(scr) {
+  const opt = scr.dataset.opt;
+  const P = { scr, opt, data: freshData(), day: 13, open: null, fan: false, lastRemoved: null, foldOpen: false };
+  const q = (s) => scr.querySelector(s);
+  const dayItems = (d) => P.data.filter((i) => i.day === d).sort((a, b) => mins(a) - mins(b));
+  const nextOf = (d) => d === NOW.day ? dayItems(d).find((i) => mins(i) + 30 > NOW.mins) : null;
+  const isPast = (i) => i.day < NOW.day || (i.day === NOW.day && mins(i) + 60 < NOW.mins);
+
+  function frame(inner) {
+    scr.innerHTML = `<div class="island"></div><div class="status"><span class="num">8:42</span><span>●●● 4G</span></div>
+      <div class="body">${inner}</div>
+      <button class="mapbtn" data-act="map"><svg class="ico"><use href="#i-map"/></svg>Day map</button>
+      <button class="fab" data-act="add" aria-label="Add to this day"><svg class="ico"><use href="#i-plus"/></svg></button>
+      <div class="sheet-bg"></div><div class="sheet"></div><div class="toast"><span></span><button>Undo</button></div>
+      <div class="mapview"><button class="chip close" data-act="mapclose"><svg class="ico"><use href="#i-x"/></svg>Close map</button>${mapSvg()}
+        <div class="note card" style="padding:12px 14px;font-size:13px">The real map (LUV-9) goes here: today's stops pinned in order, with a route line. It opens only when asked.</div></div>`;
+    wire();
+  }
+  const header = (d) => `
+    <div class="eyebrow">Day ${d - 5} · ${dow(d)} ${d} July${d === NOW.day ? " · Today" : ""}</div>
+    <div class="h1">${LOC[d] || "Scotland"}</div>
+    <div class="days">${[6,7,8,9,10,11,12,13,14,15,16,17,18].map((x) => `<button data-day="${x}" class="${x === d ? "on" : ""} ${x === NOW.day ? "today" : ""} ${x < NOW.day ? "past" : ""}">${dow(x)}<b class="num">${x}</b></button>`).join("")}</div>`;
+  const itemRow = (i, nxt) => `<div class="item ${nxt ? "next" : ""} ${isPast(i) ? "done" : ""}" data-item="${i.id}">
+      <div class="when">${i.time ? `<b class="num">${i.time}</b>` : `<b style="font-size:12px">${SLOT_LABEL[i.slot]}</b>`}${nxt ? `<span>Up next</span>` : ""}</div>
+      ${tile(i.cat)}<div class="what"><div class="t">${i.t}</div><div class="s">${i.s || ""}</div>
+      ${i.conf || i.booked ? `<div class="links">${i.conf ? `<span class="chip conf"><svg class="ico"><use href="#i-ticket"/></svg>${i.conf}</span>` : ""}</div>` : ""}</div></div>`;
+  const nightRow = (d) => d >= 18 ? "" : NIGHT[d]
+    ? `<div class="night" data-act="night"><div class="cat" style="background:var(--c-stay)"><svg class="ico"><use href="#i-bed"/></svg></div><div><div class="t">Tonight · ${NIGHT[d][0]}</div><div class="s">Check-in from 15:00 · <span class="num">${NIGHT[d][1]}</span></div></div></div>`
+    : `<div class="night none"><svg class="ico"><use href="#i-alert"/></svg><div><div class="t">No lodging tonight</div><div class="s" style="color:inherit">Tap to add a place to stay</div></div></div>`;
+
+  function render() {
+    const d = P.day, list = dayItems(d), nxt = nextOf(d);
+    if (opt === "1") {
+      frame(`${header(d)}<div class="loc"><svg class="ico"><use href="#i-pin"/></svg>${LOC[d] || ""}</div>
+        <div class="sec"><span>Plan</span><span>${list.length} item${list.length === 1 ? "" : "s"}</span></div>
+        <div class="tl">${list.length ? `<div class="dotline"></div>` + list.map((i) => itemRow(i, nxt && i.id === nxt.id)).join("") : `<div class="empty-day">Nothing planned yet. Tap + to add.</div>`}</div>
+        <div class="sec"><span>Tonight</span></div>${nightRow(d)}`);
+    } else if (opt === "2") {
+      const rest = list.filter((i) => !nxt || i.id !== nxt.id);
+      const t = d === NOW.day && nxt ? Math.max(0, mins(nxt) - NOW.mins) : null;
+      const tomorrow = dayItems(d + 1);
+      frame(`${header(d)}
+        ${nxt ? `<div class="hero" data-item="${nxt.id}"><div class="lab">Up next${t !== null ? ` · in ${t} min` : ""}</div><div class="t">${nxt.t}</div>
+          <div class="facts"><div><b class="num">${nxt.time || SLOT_LABEL[nxt.slot]}</b>${nxt.time ? "Starts" : "Planned"}</div>${nxt.confNote ? `<div><b>${nxt.confNote.split(" · ")[0]}</b>${nxt.confNote.split(" · ")[1] || ""}</div>` : `<div><b>${nxt.s.split(" · ")[0]}</b></div>`}</div>
+          <div class="acts"><span class="chip" data-act="nav"><svg class="ico"><use href="#i-nav"/></svg>Directions</span>${nxt.conf ? `<span class="chip conf">${nxt.conf}</span>` : ""}</div></div>`
+          : list.length ? "" : `<div class="empty-day">Nothing planned yet. Tap + to add.</div>`}
+        ${rest.length ? `<div class="sec"><span>${nxt ? "Later today" : "This day"}</span><span>${rest.length}</span></div>
+          <div class="card later">${(P.foldOpen ? rest : rest.slice(0, 3)).map((i) => itemRow(i, false)).join("")}
+          ${rest.length > 3 ? `<div style="text-align:center;padding:6px 0 10px"><button class="chip" data-act="fold">${P.foldOpen ? "Show less" : `Show all ${rest.length}`}</button></div>` : ""}</div>` : ""}
+        <div class="sec"><span>Tonight</span></div>${nightRow(d)}
+        ${tomorrow.length ? `<div class="sec"><span>Tomorrow</span></div><div class="card tmr" data-day-go="${d + 1}">${tile(tomorrow[0].cat)}<div style="flex:1"><div class="t">${tomorrow[0].time ? tomorrow[0].time + " · " : ""}${tomorrow[0].t}</div><div class="s">+ ${tomorrow.length - 1} more · ${LOC[d + 1] || ""}</div></div><svg class="ico" style="color:#9AA0AD"><use href="#i-chev"/></svg></div>` : ""}`);
+    } else {
+      const passes = list.filter((i) => i.conf).concat(NIGHT[d] && d < 18 ? [{ id: "night", t: NIGHT[d][0], cat: "stay", conf: NIGHT[d][1], time: "15:00", confNote: "Check-in from 15:00", isNight: true }] : []);
+      const plain = list;
+      const gap = P.fan ? 164 : 66;
+      const grads = { move: "linear-gradient(140deg,#0E7C8F,#16A7BD)", hist: "linear-gradient(140deg,#5B3FC4,#8B5CF6)", food: "linear-gradient(140deg,#D9542A,#FF8A55)", stay: "linear-gradient(140deg,#20296A,#5B5BE8)" };
+      frame(`${header(d)}
+        <div class="sec"><span>Today's bookings</span><span>${passes.length}</span></div>
+        ${passes.length ? `<div class="wallet" style="height:${150 + gap * (passes.length - 1)}px">${passes.map((p, k) => `
+          <div class="pass" data-item="${p.id}" style="top:${k * gap}px;z-index:${k + 1};background:${grads[p.cat] || grads.stay};${!P.fan && k < passes.length - 1 ? "transform:scale(" + (0.94 + k * 0.02) + ")" : ""}">
+            <div class="ph"><span>${p.isNight ? "Tonight" : CATS[p.cat] ? (p.cat === "move" ? "Ferry" : p.cat === "food" ? "Reservation" : "Ticket") : ""}</span><span class="num">${p.time || SLOT_LABEL[p.slot]}</span></div>
+            <div class="pt">${p.t}</div><div class="pf">${(p.confNote || "").split(" · ").slice(0, 2).map((x) => `<div><b>${x}</b></div>`).join("")}</div>
+            <div class="code">${p.conf}</div></div>`).join("")}</div>
+          <div class="wallet-hint">${P.fan ? "Tap a pass to open it" : "Tap the stack to fan out your passes"}</div>` : `<div class="empty-day" style="padding:14px">No bookings this day.</div>`}
+        <div class="sec"><span>The plan</span><span>${plain.length}</span></div>
+        <div class="card" style="padding:4px">${plain.length ? plain.map((i) => itemRow(i, nxt && i.id === nxt.id)).join("") : `<div class="empty-day">Nothing planned yet. Tap + to add.</div>`}</div>
+        ${NIGHT[d] ? "" : `<div class="sec"><span>Tonight</span></div>${nightRow(d)}`}`);
+    }
+    if (P.scrollTo != null) { q(".body").scrollTop = P.scrollTo; P.scrollTo = null; }
+    const on = q(".days button.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+  }
+
+  function wire() {
+    scr.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { P.day = Number(b.dataset.day); P.fan = false; render(); });
+    scr.querySelectorAll("[data-day-go]").forEach((b) => b.onclick = () => { P.day = Number(b.dataset.dayGo); render(); });
+    scr.querySelectorAll("[data-item]").forEach((el) => el.onclick = (e) => {
+      if (e.target.closest("[data-act]")) return;
+      if (opt === "3" && el.classList.contains("pass") && !P.fan) { P.fan = true; P.scrollTo = q(".body").scrollTop; render(); return; }
+      openItem(el.dataset.item);
+    });
+    scr.querySelectorAll("[data-act]").forEach((el) => el.onclick = (e) => {
+      e.stopPropagation();
+      const a = el.dataset.act;
+      if (a === "add") openAdd();
+      if (a === "map") q(".mapview").classList.add("on");
+      if (a === "mapclose") q(".mapview").classList.remove("on");
+      if (a === "fold") { P.foldOpen = !P.foldOpen; P.scrollTo = q(".body").scrollTop; render(); }
+      if (a === "nav") toast("Opens Apple Maps with directions");
+      if (a === "night") openItem("night");
+    });
+    q(".sheet-bg").onclick = closeSheet;
+    q(".toast button").onclick = undo;
+  }
+
+  function openSheet(html) { q(".sheet").innerHTML = `<div class="grab"></div>` + html; q(".sheet").classList.add("on"); q(".sheet-bg").classList.add("on"); }
+  function closeSheet() { q(".sheet").classList.remove("on"); q(".sheet-bg").classList.remove("on"); }
+  let toastTimer;
+  function toast(msg, undoable) {
+    const t = q(".toast"); t.querySelector("span").textContent = msg; t.querySelector("button").style.display = undoable ? "" : "none";
+    t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 3500);
+  }
+  function undo() { if (P.lastRemoved) { P.data.push(P.lastRemoved); P.lastRemoved = null; render(); toast("Restored"); } }
+
+  // Item sheet: what you need on the ground first (directions, booking
+  // code), editing second.
+  function openItem(id) {
+    if (id === "night") {
+      const n = NIGHT[P.day];
+      return openSheet(`<div class="sh-top">${tile("stay")}<div><div class="sh-title">${n[0]}</div><div class="sh-sub">Tonight · ${LOC[P.day]}</div></div></div>
+        <div class="bigacts"><button data-sa="nav"><svg class="ico"><use href="#i-nav"/></svg>Directions</button><button data-sa="call"><svg class="ico"><use href="#i-phone"/></svg>Call</button><button data-sa="copy"><svg class="ico"><use href="#i-copy"/></svg>Copy code</button></div>
+        <div class="confbox"><div class="lab">Booking</div><div class="code">${n[1]}</div><div class="note">Check-in from 15:00 · check-out by 11:00</div></div>
+        <div class="sh-foot"><button class="btn soft" data-sa="close">Done</button></div>`), wireSheet(null);
+    }
+    const i = P.data.find((x) => String(x.id) === String(id)); if (!i) return;
+    openSheet(`<div class="sh-top">${tile(i.cat)}<div><div class="sh-title">${i.t}</div><div class="sh-sub">${dow(i.day)} ${i.day} July · ${i.time || SLOT_LABEL[i.slot]}</div></div></div>
+      <div class="bigacts"><button data-sa="nav"><svg class="ico"><use href="#i-nav"/></svg>Directions</button>
+        <button data-sa="call" ${i.phone ? "" : "disabled style='opacity:.4'"}><svg class="ico"><use href="#i-phone"/></svg>Call</button>
+        <button data-sa="copy" ${i.conf ? "" : "disabled style='opacity:.4'"}><svg class="ico"><use href="#i-copy"/></svg>Copy code</button></div>
+      ${i.conf ? `<div class="confbox"><div class="lab">Booking</div><div class="code">${i.conf}</div>${i.confNote ? `<div class="note">${i.confNote}</div>` : ""}</div>` : ""}
+      ${i.s ? `<div class="sh-sub" style="margin-top:12px">${i.s}</div>` : ""}
+      <div class="sh-sec">Change plans</div>
+      <div class="segs" id="slotSeg">${SLOTS.map((s) => `<button data-slot="${s}" class="${s === i.slot ? "on" : ""}">${SLOT_LABEL[s]}</button>`).join("")}</div>
+      <div class="two" style="margin-top:8px"><input class="field" type="time" id="tIn" value="${i.time || ""}" aria-label="Time">
+        <select class="field" id="dIn">${[11,12,13,14,15,16,17,18].map((x) => `<option value="${x}" ${x === i.day ? "selected" : ""}>${dow(x)} ${x} July</option>`).join("")}</select></div>
+      <div class="sh-foot"><button class="btn danger" data-sa="remove">Remove from day</button><button class="btn primary" data-sa="save">Done</button></div>`);
+    wireSheet(i);
+  }
+  function wireSheet(i) {
+    const sh = q(".sheet");
+    sh.querySelectorAll("[data-slot]").forEach((b) => b.onclick = () => { sh.querySelectorAll("[data-slot]").forEach((x) => x.classList.toggle("on", x === b)); });
+    sh.querySelectorAll("[data-sa]").forEach((b) => b.onclick = () => {
+      const a = b.dataset.sa;
+      if (a === "nav") toast("Opens Apple Maps with directions");
+      if (a === "call") toast("Calls the number on the booking");
+      if (a === "copy") toast("Booking code copied");
+      if (a === "close") closeSheet();
+      if (a === "remove" && i) {
+        P.data = P.data.filter((x) => x !== i); P.lastRemoved = i; closeSheet(); render();
+        toast(`Removed "${i.t}" · back in Building blocks`, true);
+      }
+      if (a === "save" && i) {
+        const on = sh.querySelector("[data-slot].on"); i.slot = on.dataset.slot;
+        i.time = q("#tIn").value || null; if (!i.time) delete i.time;
+        const nd = Number(q("#dIn").value); const moved = nd !== i.day; i.day = nd;
+        closeSheet(); render(); if (moved) toast(`Moved to ${dow(nd)} ${nd} July`);
+      }
+    });
+  }
+  // "+": type a quick title, or pick from Ideas not yet on a day.
+  function openAdd() {
+    openSheet(`<div class="sh-title">Add to ${dow(P.day)} ${P.day} July</div>
+      <input class="field" id="addT" placeholder="What are you doing?" style="margin-top:12px">
+      <div class="segs" id="addSlot" style="margin-top:8px">${SLOTS.map((s, k) => `<button data-slot="${s}" class="${k === 2 ? "on" : ""}">${SLOT_LABEL[s]}</button>`).join("")}</div>
+      <div class="sh-foot"><button class="btn primary" data-sa="addnew">Add</button></div>
+      <div class="sh-sec">Or from your ideas</div>
+      ${IDEAS.map((x, k) => `<div class="pick" data-idea="${k}">${tile(x.cat)}<div><div class="t">${x.t}</div><div class="s">${x.s}</div></div><svg class="ico" style="margin-left:auto;color:#9AA0AD"><use href="#i-plus"/></svg></div>`).join("")}`);
+    const sh = q(".sheet");
+    sh.querySelectorAll("[data-slot]").forEach((b) => b.onclick = () => sh.querySelectorAll("[data-slot]").forEach((x) => x.classList.toggle("on", x === b)));
+    const add = (t, cat, s) => {
+      const slot = sh.querySelector("[data-slot].on").dataset.slot;
+      P.data.push({ id: Date.now(), day: P.day, slot, t, cat, s }); closeSheet(); render(); toast(`Added "${t}" · ${SLOT_LABEL[slot]}`);
+    };
+    sh.querySelector('[data-sa="addnew"]').onclick = () => { const t = q("#addT").value.trim(); if (t) add(t, "see", "Added on the go"); else q("#addT").focus(); };
+    sh.querySelectorAll("[data-idea]").forEach((el) => el.onclick = () => { const x = IDEAS[Number(el.dataset.idea)]; add(x.t, x.cat, x.s); });
+    setTimeout(() => q("#addT").focus(), 400);
+  }
+  render();
+}
+
+// A stand-in map, only to show the "on demand" moment.
+function mapSvg() {
+  return `<svg viewBox="0 0 390 800" style="width:100%;height:100%;display:block"><rect width="390" height="800" fill="#DDE6EE"/>
+    <path d="M-20 260 C60 220 120 300 190 250 C260 200 300 260 420 220 L420 820 L-20 820Z" fill="#E9EFE4"/>
+    <path d="M60 640 C120 560 160 470 230 400 C270 360 300 300 320 230" stroke="#26306F" stroke-width="3" fill="none" stroke-dasharray="2 9" stroke-linecap="round"/>
+    ${[[60, 640, "Mallaig"], [150, 520, "Armadale"], [230, 400, "Eilean Donan"], [320, 230, "Quiraing"]].map(([x, y, n], k) => `<circle cx="${x}" cy="${y}" r="13" fill="#26306F"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" font-family="-apple-system,sans-serif">${k + 1}</text><text x="${x + 18}" y="${y + 4}" font-size="12.5" font-weight="700" fill="#14172B" font-family="-apple-system,sans-serif">${n}</text>`).join("")}</svg>`;
+}
+
+document.querySelectorAll(".scr").forEach((scr) => Phone(scr));
+</script>
+</body>
+</html>
