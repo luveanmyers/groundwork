@@ -196,6 +196,22 @@ body[data-opt="1"] .col[data-col="ideas"] .quick-add { display: flex; }
 .close-x:hover { transform: rotate(90deg); }
 .close-x .ico { width: 16px; height: 16px; }
 
+/* ===== Option 4 (Luvean's pick): option 1's panel wearing option 2's
+   night-to-dawn header with waves. The panel's own glass stays below. */
+.panel.hero-head { overflow: hidden; }
+.panel.hero-head .panel-head { position: relative; color: #fff; padding: 24px 24px 18px; flex-direction: column; gap: 12px;
+  background: linear-gradient(135deg, #10173A 0%, #222C70 26%, #4E3A9A 46%, #A2448A 62%, #E8687A 76%, #FFB08A 100%); }
+.panel.hero-head .panel-head svg.waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 75%; pointer-events: none; }
+.panel.hero-head .ph-row { display: flex; gap: 14px; align-items: center; position: relative; }
+.panel.hero-head .title-input { color: #fff; font-size: 24px; }
+.panel.hero-head .title-input::placeholder { color: rgba(255,255,255,.6); }
+.panel.hero-head .close-x { background: rgba(255,255,255,.18); color: #fff; }
+.panel.hero-head .ph-pills { position: relative; display: flex; gap: 8px; flex-wrap: wrap; }
+.panel.hero-head .ph-pills .pill { font-size: 12.5px; font-weight: 650; padding: 6px 11px; border-radius: 999px; background: rgba(22,18,64,.38);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+.panel.hero-head .panel-body { padding-top: 16px; }
+body[data-opt="4"] .col[data-col="ideas"] .quick-add { display: flex; }
+
 /* ===== Option 2: focus card (morphs from the card) ===== */
 .focus-wrap { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; }
 .focus-backdrop { position: fixed; inset: 0; z-index: 85; background: rgba(40,20,50,.18); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -246,7 +262,7 @@ body[data-opt="3"] .chev { display: grid !important; }
 .annot ul { padding-left: 16px; }
 </style>
 </head>
-<body data-opt="1">
+<body data-opt="4">
 
 <svg width="0" height="0" style="position:absolute">
   <symbol id="i-mtn" viewBox="0 0 24 24"><path d="M3 20l6-11 4 7 2.5-4L21 20z"/><path d="M8 11.5l1-1.5 1.5 2"/></symbol>
@@ -270,10 +286,11 @@ body[data-opt="3"] .chev { display: grid !important; }
 <div class="page">
   <div class="switcher">
     <b>Ideas board</b>
-    <button data-opt="1" class="on">1 · Quick add + side panel</button>
+    <button data-opt="4" class="on">★ Your pick · 1 + 2's look</button>
+    <button data-opt="1">1 · Quick add + side panel</button>
     <button data-opt="2">2 · Focus card</button>
     <button data-opt="3">3 · Inline</button>
-    <span class="hint">Keys 1 / 2 / 3 · Direction D · nothing is saved</span>
+    <span class="hint">Keys 1 / 2 / 3 / 4 · Direction D · nothing is saved</span>
   </div>
 
   <div class="brief" id="brief"></div>
@@ -292,6 +309,9 @@ body[data-opt="3"] .chev { display: grid !important; }
   <div class="board" id="board"></div>
 
   <div class="annot">
+    <div class="card" data-note="4" style="grid-column:1/-1"><h3>★ Your pick: option 1's flow, option 2's look</h3><ul>
+      <li><b>Add:</b> quick add at the top of The Ideas. Type a title, press Enter, add details later.</li>
+      <li><b>Open:</b> the side panel slides in with the focus card's night-to-dawn header, layered waves and frosted pills (region and stage). The board stays visible and draggable behind it.</li></ul></div>
     <div class="card" data-note="1"><h3>1 · Quick add + side panel</h3><ul>
       <li><b>Add:</b> type a title right at the top of The Ideas and press Enter. You can pick a category first. Details can wait.</li>
       <li><b>Open:</b> click a card and a glass panel slides in from the right with every field. The board stays visible and draggable.</li>
@@ -361,7 +381,7 @@ function cardHtml(i) {
       <button class="chev" data-chev aria-label="Expand"><svg class="ico"><use href="#i-chev"/></svg></button>
     </div>
     <div class="meta">${badges(i)}</div>
-    ${sparse && opt() === "1" ? `<div class="needs">Just a title for now · click to add details</div>` : ""}
+    ${sparse && (opt() === "1" || opt() === "4") ? `<div class="needs">Just a title for now · click to add details</div>` : ""}
     ${opt() === "3" ? `<div class="inline-body"><div>${detailFields(i, false)}</div></div>` : ""}
   </div>`;
 }
@@ -457,13 +477,29 @@ let openId = null;
 function openPanel(i) {
   openId = i.id;
   const panel = $("#panel");
-  panel.innerHTML = `
-    <div class="panel-head">${catTile(i.cat).replace('class="cat', 'class="cat js-cat')}
+  const hero = opt() === "4";
+  panel.classList.toggle("hero-head", hero);
+  const head = hero
+    ? `<div class="panel-head">
+        <svg class="waves" viewBox="0 0 460 120" preserveAspectRatio="none"><path d="M0 70 C80 50 140 64 200 44 C260 26 320 52 380 38 C420 30 445 32 460 30 L460 120 L0 120Z" fill="rgba(255,255,255,.12)"/><path d="M0 90 C95 70 165 84 230 68 C290 54 350 72 405 62 C430 58 450 60 460 59 L460 120 L0 120Z" fill="rgba(255,255,255,.17)"/><path d="M0 108 C100 96 180 102 255 92 C315 85 380 92 460 87 L460 120 L0 120Z" fill="rgba(255,255,255,.24)"/></svg>
+        <div class="ph-row">${catTile(i.cat).replace('class="cat', 'class="cat js-cat')}
+          <input class="title-input" value="${esc(i.title)}" placeholder="Name this idea" style="flex:1;min-width:0">
+          <button class="close-x" id="panelClose" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+        <div class="ph-pills">${i.region ? `<span class="pill" data-pill-region>${esc(i.region)}</span>` : ""}<span class="pill" data-pill-stage>${COLS.find((c) => c[0] === i.stage)[1]}</span></div>
+      </div>`
+    : `<div class="panel-head">${catTile(i.cat).replace('class="cat', 'class="cat js-cat')}
       <div style="flex:1;min-width:0"><input class="title-input" value="${esc(i.title)}" placeholder="Name this idea"></div>
-      <button class="close-x" id="panelClose" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+      <button class="close-x" id="panelClose" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>`;
+  panel.innerHTML = `
+    ${head}
     <div class="panel-body">${stagePicker(i)}${detailFields(i, false)}</div>
     <div class="panel-foot">Saves as you type<button class="btn-ghost" style="margin-left:auto;color:#C8243F"><svg class="ico" style="width:15px;height:15px;vertical-align:-3px"><use href="#i-trash"/></svg> Delete</button></div>`;
-  wireDetail(panel, i, () => { renderBoard(); markOpen(); });
+  wireDetail(panel, i, () => {
+    renderBoard(); markOpen();
+    // Keep the header pills in step with edits made below them.
+    const sp = panel.querySelector("[data-pill-stage]"); if (sp) sp.textContent = COLS.find((c) => c[0] === i.stage)[1];
+    const rp = panel.querySelector("[data-pill-region]"); if (rp) rp.textContent = i.region;
+  });
   $("#panelClose").onclick = closePanel;
   panel.classList.add("on"); $("#scrim").classList.add("on");
   markOpen();
@@ -589,7 +625,7 @@ document.addEventListener("pointerup", () => {
   if (drag) return endDrag();
   if (press) {
     const i = ideas.find((x) => x.id === Number(press.card.dataset.id));
-    if (opt() === "1") openPanel(i);
+    if (opt() === "1" || opt() === "4") openPanel(i);
     else if (opt() === "2") openFocus(i, press.card, false);
     else toggleInline(press.card, i);
     press = null;
@@ -650,6 +686,7 @@ function finishDrag() {
 
 /* ================= Option switching ================= */
 const BRIEFS = {
+  4: `<h2>Your pick · quick add + side panel, with the focus card's look</h2>Option 1's flow wearing option 2's design: the side panel opens with the night-to-dawn header, waves and frosted pills. The title, region and stage pills update as you edit below. Try it: quick-add a title at the top of The Ideas, then click any card.`,
   1: `<h2>Option 1 · Quick add + side panel</h2>Try it: type in "Add an idea…" at the top of The Ideas and press Enter. The icon to its left cycles through categories. Then click any card to open its panel. You can still drag cards while it's open.`,
   2: `<h2>Option 2 · Focus card</h2>Try it: click any card and watch it grow into the focus card. Close it and it shrinks back. "Add idea" opens a blank focus card with the essentials up front and "More details" folded away.`,
   3: `<h2>Option 3 · Inline</h2>Try it: click a card to expand it in place, or use "+ New idea" at the top of any column to add straight into that stage.`,
@@ -664,13 +701,13 @@ function setOpt(o) {
   renderBoard();
 }
 document.querySelectorAll(".switcher button").forEach((b) => b.onclick = () => setOpt(b.dataset.opt));
-document.addEventListener("keydown", (e) => { if (e.target.matches("input, textarea, select")) return; if (["1", "2", "3"].includes(e.key)) setOpt(e.key); if (e.key === "Escape") { closePanel(); closeFocus(); } });
+document.addEventListener("keydown", (e) => { if (e.target.matches("input, textarea, select")) return; if (["1", "2", "3", "4"].includes(e.key)) setOpt(e.key); if (e.key === "Escape") { closePanel(); closeFocus(); } });
 $("#addBtn").onclick = () => {
-  if (opt() === "1") { $("#qaInput").focus(); $("#quickAdd").animate([{ transform: "scale(1)" }, { transform: "scale(1.04)" }, { transform: "scale(1)" }], { duration: 400, easing: "cubic-bezier(.34,1.56,.64,1)" }); }
+  if (opt() === "1" || opt() === "4") { $("#qaInput").focus(); $("#quickAdd").animate([{ transform: "scale(1)" }, { transform: "scale(1.04)" }, { transform: "scale(1)" }], { duration: 400, easing: "cubic-bezier(.34,1.56,.64,1)" }); }
   else if (opt() === "2") openFocus({ id: nextId++, stage: "ideas", title: "", region: "", cat: "land", style: "None" }, $("#addBtn"), true);
   else document.querySelector('[data-ghost="ideas"]').click();
 };
-setOpt(["1", "2", "3"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "1");
+setOpt(["1", "2", "3", "4"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "4");
 </script>
 </body>
 </html>
