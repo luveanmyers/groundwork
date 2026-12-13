@@ -5,62 +5,111 @@
   things appear on screen: resets, layout, header, cards/forms, tab bar.
 */
 
+/* ============================================================================
+   Design tokens: the redesign's look (LUV-22, locked 2026-12-13)
+   ============================================================================
+   "Clear skies, golden hour": a warm wash behind solid white cards, a
+   night-to-dawn gradient for heroes, and purple-to-coral for buttons.
+   The phone gets a cleaner, cooler version of the same tokens (see the
+   @media block below), because on the trip the screen has to be as
+   easy to read as possible. Reasoning for every choice is in Linear's
+   Product Decisions Log ("Design restart" and "Round 2" sections).
+
+   Almost every color in this file comes from these names, so changing
+   the look is mostly a matter of changing values here. */
 :root {
-  /* SetOut design tokens - light/off-white "warm" palette, confirmed
-     2026-09-07 (see product-decisions.md's "SetOut wordmark, logo, and
-     favicon" section). Replaces the earlier dark-mode placeholder
-     defaults across the whole app, not just the lockup/favicon. */
-  --bg: #FAF7F4;
+  /* Surfaces. --bg is the solid version of the page wash, for things
+     that sit on top of it and need to hide what's behind (the sticky
+     header). --canvas is the full wash, painted once on the page. */
+  --bg: #FFF4EE;
+  --canvas:
+    radial-gradient(1100px 650px at 5% -5%, #FFE9D6 0%, transparent 60%),
+    radial-gradient(900px 650px at 100% 5%, #FFD9DE 0%, transparent 55%),
+    radial-gradient(1000px 800px at 90% 80%, #F1D9F6 0%, transparent 60%),
+    radial-gradient(900px 800px at 0% 95%, #E6DEFC 0%, transparent 60%),
+    linear-gradient(165deg, #FFF6EF 0%, #FFEAE7 38%, #F8E3F3 68%, #ECE7FD 100%);
   --surface: #FFFFFF;
-  --surface-2: #F4EEEA;
-  --border: #E8E0D9;
-  --ink: #312F3B;
-  --ink-soft: #6F6971;
-  --ink-faint: #A79EA6;
-  --accent: #66719E;
-  --accent-soft: #E5E8F1;
-  --accent-vivid: #4459AB;
-  --accent-2: #4459AB;
-  --tint: #C9BAB4;
-  --tint-soft: #F4E9E4;
-  --danger: #D65B4A;
-  /* "Your changes haven't reached the server yet" (LUV-43): the
-     amber used by the "Waiting to sync" status. Not as
-     alarming as --danger, but clearly different from the calm grey
-     states. 4.9:1 contrast on --bg. The calendar's transport warning
-     (--warning, below) shares the value. */
-  --sync-waiting: #9A6314;
-  /* "Heads-up, can be dismissed" (LUV-29): the calendar's transport
-     warning. Same amber value as --sync-waiting but its own name, so
-     the two can be changed separately. Red (--danger) stays for
-     "must fix", like the No lodging stop sign. */
-  --warning: #9A6314;
-  --warning-soft: #FBF1DE;
-  --danger-soft: #FBEDEA;
-  --radius: 16px;
+  --surface-2: #F8F2F6;
+  --border: #EFE6EC;
+
+  /* Text */
+  --ink: #1A1420;
+  --ink-soft: #6E6676;
+  --ink-faint: #A69DAA;
+
+  /* Accents. --accent is the solid purple used for text and small
+     marks; --brand-grad is the purple-to-coral fill for buttons and
+     bars; --hero-bg is the night-to-dawn sky for big hero cards. */
+  --accent: #6B3FB8;
+  --accent-soft: #F1E8FC;
+  --accent-vivid: #9A5BE0;
+  --accent-2: #D64F86;
+  --tint: #E7D6F3;
+  --tint-soft: #F7EFFC;
+  --brand-grad: linear-gradient(110deg, #9A5BE0 0%, #EC5D8C 55%, #FF8E6E 100%);
+  --hero-bg: linear-gradient(135deg, #10173A 0%, #222C70 22%, #4E3A9A 40%, #A2448A 55%, #E8687A 64%, #FF9473 76%, #FFB08A 100%);
+  --on-accent: #FFFFFF;   /* text on --brand-grad, --accent or --hero-bg */
+  --btn-shadow: 0 10px 22px -10px rgba(60, 40, 130, .6);
+
+  /* Status colors, as soft pill pairs: urgent (red), needs a
+     reservation (amber), reserved (green). */
+  --danger: #C8243F;
+  --danger-soft: #FFECEE;
+  --need: #A85A06;
+  --need-soft: #FFF2DE;
+  --ok: #12804B;
+  --ok-soft: #E5F7EE;
+  /* "Your changes haven't reached the server yet" (LUV-43) and the
+     calendar's dismissible transport warning (LUV-29) share the amber,
+     under separate names so they can change separately. */
+  --sync-waiting: #A85A06;
+  --warning: #A85A06;
+  --warning-soft: #FFF2DE;
+
+  /* Shape and depth */
+  --radius: 20px;
   --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgba(49, 47, 59, .06), 0 10px 24px -16px rgba(49, 47, 59, .22);
+  --shadow-card: 0 0 0 1px rgba(80, 30, 60, .03), 0 1px 2px rgba(80, 30, 60, .05), 0 6px 12px -2px rgba(120, 50, 90, .07), 0 22px 40px -16px rgba(120, 50, 90, .18);
+  --shadow-lift: 0 34px 60px -24px rgba(146, 52, 108, .45), 0 12px 22px -12px rgba(146, 52, 108, .3);
 
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Type: the device's own system font (San Francisco on Apple,
+     Segoe on Windows). No web fonts to download, so text appears
+     instantly and works offline. The logo is a drawing, not text,
+     so it looks the same everywhere regardless. */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
 
-  /* --accent-2 and --danger are NOT part of the confirmed design pass
-     (that covered bg/surface/ink/accent/tint plus the logo only) - these
-     are a best-fit placeholder to keep the palette coherent, not a
-     locked decision. Worth a direct look before treating as final. */
+  /* Stage colors (the Ideas board's three columns, and their map
+     pins): lilac for ideas, blue for the plan, green for booked. */
+  --stage-ideas: #8A63E8;
+  --stage-plan: #4A7BF0;
+  --stage-itinerary: #2E9C8A;
+}
 
-  /* Stage colors (kanban column), used on the Ideas-board Map view.
-     Deliberately NOT reusing --accent/--accent-2/--danger, since those
-     already mean something else on every card (activity type, style,
-     urgent/reservation badges) - a pin/dot in one of those colors would
-     look like it meant "activity type" or "urgent," not "stage."
-     These are placeholder swatches, not a locked design-language
-     decision - see product-decisions.md's Map view mockup section.
-     Real colors (these included) get decided in the design-language
-     pass once the data layer and functionality are finalized. */
-  --stage-ideas: #a78bfa;
-  --stage-plan: #2dd4bf;
-  --stage-itinerary: #4ade80;
+/* The phone's version of the tokens (the locked "on-trip" look): white
+   and cool grey instead of the warm wash, and a darker, midnight-
+   weighted accent, so text is as readable as possible outdoors. The
+   layout doesn't change here, only colors. 640px matches the width
+   the app already uses to switch to phone layouts. */
+@media (max-width: 640px) {
+  :root {
+    --bg: #FFFFFF;
+    --canvas: linear-gradient(180deg, #FFFFFF 0px, #F3F4F7 380px, #EEF0F4 100%);
+    --surface-2: #F3F4F7;
+    --border: #E6E8EE;
+    --ink: #0C0E14;
+    --ink-soft: #6B7180;
+    --ink-faint: #9AA0AD;
+    --accent: #26306F;
+    --accent-soft: #EBEDF8;
+    --accent-vivid: #4A3793;
+    --tint: #DCDFF0;
+    --tint-soft: #F1F2FA;
+    --brand-grad: linear-gradient(110deg, #26306F 0%, #9A5F86 100%);
+    --hero-bg: radial-gradient(320px 200px at 100% 100%, rgba(255, 150, 120, .5), transparent 70%), linear-gradient(160deg, #10173A 0%, #20296A 50%, #4A3793 80%, #8E3F86 100%);
+    --btn-shadow: 0 8px 18px -8px rgba(40, 40, 120, .6);
+    --shadow-card: 0 0 0 1px rgba(12, 14, 20, .03), 0 1px 2px rgba(12, 14, 20, .05), 0 6px 12px -2px rgba(12, 14, 20, .06), 0 18px 34px -16px rgba(12, 14, 20, .14);
+  }
 }
 
 * {
@@ -72,6 +121,7 @@ html, body {
   padding: 0;
   height: 100%;
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
   color: var(--ink);
   font-family: var(--font-body);
   /* Respect the iPhone's notch / home indicator when installed full-screen */
@@ -82,7 +132,15 @@ html, body {
 h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: 800;
+  letter-spacing: -0.02em;
   margin: 0;
+}
+
+/* The warm wash sits behind the whole page and stays put while the
+   content scrolls over it. */
+body {
+  background: var(--canvas);
+  background-attachment: fixed;
 }
 
 #app {
@@ -99,6 +157,9 @@ h1, h2, h3 {
   padding: 16px 16px 12px;
   position: sticky;
   top: 0;
+  /* Solid, not see-through: a blurred glass header would trap the
+     dropdown menu and panels inside it (a CSS quirk), so it uses the
+     wash's solid color instead. */
   background: var(--bg);
   z-index: 5;
 }
@@ -130,34 +191,24 @@ h1, h2, h3 {
   flex: none;
 }
 
-/* SetOut brand lockup - see app.js's brandLockupSvg(). Reversed
-   (light-on-dark) colors and the Bricolage Grotesque font are scoped
-   to just these two spans, not the app's base font - the wider
-   typography decision is still on hold until the design-language
-   pass. Used standalone as an <h1> on Home, and inside .header-left
-   as a plain <div> everywhere else (the page title takes the <h1>
-   role there instead). */
+/* SetOut logo - see app.js's brandLockupSvg(). The locked lockup: the
+   dotted S is the S in "SetOut" (LUV-22, 2026-12-13). It's an inline
+   drawing, so it's sized by height and keeps its own colors. Home and
+   sign-in show it bigger; every other header shows it small, above the
+   screen's own title. */
 .app-header .brand-lockup {
   display: flex;
   align-items: center;
   cursor: pointer;
+  line-height: 0;
 }
-.app-header .brand-lockup span {
-  letter-spacing: -0.01em;
+.brand-lockup svg {
+  display: block;
+  height: 26px;
+  width: auto;
 }
-.app-header .brand-lockup .word-set {
-  font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-weight: 800;
-  color: var(--ink);
-}
-.app-header .brand-lockup .word-out {
-  font-family: "Yeseva One", serif;
-  font-weight: 400;
-  color: var(--accent-vivid);
-}
-.app-header .brand-lockup svg {
-  margin: 0 3px;
-  flex: none;
+.app-header .header-left .brand-lockup svg {
+  height: 18px;
 }
 
 .screen {
@@ -178,6 +229,7 @@ h1, h2, h3 {
 .card {
   background: var(--surface);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
   padding: 14px 16px;
   margin-bottom: 12px;
 }
@@ -314,10 +366,11 @@ h1, h2, h3 {
 
 button.primary {
   width: 100%;
-  background: var(--accent);
-  color: #04121f;
+  background: var(--brand-grad);
+  color: var(--on-accent);
+  box-shadow: var(--btn-shadow);
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   padding: 12px;
   font-size: 1rem;
   font-weight: 600;
@@ -389,7 +442,7 @@ button.primary:active {
 }
 
 .kanban-dropzone.drag-over {
-  background: rgba(102, 113, 158, 0.08);
+  background: rgba(107, 63, 184, 0.08);
   outline-color: var(--accent);
 }
 
@@ -439,7 +492,7 @@ button.primary:active {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: rgba(102, 113, 158, 0.16);
+  background: rgba(107, 63, 184, 0.16);
   transition: transform 0.15s ease, background 0.15s ease;
 }
 
@@ -448,7 +501,7 @@ button.primary:active {
 }
 
 .kanban-card-title-row:hover .kanban-chevron {
-  background: rgba(102, 113, 158, 0.32);
+  background: rgba(107, 63, 184, 0.32);
 }
 
 .kanban-card-title {
@@ -490,7 +543,7 @@ button.primary:active {
 }
 
 .kanban-move-btn:hover {
-  background: rgba(102, 113, 158, 0.12);
+  background: rgba(107, 63, 184, 0.12);
 }
 
 .kanban-card-collapsed-meta {
@@ -549,9 +602,9 @@ button.primary:active {
 }
 
 .pill-style {
-  background: rgba(68, 89, 171, 0.14);
+  background: rgba(154, 91, 224, 0.14);
   color: var(--accent-2);
-  border: 1px solid rgba(68, 89, 171, 0.3);
+  border: 1px solid rgba(154, 91, 224, 0.3);
 }
 
 /* Small read-only status badges shown on the card's second line
@@ -569,20 +622,18 @@ button.primary:active {
 }
 
 .badge-urgent {
-  background: var(--danger);
-  color: #2a0a0a;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .badge-reservation-needed {
-  background: rgba(68, 89, 171, 0.18);
-  color: var(--accent-2);
-  border: 1px solid rgba(68, 89, 171, 0.35);
+  background: var(--need-soft);
+  color: var(--need);
 }
 
 .badge-reserved {
-  background: rgba(102, 113, 158, 0.18);
-  color: var(--accent);
-  border: 1px solid rgba(102, 113, 158, 0.35);
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
 .urgency-note {
@@ -649,9 +700,9 @@ button.primary:active {
 }
 
 .toggle-pill.is-on {
-  background: rgba(102, 113, 158, 0.18);
+  background: rgba(107, 63, 184, 0.18);
   color: var(--accent);
-  border-color: rgba(102, 113, 158, 0.35);
+  border-color: rgba(107, 63, 184, 0.35);
 }
 
 /* Urgent's toggle button (in the card body) - not the read-only
@@ -674,8 +725,8 @@ button.primary:active {
 }
 
 .badge-urgent-toggle.is-urgent {
-  background: var(--danger);
-  color: #2a0a0a;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .badge-urgent-toggle:disabled {
@@ -810,8 +861,9 @@ button.primary:active {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: var(--accent);
-  color: #04121f;
+  background: var(--brand-grad);
+  color: var(--on-accent);
+  box-shadow: var(--btn-shadow);
   border: none;
   border-radius: 999px;
   padding: 8px 16px;
@@ -912,8 +964,9 @@ button.primary:active {
 }
 
 .view-toggle button.active {
-  background: var(--accent);
-  color: #04121f;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(120, 50, 90, .16);
 }
 
 .map-view {
@@ -949,7 +1002,10 @@ button.primary:active {
   position: absolute;
   top: 10px;
   right: 12px;
-  background: rgba(15, 23, 42, 0.75);
+  /* White, like the cards: the old dark box made its grey text
+     unreadable. */
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-card);
   border-radius: 10px;
   padding: 8px 10px;
   font-size: 0.72rem;
@@ -989,7 +1045,7 @@ button.primary:active {
   left: 12px;
   font-size: 0.7rem;
   color: var(--ink-soft);
-  background: rgba(15, 23, 42, 0.7);
+  background: rgba(255, 255, 255, 0.92);
   padding: 4px 8px;
   border-radius: 6px;
   z-index: 1;
@@ -1105,7 +1161,7 @@ button.primary:active {
 .demo-pins-banner {
   font-size: 0.75rem;
   color: var(--accent-2);
-  background: rgba(68, 89, 171, 0.12);
+  background: rgba(154, 91, 224, 0.12);
   padding: 3px 9px;
   border-radius: 6px;
 }
@@ -1193,7 +1249,8 @@ button.primary:active {
   right: 0;
   display: flex;
   background: var(--surface);
-  border-top: 1px solid var(--surface-2);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -8px 24px -16px rgba(80, 30, 60, .25);
   padding-bottom: env(safe-area-inset-bottom);
   z-index: 10;
 }
@@ -1228,10 +1285,11 @@ button.primary:active {
    hard-to-change-log.md. */
 
 .hero-banner {
-  background: linear-gradient(135deg, var(--surface), var(--surface-2));
-  border: 1px solid var(--accent);
+  background: var(--hero-bg);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius);
-  padding: 18px 20px;
+  padding: 22px 22px;
   margin-bottom: 16px;
   cursor: pointer;
 }
@@ -1239,22 +1297,23 @@ button.primary:active {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--accent);
+  color: inherit;
+  opacity: 0.85;
   font-weight: 700;
   margin-bottom: 4px;
 }
+.hero-banner .muted {
+  color: inherit;
+  opacity: 0.85;
+}
 .hero-banner .trip-name {
-  font-size: 1.3rem;
-  font-weight: 700;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 .hero-banner.empty {
-  border-style: dashed;
-  border-color: var(--ink-soft);
   text-align: center;
   cursor: default;
-}
-.hero-banner.empty .eyebrow {
-  color: var(--ink-soft);
 }
 
 .bento-grid {
@@ -1283,7 +1342,8 @@ button.primary:active {
   flex-direction: column;
   justify-content: space-between;
   cursor: pointer;
-  color: #04121f;
+  color: var(--on-accent);
+  box-shadow: var(--shadow-card);
 }
 .tile .tile-icon {
   width: 26px;
@@ -1299,9 +1359,9 @@ button.primary:active {
   opacity: 0.85;
   margin-top: 2px;
 }
-.tile-trips { grid-area: trips; background: var(--accent); }
-.tile-new { grid-area: new; background: var(--accent-2); }
-.tile-dash { grid-area: dash; background: var(--stage-itinerary); }
+.tile-trips { grid-area: trips; background: var(--hero-bg); }
+.tile-new { grid-area: new; background: var(--brand-grad); }
+.tile-dash { grid-area: dash; background: var(--stage-plan); }
 .tile-settings { grid-area: settings; background: var(--stage-ideas); }
 .tile.disabled {
   opacity: 0.45;
@@ -1311,7 +1371,7 @@ button.primary:active {
   font-size: 0.62rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  background: rgba(4, 18, 31, 0.35);
+  background: rgba(22, 18, 64, 0.35);
   padding: 2px 7px;
   border-radius: 999px;
   display: inline-block;
@@ -1800,21 +1860,10 @@ button.primary:active {
   font-size: 2.1rem;
   margin: 0 0 10px;
 }
-.signin-lockup .word-set {
-  font-family: var(--font-body);
-  font-weight: 800;
-  color: var(--ink);
-  letter-spacing: -0.01em;
-}
-.signin-lockup .word-out {
-  font-family: "Yeseva One", serif;
-  font-weight: 400;
-  color: var(--accent-vivid);
-}
 .signin-lockup svg {
-  margin: 0 5px;
-  width: 82px;
-  height: 32px;
+  display: block;
+  height: 40px;
+  width: auto;
 }
 .signin-tagline {
   color: var(--ink-soft);
