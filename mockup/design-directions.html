@@ -409,6 +409,46 @@ body[data-dir="d"] .g-cell { background: rgba(255,255,255,.55); border-color: rg
 body[data-dir="d"] .loc { background: linear-gradient(90deg, #FFE6D8 0%, #FCDDEB 50%, #E9E1FF 100%); color: #7A2E5E;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.8); }
 
+/* D's phone uses B's tokens wholesale (Luvean, 2026-12-13): on the trip
+   the screen has to be as clean and readable as possible, so the warm
+   mood stays on the laptop screens. */
+body[data-dir="d"] .phone .scr {
+  --canvas: linear-gradient(180deg, #FFFFFF 0px, #F3F4F7 420px, #EEF0F4 100%);
+  --grain: 0;
+  --ink: #0C0E14; --ink-soft: #6B7180; --hair: #EDEEF2;
+  --surface: #FFFFFF; --surface-border: rgba(12,14,20,.06);
+  --blur: none;
+  --radius: 20px;
+  --shadow: 0 0 0 1px rgba(12,14,20,.03), 0 1px 2px rgba(12,14,20,.05), 0 6px 12px -2px rgba(12,14,20,.06), 0 22px 40px -16px rgba(12,14,20,.14);
+  --shadow-sm: 0 1px 2px rgba(12,14,20,.06), 0 4px 10px -4px rgba(12,14,20,.12);
+  --shadow-lift: 0 2px 4px rgba(12,14,20,.06), 0 18px 30px -10px rgba(12,14,20,.22), 0 40px 70px -30px rgba(12,14,20,.3);
+  --lift-transform: perspective(900px) rotateX(6deg) translateY(-6px) scale(1.02);
+  --brand-grad: linear-gradient(135deg, #3D7BFF 0%, #6B5BFF 100%);
+  --btn-shadow: 0 8px 18px -8px rgba(61,90,255,.65);
+  --label-bg: #0C0E14; --label-ink: #fff;
+  --seg-bg: #E9EBF0; --seg-on: #FFFFFF; --seg-shadow: 0 1px 3px rgba(12,14,20,.12);
+  --chip-bg: #FFFFFF; --chip-border: #E4E6EC;
+  --avatar-ring: #fff;
+  --col-bg: transparent; --col-border: transparent;
+  --hero-bg:
+    radial-gradient(500px 260px at 85% 10%, rgba(255,170,120,.55), transparent 60%),
+    radial-gradient(600px 380px at 20% 120%, rgba(120,110,255,.55), transparent 60%),
+    linear-gradient(165deg, #10173A 0%, #1E2D6B 45%, #3B3F8F 100%);
+  --hero-ink: #fff; --hero-border: none; --hero-chip: rgba(255,255,255,.14);
+  --cat-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+  --c-land: #19A866; --c-water: #2E8BFF; --c-hist: #8B5CF6; --c-food: #FF7A45;
+  --c-see: #F0438C; --c-stay: #5B5BE8; --c-move: #0EA5B7; --c-fly: #3D7BFF;
+  --urgent-bg: #FFECEC; --urgent-ink: #D1242F; --urgent-border: #FFD0D0;
+  --need-bg: #FFF4E0; --need-ink: #B25E00;
+  --ok-bg: #E6F8EE; --ok-ink: #0E8A4C;
+  --track: #EDEEF2;
+  --cell: #F7F8FA; --cell-border: #E6E8EE;
+  --loc-bg: #EEF2FF; --loc-ink: #3445C9;
+  --placed-bg: #FFFFFF;
+  color: var(--ink);
+}
+body[data-dir="d"] .phone .scr::before { opacity: 0; }
+
 /* D shows the board's lifted state only while really dragging. */
 body[data-dir="d"] .idea.lifted { transform: none; box-shadow: var(--shadow); }
 body[data-dir="d"] .board .idea { cursor: grab; transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; touch-action: none; user-select: none; }
@@ -705,6 +745,7 @@ body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note
           <li><b>From B:</b> the structure, crisp white cards with stacked shadows, and bold tabular numbers. Dense screens stay fully legible.</li>
           <li><b>From C:</b> working surfaces (board columns, the calendar) are mostly-white glass, not pure white, and location bars are gradients, warmed to this palette.</li>
           <li><b>From A:</b> a softer version of the warm wash on the canvas, the layered-wave hero, gradient category icons, and the coral-to-violet accent on buttons, today and progress.</li>
+          <li><b>Phone:</b> B's clean white style with the twilight "up next" card, because on the trip, readability beats mood.</li>
           <li><b>Motion:</b> cards lift on hover, then tilt and float with a warm shadow while you drag. They settle back flat when dropped.</li>
           <li><b>Still open:</b> canvas brightness, icon style beyond these stand-ins, and any layout changes.</li>
         </ul></div></div>
