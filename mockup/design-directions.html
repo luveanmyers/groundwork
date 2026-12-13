@@ -591,24 +591,12 @@ body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note
       <!-- D: B's route map (where the trip goes), on a single soft wave.
            The sun and two of A's three waves were removed so the route
            reads cleanly (Luvean, 2026-12-13). -->
-<!-- D: a soft, amorphous 3D form (glassy blobs lit from the dawn
-           side) instead of mountains, which read as too busy. -->
+<!-- D: A's three layered waves, exactly as in A (no sun). Luvean
+           tried mountains and an amorphous form and came back to these. -->
       <svg class="hero-art art art-d" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice">
-        <defs>
-          <radialGradient id="orb1" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".55"/><stop offset=".35" stop-color="#FFC4B0" stop-opacity=".28"/><stop offset="1" stop-color="#7A3FA8" stop-opacity=".05"/></radialGradient>
-          <radialGradient id="orb2" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".35"/><stop offset=".5" stop-color="#C28BF0" stop-opacity=".18"/><stop offset="1" stop-color="#2A2470" stop-opacity="0"/></radialGradient>
-          <linearGradient id="orbRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#FFD2B8" stop-opacity=".5"/></linearGradient>
-          <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18"/></filter>
-          <filter id="orbShadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#0B0F2E" flood-opacity=".35"/></filter>
-        </defs>
-        <!-- glow behind, so the form looks lit from within the sky -->
-        <ellipse cx="360" cy="250" rx="260" ry="90" fill="#FFB596" opacity=".35" filter="url(#soft)"/>
-        <!-- large flowing blob -->
-        <path d="M160 300 C150 230 210 170 300 172 C380 174 410 214 470 206 C540 196 600 222 610 260 C618 290 600 300 600 300 Z" fill="url(#orb1)" stroke="url(#orbRim)" stroke-width="1.5" filter="url(#orbShadow)"/>
-        <!-- smaller floating pebble -->
-        <ellipse cx="420" cy="128" rx="46" ry="30" transform="rotate(-14 420 128)" fill="url(#orb2)" stroke="url(#orbRim)" stroke-width="1.2" filter="url(#orbShadow)"/>
-        <ellipse cx="406" cy="119" rx="16" ry="7" transform="rotate(-14 406 119)" fill="#fff" opacity=".45"/>
-        <ellipse cx="300" cy="190" rx="60" ry="12" transform="rotate(-6 300 190)" fill="#fff" opacity=".18"/>
+        <path d="M0 210 C120 170 210 190 300 150 C390 112 470 160 560 128 C610 112 650 118 680 112 L680 300 L0 300Z" fill="rgba(255,255,255,.14)"/>
+        <path d="M0 245 C140 205 240 232 340 196 C430 166 520 204 600 182 C640 172 665 176 680 172 L680 300 L0 300Z" fill="rgba(255,255,255,.2)"/>
+        <path d="M0 278 C150 252 270 268 380 242 C470 222 560 240 680 226 L680 300 L0 300Z" fill="rgba(255,255,255,.28)"/>
       </svg>
       <!-- D: the route map sits top-right, level with the title. -->
       <svg class="route-d art art-d" viewBox="0 0 260 150">
@@ -805,7 +793,7 @@ body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note
         <ul>
           <li><b>From B:</b> the structure, crisp white cards with stacked shadows, and bold tabular numbers. Dense screens stay fully legible.</li>
           <li><b>From C:</b> working surfaces (board columns, the calendar) are mostly-white glass, not pure white, and location and lodging bars use the app's purple-to-coral family (pale for location, fuller for lodging).</li>
-          <li><b>From A:</b> a softer version of the warm wash on the canvas, the night-to-dawn hero with a soft amorphous 3D form, and B's route map top-right, and gradient category icons.</li>
+          <li><b>From A:</b> a softer version of the warm wash on the canvas, the night-to-dawn hero with A's three layered waves, and B's route map top-right, and gradient category icons.</li>
           <li><b>Accent:</b> the full night-to-dawn spectrum lives only on the Home hero. Buttons and bars use A's brighter purple-to-coral, and small marks like "today" are mostly midnight with a hint of dawn.</li>
           <li><b>Phone:</b> B's clean white style, with the same gradient weighted toward midnight so it stays readable. Dawn only touches a corner of the "up next" card.</li>
           <li><b>Motion:</b> cards lift on hover, then tilt and float with a warm shadow while you drag. They settle back flat when dropped.</li>
