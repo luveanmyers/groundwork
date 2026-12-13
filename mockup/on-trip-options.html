@@ -130,6 +130,25 @@ button, input, select { font: inherit; color: inherit; }
 .seg button { flex: 1; border: 0; background: transparent; border-radius: 10px; padding: 8px; font-size: 13px; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
 .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(12,14,20,.12); }
 
+/* Option 4 (Luvean's pick): compact Up next. About a third shorter than
+   option 2's: label and time share a line, actions sit beside the facts. */
+.hero.compact { padding: 14px 16px; border-radius: 20px; margin-top: 12px; }
+.hero.compact .top { display: flex; justify-content: space-between; align-items: baseline; }
+.hero.compact .t { font-size: 18px; margin-top: 3px; }
+.hero.compact .big { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.hero.compact .acts { margin-top: 10px; }
+.hero.compact .acts .chip { padding: 5px 9px; font-size: 11.5px; }
+.earlier { display: flex; align-items: center; gap: 6px; margin: 2px 4px 0; border: 0; background: none; color: var(--ink-faint); font-weight: 700; font-size: 12.5px; cursor: pointer; padding: 6px 0; }
+.earlier .ico { width: 13px; height: 13px; transition: transform .3s var(--spring); }
+.earlier.open .ico { transform: rotate(90deg); }
+.featured { display: grid; grid-template-columns: 390px 1fr; gap: 36px; align-items: start; margin-bottom: 40px; }
+.featured .box { background: rgba(255,255,255,.9); border-radius: 18px; padding: 18px 20px; font-size: 13.5px; line-height: 1.5; }
+.featured h3 { font-size: 18px; letter-spacing: -.01em; margin-bottom: 4px; }
+.featured ol { padding-left: 20px; margin-top: 8px; }
+.featured li { margin: 5px 0; }
+.featured .q { color: #B24C86; font-weight: 700; }
+.divider { font-size: 13px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: #8E8496; margin: 8px 0 14px; }
+
 /* Option 3: Wallet */
 .wallet { position: relative; margin-top: 14px; transition: height .5s var(--spring); }
 .pass { position: absolute; left: 0; right: 0; height: 150px; border-radius: 22px; padding: 16px; color: #fff; cursor: pointer;
@@ -219,6 +238,27 @@ button, input, select { font: inherit; color: inherit; }
 <div class="page">
   <div class="brief"><h2>On the trip · three ways to open your phone</h2>
     It's Tuesday 13 July, 8:42, on the way to the Skye ferry. Every phone is live: tap any item for its details (directions, booking code, edit, move, remove), tap <b>+</b> to add something to the day, switch days on the strip, and tap <b>Day map</b>. Each phone has its own sample data, so you can play with all three.</div>
+  <div class="featured">
+    <div class="phone"><div class="scr" data-opt="4"></div></div>
+    <div class="box"><h3>★ Your pick: compact Up next + timeline</h3>
+      Today opens on a smaller "Up next" card (about a third shorter than option 2's), then the rest of the day as option 1's dotted timeline. Any other day is just the timeline. Every day ends with tonight's lodging and a peek at the next day's first plan. Switch days on the strip to see both modes.
+      <p style="margin-top:10px"><b>Every interaction, to confirm in one pass</b> <span class="q">(❓ = my call)</span>:</p>
+      <ol>
+        <li><b>Day strip:</b> tap a day to switch. Today is outlined and past days are faded. It opens on today during the trip.</li>
+        <li><b>Up next card</b> (today only): the next item that hasn't started yet. Shows the countdown, time, Directions, booking code and the key detail (Pier 2). Tap the card for the full sheet.</li>
+        <li><b>Directions</b> <span class="q">❓</span> opens Apple Maps on iPhone, or Google Maps where Apple Maps isn't available.</li>
+        <li><b>Timeline items:</b> tap one for its sheet. Items whose time has passed fade, with no checkboxes.</li>
+        <li><b>"Earlier today" fold:</b> on today, finished items tuck into a small "Earlier today · 1" row that expands on tap.</li>
+        <li><b>Item sheet:</b> Directions, Call (only if the booking has a number), Copy code, the booking code in large type, then Change plans: time of day, exact time, move to another day.</li>
+        <li><b>Remove from day:</b> sends the item back to Building blocks, with an Undo toast instead of a confirm dialog.</li>
+        <li><b>"+" button:</b> type a quick title and pick a time of day, or pick from Ideas not yet on a day. It lands straight in The Itinerary <span class="q">❓</span>.</li>
+        <li><b>Tonight:</b> tap for the stay's sheet (Directions, Call, Copy code, check-in and check-out times). If nothing is booked, a red "No lodging tonight" row opens Add a stay.</li>
+        <li><b>Next-day peek:</b> the first plan and "+ N more." Tap to jump to that day.</li>
+        <li><b>Day map:</b> a button that opens the day's stops in order on a map (LUV-9). Never an always-on map.</li>
+        <li><b>Offline</b> <span class="q">❓</span>: everything above works with no signal, and edits sync when you're back online (already true of the data layer). Directions needs the Maps app, which can use offline maps.</li>
+      </ol></div>
+  </div>
+  <div class="divider">The three original options</div>
   <div class="row3">
     <div><div class="col-h"><h3>1 · Day timeline</h3><p>The whole day as a list, with "up next" highlighted. Reads like a schedule.</p></div><div class="phone"><div class="scr" data-opt="1"></div></div></div>
     <div><div class="col-h"><h3>2 · Now &amp; next</h3><p>Flighty-style: one big "up next" card, the rest of today folded small, tomorrow as a peek.</p></div><div class="phone"><div class="scr" data-opt="2"></div></div></div>
@@ -314,7 +354,25 @@ function Phone(scr) {
 
   function render() {
     const d = P.day, list = dayItems(d), nxt = nextOf(d);
-    if (opt === "1") {
+    if (opt === "4") {
+      const tomorrow = dayItems(d + 1);
+      const isToday = d === NOW.day && nxt;
+      const later = isToday ? list.filter((i) => mins(i) > mins(nxt)) : list;
+      const earlier = isToday ? list.filter((i) => mins(i) < mins(nxt)) : [];
+      const t = isToday ? Math.max(0, mins(nxt) - NOW.mins) : null;
+      const where = nxt && nxt.confNote ? nxt.confNote.split(" · ")[0] : "";
+      frame(`${header(d)}<div class="loc"><svg class="ico"><use href="#i-pin"/></svg>${LOC[d] || ""}</div>
+        ${isToday ? `<div class="hero compact" data-item="${nxt.id}">
+            <div class="top"><span class="lab">Up next · in ${t} min</span><span class="big num">${nxt.time || SLOT_LABEL[nxt.slot]}</span></div>
+            <div class="t">${nxt.t}</div>
+            <div class="acts"><span class="chip" data-act="nav"><svg class="ico"><use href="#i-nav"/></svg>Directions</span>${nxt.conf ? `<span class="chip conf">${nxt.conf}</span>` : ""}${where ? `<span class="chip">${where}</span>` : ""}</div></div>` : ""}
+        <div class="sec"><span>${isToday ? "Later today" : "Plan"}</span><span>${later.length} item${later.length === 1 ? "" : "s"}</span></div>
+        <div class="tl">${later.length ? (later.length > 1 ? `<div class="dotline"></div>` : "") + later.map((i) => itemRow(i, false)).join("") : `<div class="empty-day">Nothing ${isToday ? "else " : ""}planned. Tap + to add.</div>`}</div>
+        ${earlier.length ? `<button class="earlier ${P.earlierOpen ? "open" : ""}" data-act="earlier"><svg class="ico"><use href="#i-chev"/></svg>Earlier today · ${earlier.length}</button>
+          ${P.earlierOpen ? `<div class="tl">${earlier.map((i) => itemRow(i, false)).join("")}</div>` : ""}` : ""}
+        <div class="sec"><span>Tonight</span></div>${nightRow(d)}
+        ${tomorrow.length ? `<div class="sec"><span>${d === NOW.day ? "Tomorrow" : dow(d + 1) + " " + (d + 1) + " July"}</span></div><div class="card tmr" data-day-go="${d + 1}">${tile(tomorrow[0].cat)}<div style="flex:1"><div class="t">${tomorrow[0].time ? tomorrow[0].time + " · " : ""}${tomorrow[0].t}</div><div class="s">${tomorrow.length > 1 ? "+ " + (tomorrow.length - 1) + " more · " : ""}${LOC[d + 1] || ""}</div></div><svg class="ico" style="color:#9AA0AD"><use href="#i-chev"/></svg></div>` : ""}`);
+    } else if (opt === "1") {
       frame(`${header(d)}<div class="loc"><svg class="ico"><use href="#i-pin"/></svg>${LOC[d] || ""}</div>
         <div class="sec"><span>Plan</span><span>${list.length} item${list.length === 1 ? "" : "s"}</span></div>
         <div class="tl">${list.length ? `<div class="dotline"></div>` + list.map((i) => itemRow(i, nxt && i.id === nxt.id)).join("") : `<div class="empty-day">Nothing planned yet. Tap + to add.</div>`}</div>
@@ -368,6 +426,7 @@ function Phone(scr) {
       if (a === "add") openAdd();
       if (a === "map") q(".mapview").classList.add("on");
       if (a === "mapclose") q(".mapview").classList.remove("on");
+      if (a === "earlier") { P.earlierOpen = !P.earlierOpen; P.scrollTo = q(".body").scrollTop; render(); }
       if (a === "fold") { P.foldOpen = !P.foldOpen; P.scrollTo = q(".body").scrollTop; render(); }
       if (a === "nav") toast("Opens Apple Maps with directions");
       if (a === "night") openItem("night");
