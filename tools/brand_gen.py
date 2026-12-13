@@ -65,17 +65,19 @@ def s_mark(x0, colors, w=1208, h=1530, white=False, sx=1.0, sy=1.0, dot_r=98, sp
     total = L[-1]
     n = 11 if spacing is None else max(2, round((total - 630) / spacing) + 1)
     out = []
-    sx, sy = pts[0]; side = 280
-    out.append(f'<rect x="{X(sx - side/2):.0f}" y="{sy - side/2:.0f}" width="{side}" height="{side}" rx="62" fill="{colors[0]}" transform="rotate(-18 {X(sx):.0f} {sy:.0f})"/>')
+    # Square and ring enlarged (Luvean, 2026-12-13) so the start and end
+    # of the journey read clearly at small sizes; the dots keep their gaps.
+    sx, sy = pts[0]; side = 330
+    out.append(f'<rect x="{X(sx - side/2):.0f}" y="{sy - side/2:.0f}" width="{side}" height="{side}" rx="72" fill="{colors[0]}" transform="rotate(-18 {X(sx):.0f} {sy:.0f})"/>')
     # Dots spread evenly from just after the square to just before the
     # ring (growing only if dot_r is None); the last one sits close to the ring.
-    first, last = 300, total - 330
+    first, last = 335, total - 365
     for k in range(n):
         px, py = at_len(pts, L, first + (last - first) * k / (n - 1))
         r = dot_r if dot_r else 72 + 56 * (k / (n - 1))
         out.append(f'<circle cx="{X(px):.0f}" cy="{py:.0f}" r="{r:.0f}" fill="{colors[1]((k + 1) / n)}"/>')
     ex, ey = pts[-1]
-    out.append(f'<circle cx="{X(ex):.0f}" cy="{ey:.0f}" r="150" fill="none" stroke="{colors[2]}" stroke-width="108"/>')
+    out.append(f'<circle cx="{X(ex):.0f}" cy="{ey:.0f}" r="172" fill="none" stroke="{colors[2]}" stroke-width="122"/>')
     return "\n".join(out)
 
 def mix(c1, c2, t):
@@ -118,7 +120,9 @@ def wordmark(variant, white=False, **sopt):
       <stop offset="0" stop-color="#9A5BE0"/><stop offset=".55" stop-color="#EC5D8C"/><stop offset="1" stop-color="#FF8E6E"/></linearGradient>
       <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A5BE0"/><stop offset=".6" stop-color="#EC5D8C"/><stop offset="1" stop-color="#FF8E6E"/></linearGradient></defs>'''
     pad = 60 + round((sopt.get("sy", 1) - 1) * CAP_TOP / 2)   # room above/below for a taller S
-    return f'<svg viewBox="-40 {-pad} {x + 80} {CAP_TOP + 2 * pad}" role="img" aria-label="SetOut">{defs}{"".join(parts)}</svg>'
+    # The frame starts left of 0 because the rotated start square's
+    # corner reaches past the letter box.
+    return f'<svg viewBox="-130 {-pad} {x + 170} {CAP_TOP + 2 * pad}" role="img" aria-label="SetOut">{defs}{"".join(parts)}</svg>'
 
 def app_icon(**sopt):
     """Option 2's sky and waves (no sun) with the dotted S on top. A bigger
