@@ -246,11 +246,12 @@ body {
   .app-header h1.brand-lockup svg { height: 36px; }
 }
 
+/* The page itself scrolls, not .screen. (.screen used to be its own
+   scrolling box, which did nothing visible but stopped anything inside
+   it from sticking: the calendar's Building blocks and week tabs.) */
 .screen {
   flex: 1;
   padding: 8px 16px 96px;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .muted {
