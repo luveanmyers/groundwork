@@ -36,13 +36,16 @@ def at_len(pts, L, target):
             return pts[i]
     return pts[-1]
 
-def s_mark(x0, colors, w=1208, h=1530, white=False, sx=1.0, sy=1.0, dot_r=None, spacing=None):
-    """Dotted S in a letter box: solid square start (bottom-left), dots that
-    grow as they travel, open ring at the end (top-right).
+def s_mark(x0, colors, w=1208, h=1530, white=False, sx=1.0, sy=1.0, dot_r=98, spacing=None):
+    """Dotted S in a letter box: solid square start (bottom-left), a trail
+    of dots, open ring at the end (top-right).
     sx/sy stretch the S's path (not the dots) wider and taller; sy grows it
     evenly above the cap height and below the baseline. dot_r gives every
     dot the same radius instead of growing. spacing keeps the gap between
-    dots fixed, so a bigger S gets more dots rather than sparser ones."""
+    dots fixed, so a bigger S gets more dots rather than sparser ones.
+    Locked (Luvean, 2026-12-13): same-size dots (dot_r=98) at the letter's
+    own size. Growing dots started too small to survive a 16px tab icon,
+    and a bigger S shrank the rest of the word in a fixed-height header."""
     X = lambda v: x0 + v
     # spine in y-down coordinates inside the box
     # Centerline of an S (y-down), traced from the bottom-left terminal to
@@ -65,7 +68,7 @@ def s_mark(x0, colors, w=1208, h=1530, white=False, sx=1.0, sy=1.0, dot_r=None, 
     sx, sy = pts[0]; side = 280
     out.append(f'<rect x="{X(sx - side/2):.0f}" y="{sy - side/2:.0f}" width="{side}" height="{side}" rx="62" fill="{colors[0]}" transform="rotate(-18 {X(sx):.0f} {sy:.0f})"/>')
     # Dots spread evenly from just after the square to just before the
-    # ring, growing as they go; the last one sits close to the ring.
+    # ring (growing only if dot_r is None); the last one sits close to the ring.
     first, last = 300, total - 330
     for k in range(n):
         px, py = at_len(pts, L, first + (last - first) * k / (n - 1))
@@ -135,7 +138,7 @@ def app_icon(**sopt):
       <rect width="{W}" height="{W}" fill="url(#sky)"/>{waves}
       <g filter="url(#lift)" transform="translate({tx:.0f} {ty:.0f}) scale({sc:.3f})">{s}</g></svg>'''
 
-V = [("A", "S", "The dotted S is the S", "The mark becomes the first letter. Reads as \"SetOut\" at a glance, and the journey (solid start, growing dots, open ring) is the word itself."),
+V = [("A", "S", "The dotted S is the S", "The mark becomes the first letter. Reads as \"SetOut\" at a glance, and the journey (solid start, a trail of dots, open ring) is the word itself."),
      ("B", "O", "The open ring is the O", "Keeps the letters intact and turns the O into the mark's open ring: the part of the trip not planned yet. Quieter; the mark lives inside \"Out\"."),
      ("C", "SO", "Both", "Dotted S and ring O together. The most graphic, and the most to take in at small sizes.")]
 
@@ -150,8 +153,8 @@ html = html.replace("{{VARIANTS}}", "\n".join(blocks)).replace("{{PLAIN}}", word
 open('mockup/brand-lockup.html', 'w').write(html)
 
 # --- S options (2026-12-13): same-size dots, and a bigger S -------------
-OPTS = [("1", "Today", "Dots grow along the path.", {}),
-        ("2", "Same-size dots", "Every dot one size; the ring alone says where it ends.", {"dot_r": 98}),
+OPTS = [("1", "Today", "Dots grow along the path.", {"dot_r": None}),
+        ("2", "Same-size dots  ★ locked", "Every dot one size; the ring alone says where it ends.", {"dot_r": 98}),
         ("3", "Same-size, bigger S", "15% wider and taller: rises above the other letters and dips below the line. Dots stay the same distance apart, so it gets more of them.", {"dot_r": 98, "sx": 1.15, "sy": 1.15, "spacing": 302}),
         ("4", "Same-size, much bigger S", "30% wider and taller. Clearly a mark beside the word now, not a letter in it.", {"dot_r": 98, "sx": 1.3, "sy": 1.3, "spacing": 302})]
 rows = []
