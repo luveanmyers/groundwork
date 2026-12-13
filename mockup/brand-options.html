@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SetOut — Logo and lockup options (round 2)</title>
+<!--
+  Brand exploration (LUV-22, 2026-12-13). The September mark and wordmark
+  predate direction D, so this explores four directions in D's palette
+  (night-to-dawn, purple-to-coral accent, layered depth). Every direction
+  is shown in each place the brand appears: app icon, home screen, the
+  header lockup, the compact header, on the dark hero, and as a
+  browser-tab icon at 32px and 16px. Static exploration; nothing ships.
+-->
+<style>
+:root {
+  --canvas:
+    radial-gradient(1100px 650px at 5% -5%, #FFE9D6 0%, transparent 60%),
+    radial-gradient(900px 650px at 100% 5%, #FFD9DE 0%, transparent 55%),
+    radial-gradient(1000px 800px at 90% 80%, #F1D9F6 0%, transparent 60%),
+    linear-gradient(165deg, #FFF6EF 0%, #FFEAE7 38%, #F8E3F3 68%, #ECE7FD 100%);
+  --ink: #1A1420; --ink-soft: #6E6676;
+  --night-dawn: linear-gradient(135deg, #10173A 0%, #222C70 22%, #4E3A9A 40%, #A2448A 55%, #E8687A 64%, #FF9473 76%, #FFB08A 100%);
+  --accent: linear-gradient(110deg, #9A5BE0 0%, #EC5D8C 55%, #FF8E6E 100%);
+}
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-font-smoothing: antialiased; }
+body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--canvas); min-height: 100vh; }
+.page { max-width: 1320px; margin: 0 auto; padding: 24px 28px 80px; }
+.brief { max-width: 980px; background: rgba(255,255,255,.85); border-radius: 16px; padding: 14px 18px; font-size: 14px; line-height: 1.5; margin-bottom: 26px; }
+.brief h2 { font-size: 18px; margin-bottom: 4px; letter-spacing: -.01em; }
+.dir { background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.9); border-radius: 28px; padding: 22px; margin-bottom: 26px;
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 18px 40px -24px rgba(146,52,108,.25); }
+.dir-h { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.dir-h h3 { font-size: 22px; letter-spacing: -.02em; }
+.dir-h .tag { font-size: 12px; font-weight: 700; color: #8E8496; text-transform: uppercase; letter-spacing: .08em; }
+.dir p.idea { font-size: 14px; color: var(--ink-soft); max-width: 820px; line-height: 1.5; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: 240px 1fr 300px; gap: 18px; align-items: stretch; }
+.tile { background: #fff; border-radius: 20px; padding: 16px; box-shadow: 0 1px 2px rgba(80,30,60,.05), 0 10px 24px -14px rgba(120,50,90,.2); }
+.lab { font-size: 11px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: #A69DAA; margin-bottom: 10px; }
+.icon-big { width: 180px; height: 180px; border-radius: 40px; overflow: hidden; margin: 6px auto 0; box-shadow: 0 24px 40px -18px rgba(16,23,58,.55), inset 0 0 0 1px rgba(255,255,255,.12); }
+.icon-big svg, .icon-sm svg, .home .app svg { display: block; width: 100%; height: 100%; }
+.lockups { display: flex; flex-direction: column; gap: 14px; }
+.lock-row { display: flex; align-items: center; gap: 12px; }
+.lock-row .mk { width: 44px; height: 44px; flex: none; }
+.lock-row .mk svg { width: 100%; height: 100%; display: block; }
+.wm { font-size: 34px; font-weight: 800; letter-spacing: -.035em; line-height: 1; }
+.wm .o { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dark { border-radius: 18px; padding: 18px; color: #fff; background: var(--night-dawn); position: relative; overflow: hidden; }
+.dark .wm .o { color: #fff; background: none; -webkit-background-clip: initial; background-clip: initial; }
+.dark svg.waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 60%; }
+.compact { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 14px; background: #FBF8FA; }
+.compact .wm { font-size: 20px; }
+.compact .mk { width: 24px; height: 24px; }
+.compact .pt { font-size: 15px; font-weight: 700; color: var(--ink-soft); }
+.tabs { display: flex; gap: 18px; align-items: center; }
+.browser-tab { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px 10px 0 0; background: #EEF0F4; font-size: 12.5px; font-weight: 600; color: #333; width: 170px; }
+.fav32 { width: 32px; height: 32px; border-radius: 8px; overflow: hidden; }
+.fav16 { width: 16px; height: 16px; border-radius: 4px; overflow: hidden; flex: none; }
+.icon-sm { width: 60px; height: 60px; border-radius: 14px; overflow: hidden; box-shadow: 0 6px 12px -6px rgba(16,23,58,.5); }
+/* Home screen */
+.home { border-radius: 26px; padding: 18px 16px 16px; height: 100%; background:
+  radial-gradient(240px 200px at 20% 10%, rgba(255,200,170,.9), transparent 70%), radial-gradient(260px 220px at 90% 90%, rgba(170,150,255,.9), transparent 70%), linear-gradient(160deg, #F7C9C2, #C9B9F2); }
+.home .apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 10px; }
+.home .app { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.home .app .ic { width: 52px; height: 52px; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 10px -4px rgba(0,0,0,.35); }
+.home .app .ic.plain { background: rgba(255,255,255,.55); }
+.home .app.me .ic { outline: 2px solid rgba(255,255,255,.9); outline-offset: 2px; }
+.notes { font-size: 13px; line-height: 1.5; color: var(--ink-soft); margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.notes b { color: var(--ink); }
+.compare { background: rgba(255,255,255,.85); border-radius: 18px; padding: 16px 20px; font-size: 13.5px; line-height: 1.5; margin-bottom: 26px; }
+.compare h4 { font-size: 15px; margin-bottom: 6px; }
+.compare .now { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.yeseva { font-family: "Yeseva One", Georgia, serif; font-weight: 400; }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Yeseva+One&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="page">
+  <div class="brief"><h2>Logo &amp; lockup · four directions in direction D</h2>
+    Each direction is shown everywhere the brand appears: the app icon on its own and on a home screen, the full lockup, the compact header, on the dark night-to-dawn hero, and as a browser-tab icon at real size. Judge the <b>home screen</b> and the <b>16px tab icon</b> hardest. That's where a mark lives or dies.</div>
+
+  <div class="compare"><h4>Today's brand (September), for reference</h4>
+    The square-to-ring journey mark, "Set" in a heavy sans plus "Out" in the Yeseva One serif, on a light icon tile. It was designed for the old warm palette, before direction D.
+    <div class="now"><svg width="54" height="54" viewBox="0 0 100 100"><rect x="14" y="58" width="18" height="18" rx="3" fill="#312F3B"/><circle cx="44" cy="54" r="3" fill="#312F3B"/><circle cx="58" cy="45" r="4.5" fill="#4459AB"/><circle cx="77" cy="31" r="10" fill="none" stroke="#4459AB" stroke-width="5"/></svg>
+      <span class="wm" style="font-size:30px"><span style="font-family:Manrope,-apple-system,sans-serif">Set</span><span class="yeseva" style="color:#4459AB;letter-spacing:0">Out</span></span></div></div>
+
+  <div id="dirs"></div>
+</div>
+
+<script>
+/* ------------------------------------------------------------------
+   Each direction supplies: its mark (for light backgrounds), a white
+   version (for the dark hero), its app icon, and its wordmark styling.
+------------------------------------------------------------------- */
+const ND = `<linearGradient id="ndID" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10173A"/><stop offset=".22" stop-color="#222C70"/><stop offset=".4" stop-color="#4E3A9A"/><stop offset=".55" stop-color="#A2448A"/><stop offset=".64" stop-color="#E8687A"/><stop offset=".76" stop-color="#FF9473"/><stop offset="1" stop-color="#FFB08A"/></linearGradient>`;
+let uid = 0;
+const nd = () => { const id = "nd" + (++uid); return { id, def: ND.replace("ndID", id) }; };
+const waves = (op = 1) => `<path d="M0 72 C14 66 24 70 34 63 C44 56 54 63 64 58 C72 54 80 55 100 52 L100 100 L0 100Z" fill="rgba(255,255,255,${.14 * op})"/>
+  <path d="M0 82 C16 76 28 80 40 74 C52 69 64 75 76 71 C86 68 94 69 100 68 L100 100 L0 100Z" fill="rgba(255,255,255,${.2 * op})"/>
+  <path d="M0 91 C18 87 32 89 46 85 C60 82 76 85 100 82 L100 100 L0 100Z" fill="rgba(255,255,255,${.28 * op})"/>`;
+
+const DIRS = [
+  {
+    key: "journey", name: "1 · Journey, at dawn", tag: "Evolve today's mark",
+    idea: "Keeps September's story (a solid start, the trip unfolding in dots, the open ring of what's not planned yet) and recolors it as the night-to-dawn journey: the square is midnight, the dots warm up as they travel, and the ring is dawn coral. One typeface, the system font, with \"Out\" carrying the same gradient.",
+    grad: "linear-gradient(100deg, #26306F 0%, #7A3FA0 45%, #E8687A 80%, #FF9473 100%)",
+    mark: () => `<svg viewBox="0 0 100 100"><rect x="12" y="60" width="20" height="20" rx="4" fill="#20296A"/><circle cx="45" cy="56" r="3.6" fill="#5A3D9E"/><circle cx="60" cy="45" r="5.2" fill="#B2407F"/><circle cx="79" cy="29" r="11" fill="none" stroke="#FF8E6E" stroke-width="5.5"/></svg>`,
+    markWhite: () => `<svg viewBox="0 0 100 100"><rect x="12" y="60" width="20" height="20" rx="4" fill="#fff"/><circle cx="45" cy="56" r="3.6" fill="rgba(255,255,255,.75)"/><circle cx="60" cy="45" r="5.2" fill="rgba(255,255,255,.88)"/><circle cx="79" cy="29" r="11" fill="none" stroke="#FFE1CC" stroke-width="5.5"/></svg>`,
+    icon: () => { const g = nd(); return `<svg viewBox="0 0 100 100"><defs>${g.def}</defs><rect width="100" height="100" fill="url(#${g.id})"/>${waves(.8)}
+      <rect x="20" y="56" width="17" height="17" rx="3.5" fill="#fff"/><circle cx="47" cy="52" r="3" fill="rgba(255,255,255,.75)"/><circle cx="60" cy="42" r="4.4" fill="rgba(255,255,255,.9)"/><circle cx="76" cy="28" r="9.5" fill="none" stroke="#FFF1E6" stroke-width="4.8"/></svg>`; },
+    wm: (dark) => `<span>Set</span><span class="o">Out</span>`,
+    notes: ["<b>Strength:</b> continuity. The idea you already liked survives, and the gradient finally gives the dots a reason to change color.", "<b>Watch:</b> four separate pieces get busy at 16px. The tab icon may need to drop the middle dots, just square and ring, as it does today."],
+  },
+  {
+    key: "horizon", name: "2 · Horizon", tag: "The hero, distilled",
+    idea: "The app icon is the Home hero in miniature: a night-to-dawn sky over A's three layered waves, with a soft sun rising. The mark is that horizon cropped into a circle. Most emotional, and the most \"Apple\" of the four.",
+    grad: "linear-gradient(100deg, #4E3A9A 0%, #CC3F72 55%, #FF8E6E 100%)",
+    mark: () => { const g = nd(); return `<svg viewBox="0 0 100 100"><defs>${g.def}<clipPath id="c${g.id}"><circle cx="50" cy="50" r="46"/></clipPath><radialGradient id="s${g.id}"><stop offset="0" stop-color="#FFF4E0"/><stop offset=".5" stop-color="#FFD3A8" stop-opacity=".9"/><stop offset="1" stop-color="#FFB37A" stop-opacity="0"/></radialGradient></defs>
+      <g clip-path="url(#c${g.id})"><rect width="100" height="100" fill="url(#${g.id})"/><circle cx="66" cy="56" r="24" fill="url(#s${g.id})"/>${waves(1.4)}</g></svg>`; },
+    markWhite: () => `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="5"/><circle cx="64" cy="54" r="12" fill="#FFE1CC"/>
+      <path d="M10 70 C30 60 45 68 60 60 C72 54 82 58 92 55" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M14 82 C34 76 52 80 86 74" stroke="rgba(255,255,255,.7)" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`,
+    icon: () => { const g = nd(); return `<svg viewBox="0 0 100 100"><defs>${g.def}<radialGradient id="s${g.id}"><stop offset="0" stop-color="#FFF6E4"/><stop offset=".45" stop-color="#FFD6A8" stop-opacity=".95"/><stop offset="1" stop-color="#FFB37A" stop-opacity="0"/></radialGradient></defs>
+      <rect width="100" height="100" fill="url(#${g.id})"/><circle cx="66" cy="54" r="26" fill="url(#s${g.id})"/>${waves(1.5)}</svg>`; },
+    wm: () => `<span>Set</span><span class="o">Out</span>`,
+    notes: ["<b>Strength:</b> the icon, Home hero and on-trip card all speak the same visual language. It sells the feeling of the trip.", "<b>Watch:</b> it's a scene, not a symbol. It reads beautifully at icon size but becomes a colored dot at 16px, so the tab icon would rely on color alone."],
+  },
+  {
+    key: "route", name: "3 · Route S", tag: "Letter + journey",
+    idea: "An \"S\" drawn as a dotted route, starting at a solid origin and ending in the open ring. It's the route map from the Home hero, bent into the first letter. Wordmark in lowercase for a friendlier, more personal voice.",
+    grad: "linear-gradient(100deg, #9A5BE0 0%, #EC5D8C 55%, #FF8E6E 100%)",
+    mark: () => `<svg viewBox="0 0 100 100"><defs><linearGradient id="rs${++uid}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#26306F"/><stop offset=".5" stop-color="#9A5BE0"/><stop offset="1" stop-color="#FF8E6E"/></linearGradient></defs>
+      <path d="M30 80 C70 80 74 56 50 50 C26 44 30 20 66 20" fill="none" stroke="url(#rs${uid})" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.1 13"/>
+      <rect x="20" y="72" width="16" height="16" rx="4" fill="#26306F"/><circle cx="72" cy="20" r="9" fill="none" stroke="#FF8E6E" stroke-width="5"/></svg>`,
+    markWhite: () => `<svg viewBox="0 0 100 100"><path d="M30 80 C70 80 74 56 50 50 C26 44 30 20 66 20" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.1 13"/>
+      <rect x="20" y="72" width="16" height="16" rx="4" fill="#fff"/><circle cx="72" cy="20" r="9" fill="none" stroke="#FFE1CC" stroke-width="5"/></svg>`,
+    icon: () => { const g = nd(); return `<svg viewBox="0 0 100 100"><defs>${g.def}</defs><rect width="100" height="100" fill="url(#${g.id})"/>
+      <path d="M32 76 C68 76 72 56 50 50 C28 44 32 24 64 24" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="0.1 12"/>
+      <rect x="23" y="69" width="15" height="15" rx="3.5" fill="#fff"/><circle cx="70" cy="24" r="8.5" fill="none" stroke="#FFF1E6" stroke-width="4.6"/></svg>`; },
+    wm: () => `<span>set</span><span class="o">out</span>`,
+    lower: true,
+    notes: ["<b>Strength:</b> the most ownable as a symbol. It's a letter, a route and a journey at once, and it survives at 16px as a dotted S.", "<b>Watch:</b> lowercase changes the voice (friendlier, less premium). It also works with \"SetOut\" if you prefer the capitals."],
+  },
+  {
+    key: "glass", name: "4 · Glass monogram", tag: "Layered depth",
+    idea: "A frosted-glass \"S\" floating in front of a dawn ring (the open ring from today's mark, now a sunrise halo). It's the layered, 3D, shadowed look you described: depth you can almost touch, like Apple's glassy icons.",
+    grad: "linear-gradient(100deg, #26306F 0%, #4E3A9A 40%, #EC5D8C 80%, #FF8E6E 100%)",
+    mark: () => `<svg viewBox="0 0 100 100"><defs><linearGradient id="gr${++uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A5BE0"/><stop offset=".6" stop-color="#EC5D8C"/><stop offset="1" stop-color="#FF8E6E"/></linearGradient></defs>
+      <circle cx="56" cy="44" r="30" fill="none" stroke="url(#gr${uid})" stroke-width="9"/>
+      <text x="40" y="78" text-anchor="middle" font-family="-apple-system, 'SF Pro Display', Inter, sans-serif" font-weight="800" font-size="64" fill="#20296A">S</text></svg>`,
+    markWhite: () => `<svg viewBox="0 0 100 100"><circle cx="56" cy="44" r="30" fill="none" stroke="#FFE1CC" stroke-width="9"/>
+      <text x="40" y="78" text-anchor="middle" font-family="-apple-system, 'SF Pro Display', Inter, sans-serif" font-weight="800" font-size="64" fill="#fff">S</text></svg>`,
+    icon: () => { const g = nd(); return `<svg viewBox="0 0 100 100"><defs>${g.def}<linearGradient id="ring${g.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD7C0"/><stop offset="1" stop-color="#FF8E6E"/></linearGradient>
+      <filter id="sh${g.id}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0B0F2E" flood-opacity=".45"/></filter>
+      <linearGradient id="gl${g.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".7"/></linearGradient></defs>
+      <rect width="100" height="100" fill="url(#${g.id})"/><circle cx="60" cy="42" r="24" fill="none" stroke="url(#ring${g.id})" stroke-width="7" opacity=".95"/>
+      <text x="44" y="76" text-anchor="middle" font-family="-apple-system, 'SF Pro Display', Inter, sans-serif" font-weight="800" font-size="58" fill="url(#gl${g.id})" filter="url(#sh${g.id})">S</text></svg>`; },
+    wm: () => `<span>Set</span><span class="o">Out</span>`,
+    notes: ["<b>Strength:</b> the most premium and dimensional, and the monogram is instantly legible at every size.", "<b>Watch:</b> monograms are common (lots of apps are a letter on a gradient). It says less about travel than 1–3."],
+  },
+];
+
+const OTHER = ["Mail", "Maps", "Photos", "Notes", "Weather", "Music", "Wallet"];
+document.getElementById("dirs").innerHTML = DIRS.map((d) => `
+  <section class="dir" style="--grad:${d.grad}">
+    <div class="dir-h"><h3>${d.name}</h3><span class="tag">${d.tag}</span></div>
+    <p class="idea">${d.idea}</p>
+    <div class="grid">
+      <div class="tile"><div class="lab">App icon</div><div class="icon-big">${d.icon()}</div></div>
+      <div class="tile"><div class="lab">Lockups</div><div class="lockups">
+        <div class="lock-row"><div class="mk">${d.mark()}</div><div class="wm">${d.wm()}</div></div>
+        <div class="dark"><svg class="waves" viewBox="0 0 100 100" preserveAspectRatio="none">${waves(1)}</svg>
+          <div class="lock-row" style="position:relative"><div class="mk">${d.markWhite()}</div><div class="wm">${d.wm(true)}</div></div>
+          <div style="position:relative;font-size:13px;opacity:.85;margin-top:8px">On the Home hero and dark cards</div></div>
+        <div class="compact"><div class="mk">${d.mark()}</div><div class="wm">${d.wm()}</div><span class="pt">/ Scotland · Itinerary</span></div>
+        <div class="tabs"><div class="browser-tab"><div class="fav16">${d.icon()}</div>SetOut · Scotland</div>
+          <div class="fav32">${d.icon()}</div><span style="font-size:12px;color:#8E8496">16px and 32px, actual size</span></div>
+      </div></div>
+      <div class="home"><div class="apps">
+        ${OTHER.slice(0, 5).map((n) => `<div class="app"><div class="ic plain"></div>${n}</div>`).join("")}
+        <div class="app me"><div class="ic">${d.icon()}</div>SetOut</div>
+        ${OTHER.slice(5).map((n) => `<div class="app"><div class="ic plain"></div>${n}</div>`).join("")}
+        <div class="app"><div class="ic plain"></div>Calendar</div>
+      </div><div style="margin-top:14px;font-size:11px;font-weight:600;color:rgba(255,255,255,.95);text-shadow:0 1px 2px rgba(0,0,0,.3);text-align:center">On a home screen (neutral placeholders around it)</div></div>
+    </div>
+    <div class="notes">${d.notes.map((n) => `<div>${n}</div>`).join("")}</div>
+  </section>`).join("");
+</script>
+</body>
+</html>
