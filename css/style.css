@@ -476,143 +476,6 @@ button.primary:active {
   outline-offset: -2px;
 }
 
-.kanban-dropzone.drag-over {
-  background: rgba(107, 63, 184, 0.08);
-  outline-color: var(--accent);
-}
-
-.kanban-card {
-  background: var(--surface);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  margin-bottom: 10px;
-  cursor: grab;
-  border: 1px solid var(--border);
-}
-
-.kanban-card[draggable="true"]:active {
-  cursor: grabbing;
-}
-
-.kanban-card.dragging {
-  opacity: 0.35;
-}
-
-.kanban-card-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.kanban-card-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-  cursor: pointer;
-}
-
-/* Bigger, colored, circular - reads as a button, not a stray character.
-   Highlights further on hover so the whole title row visibly invites a
-   click. */
-.kanban-chevron {
-  color: var(--accent);
-  font-size: 0.9rem;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(107, 63, 184, 0.16);
-  transition: transform 0.15s ease, background 0.15s ease;
-}
-
-.kanban-chevron.is-expanded {
-  transform: rotate(90deg);
-}
-
-.kanban-card-title-row:hover .kanban-chevron {
-  background: rgba(107, 63, 184, 0.32);
-}
-
-.kanban-card-title {
-  font-weight: 600;
-  font-size: 0.95rem;
-  color: var(--ink);
-  /* Up to two lines, then "..." (LUV-46). One line cut most titles
-     short in a phone-width column. line-clamp needs this -webkit-box
-     display; every current browser supports it. */
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-.kanban-card.is-expanded .kanban-card-title {
-  -webkit-line-clamp: unset;
-}
-
-.kanban-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.kanban-move-btn {
-  background: none;
-  border: none;
-  color: var(--accent);
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-  padding: 3px 5px;
-  border-radius: 6px;
-}
-
-.kanban-move-btn:hover {
-  background: rgba(107, 63, 184, 0.12);
-}
-
-.kanban-card-collapsed-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 8px;
-}
-
-.kanban-card.is-expanded .kanban-card-collapsed-meta {
-  display: none;
-}
-
-/* Separate class from .kanban-card-collapsed-meta on purpose - this
-   pills row lives inside .kanban-card-body (already hidden/shown as a
-   whole via is-expanded), so it must NOT also match the rule above, or
-   it gets force-hidden even while the card is expanded. */
-.kanban-card-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.kanban-card-body {
-  display: none;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--surface-2);
-}
-
-.kanban-card.is-expanded .kanban-card-body {
-  display: block;
-}
 
 .pill {
   display: inline-flex;
@@ -677,51 +540,17 @@ button.primary:active {
   margin-top: 6px;
 }
 
-.kanban-card-region {
-  color: var(--ink);
-  font-size: 0.82rem;
-  font-weight: 500;
-}
 
 /* Only rendered once an idea has left The Ideas column - see the
    comment above exactLocationLine in kanbanCardHtml() in app.js. */
-.kanban-card-exact-location {
-  color: var(--accent);
-  font-size: 0.82rem;
-  margin-top: 6px;
-}
 
 /* Hidden while the card is expanded, like the collapsed meta row above:
    the expanded body has its own editable address field, so showing
    both would repeat the address. */
-.kanban-card.is-expanded .kanban-card-exact-location {
-  display: none;
-}
 
-.kanban-card-desc {
-  font-size: 0.88rem;
-  line-height: 1.45;
-  margin-top: 8px;
-}
-
-.kanban-card-link {
-  display: inline-block;
-  margin-top: 8px;
-  color: var(--accent);
-  font-size: 0.82rem;
-  text-decoration: none;
-}
 
 /* The actual clickable controls for reservation/reserved/urgent state -
    only shown in the expanded card body. */
-.kanban-card-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--surface-2);
-}
 
 .toggle-pill {
   background: var(--surface-2);
@@ -915,38 +744,7 @@ button.primary:active {
 /* Ideas tab filter bar: a slim single row of plain selects (no card
    box, no field labels), matching the kanban mockup's filter-bar
    styling rather than the app's usual boxed .card.form look. */
-.idea-filter-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 
-.idea-filter-bar select {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 8px 10px;
-  color: var(--ink);
-  font-size: 0.85rem;
-  font-family: inherit;
-}
-
-.idea-filter-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink-soft);
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-.idea-filter-checkbox input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
 
 /* Small text-only button, for actions that shouldn't look as heavy as
    button.primary (e.g. "Clear filters") - reusable anywhere that fits. */
@@ -1002,6 +800,201 @@ button.primary:active {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 4px rgba(120, 50, 90, .16);
+}
+
+/* ============================================================================
+   Ideas board (LUV-22 redesign, step 3)
+   ============================================================================ */
+/* Glass columns on the warm wash, solid white cards with a colored
+   category tile, quick add at the top of The Ideas, a Filters popover,
+   the side panel with the night-to-dawn header, and the tilt drag.
+   Confirmed in round 2 (mockup/ideas-board-options.html). */
+
+/* Category tiles: one gradient per category */
+.cat-tile {
+  width: 34px; height: 34px; border-radius: 11px; display: inline-grid; place-items: center; flex: none; color: #fff;
+  box-shadow: 0 6px 12px -6px rgba(120, 40, 90, .5), inset 0 1px 0 rgba(255, 255, 255, .35);
+  transition: transform .4s cubic-bezier(.34, 1.56, .64, 1);
+}
+.cat-tile .ico { width: 18px; height: 18px; }
+.cat-tile.is-big { width: 44px; height: 44px; border-radius: 14px; }
+.cat-tile.is-big .ico { width: 22px; height: 22px; }
+.cat-land { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); }
+.cat-water { background: linear-gradient(140deg, #6CB8FF, #4A7BF0); }
+.cat-historical { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
+.cat-food { background: linear-gradient(140deg, #FFB25E, #F2736A); }
+.cat-exploring { background: linear-gradient(140deg, #FF8FB8, #E5508D); }
+.cat-flight { background: linear-gradient(140deg, #7DA2FF, #5363E8); }
+.cat-lodging { background: linear-gradient(140deg, #8C8CF7, #5E5BD8); }
+.cat-transport { background: linear-gradient(140deg, #4FC6D8, #3A8FC4); }
+.cat-other { background: linear-gradient(140deg, #B9AEBF, #8B8094); }
+
+/* Toolbar: Add idea, Filters, Board/Map */
+.ideas-toolbar-row .pill-btn .ico, .filter-btn .ico { width: 16px; height: 16px; }
+.filter-wrap { position: relative; margin-right: auto; }
+.filter-btn {
+  display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.85rem; font-weight: 650; cursor: pointer;
+  padding: 8px 14px; border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+}
+.filter-btn.is-active { border-color: var(--accent-vivid); color: var(--accent); }
+.filter-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--brand-grad); color: #fff; font-size: 0.68rem; font-weight: 800; display: inline-grid; place-items: center; }
+.filter-popover {
+  position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: 280px; padding: 14px; display: grid; gap: 10px;
+  background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-lift);
+}
+.filter-field { display: grid; gap: 4px; font-size: 0.75rem; font-weight: 650; color: var(--ink-soft); }
+.filter-field select { font: inherit; font-size: 0.88rem; color: var(--ink); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); }
+.filter-overlay { position: fixed; inset: 0; z-index: 20; }
+
+/* Columns */
+.kanban-board { gap: 18px; align-items: flex-start; }
+.kanban-column {
+  padding: 14px; border-radius: calc(var(--radius) + 6px);
+  background: rgba(255, 255, 255, .5); border: 1px solid rgba(255, 255, 255, .85);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 18px 40px -24px rgba(146, 52, 108, .25);
+  transition: box-shadow .25s, transform .3s cubic-bezier(.34, 1.56, .64, 1);
+}
+.kanban-column.drop-target { transform: translateY(-2px); box-shadow: 0 0 0 2px rgba(200, 95, 160, .35) inset, 0 24px 50px -24px rgba(146, 52, 108, .35); }
+.kanban-column-header { align-items: center; margin: 2px 4px 12px; }
+.kanban-column-header h2 { font-size: 0.95rem; }
+.kanban-column-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.kanban-column-count { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .8); }
+.kanban-dropzone { min-height: 140px; padding: 0; outline: none; display: flex; flex-direction: column; gap: 12px; }
+.kanban-empty { margin: 0; padding: 18px 8px; text-align: center; font-size: 0.8rem; color: var(--ink-faint); }
+
+/* Quick add */
+.quick-add {
+  display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 8px; margin-bottom: 12px; border-radius: 16px;
+  background: rgba(255, 255, 255, .8); border: 1.5px dashed rgba(200, 95, 160, .35);
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.quick-add:focus-within, .quick-add.is-flash { border-style: solid; border-color: rgba(200, 95, 160, .6); background: #fff; box-shadow: 0 0 0 4px rgba(236, 93, 140, .12); }
+.quick-add input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--ink); }
+.quick-add input::placeholder { color: var(--ink-faint); font-weight: 500; }
+.qa-cat { border: 0; background: var(--surface-2); border-radius: 10px; padding: 4px; cursor: pointer; display: grid; place-items: center; }
+.qa-cat .cat-tile { width: 26px; height: 26px; border-radius: 8px; }
+.qa-cat .cat-tile .ico { width: 14px; height: 14px; }
+.qa-cat:hover .cat-tile { transform: rotate(-8deg) scale(1.1); }
+.quick-add kbd { font: 600 0.68rem/1 var(--font-body); color: var(--ink-faint); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; background: #fff; }
+
+/* Cards */
+.idea-card {
+  position: relative; padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card);
+  cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: transform .32s cubic-bezier(.34, 1.56, .64, 1), box-shadow .32s;
+}
+.idea-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+.idea-card:hover .cat-tile { transform: rotate(-8deg) scale(1.1); }
+.idea-card:focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: 2px; }
+.idea-card.is-open { box-shadow: 0 0 0 2px rgba(200, 95, 160, .5), var(--shadow-lift); }
+.idea-card.is-held { transform: scale(1.03); }
+.idea-card.pop-in { animation: idea-pop .55s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes idea-pop { 0% { transform: scale(.6) translateY(-12px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.idea-card-top { display: flex; gap: 12px; align-items: flex-start; }
+.idea-card-text { min-width: 0; flex: 1; }
+.idea-card-title { font-weight: 720; font-size: 0.95rem; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.idea-card-sub { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 0.78rem; color: var(--ink-soft); }
+.idea-card-sub .ico { width: 13px; height: 13px; }
+.idea-card > .idea-card-sub { margin: 8px 0 0 46px; }
+.idea-card-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.idea-card-hint { margin-top: 8px; font-size: 0.75rem; font-style: italic; color: var(--ink-faint); }
+.badge-soft { background: var(--surface-2); color: var(--ink-soft); }
+
+/* Dragging */
+.drag-ghost {
+  position: fixed !important; left: 0 !important; top: 0 !important; margin: 0 !important; z-index: 1000; pointer-events: none;
+  transition: none !important; will-change: transform;
+  box-shadow: 0 40px 70px -24px rgba(110, 40, 120, .5), 0 14px 26px -14px rgba(110, 40, 120, .35) !important;
+}
+.drag-ghost .cat-tile { transform: rotate(-8deg) scale(1.1); }
+body.is-dragging-card, body.is-dragging-card * { cursor: grabbing !important; }
+.drop-slot {
+  border: 2px dashed rgba(200, 95, 160, .45); border-radius: var(--radius);
+  background: linear-gradient(110deg, rgba(154, 91, 224, .08), rgba(255, 142, 110, .1));
+  animation: slot-pulse 1.2s ease-in-out infinite;
+}
+@keyframes slot-pulse { 50% { border-color: rgba(200, 95, 160, .8); } }
+
+/* Switches (the panel's on/off toggles, and Urgent only in Filters) */
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 0.9rem; font-weight: 600; }
+.toggle-row.is-disabled { color: var(--ink-faint); }
+.switch { width: 44px; height: 26px; border-radius: 99px; background: #E3DCE2; position: relative; cursor: pointer; border: 0; flex: none; transition: background .25s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .2); transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+.switch.on { background: var(--brand-grad); }
+.switch.on::after { transform: translateX(18px); }
+.switch:disabled { opacity: .4; cursor: not-allowed; }
+
+/* The side panel */
+.idea-panel {
+  position: fixed; z-index: 40; top: 12px; right: 12px; bottom: 12px; width: 460px; max-width: calc(100vw - 24px);
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 28px;
+  background: var(--surface); box-shadow: -30px 0 80px -30px rgba(90, 40, 100, .35), 0 0 0 1px rgba(255, 255, 255, .8);
+}
+.idea-panel.is-entering { animation: panel-in .5s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes panel-in { from { transform: translateX(calc(100% + 24px)); } to { transform: none; } }
+.idea-panel-head { position: relative; padding: 22px 22px 16px; color: #fff; background: var(--hero-bg); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; flex: none; }
+.idea-panel-head .home-waves { height: 90%; }
+.idea-panel-row, .idea-panel-pills { position: relative; z-index: 1; }
+.idea-panel-row { display: flex; align-items: center; gap: 12px; }
+.idea-panel-title { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.025em; padding: 2px 0; }
+.idea-panel-title::placeholder { color: rgba(255, 255, 255, .6); }
+.idea-panel-title:focus { box-shadow: 0 2px 0 rgba(255, 255, 255, .55); }
+.idea-panel-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill-sky { font-size: 0.78rem; font-weight: 650; padding: 6px 11px; border-radius: var(--radius-pill); background: rgba(22, 18, 64, .38); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+.close-x { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--ink); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.close-x:hover { transform: rotate(90deg); }
+.close-x .ico { width: 16px; height: 16px; }
+/* Dark frosted, like the pills: a light circle vanished against the
+   coral end of the sky. */
+.idea-panel-head .close-x { background: rgba(22, 18, 64, .42); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.idea-panel-body { flex: 1; overflow: auto; padding: 16px 22px 22px; }
+.idea-panel-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--border); }
+.panel-delete { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--danger); background: none; border: 0; cursor: pointer; padding: 6px 10px; border-radius: var(--radius-pill); }
+.panel-delete:hover { background: var(--danger-soft); }
+.panel-delete .ico { width: 15px; height: 15px; }
+.pf-section { padding: 16px 0 6px; border-top: 1px solid var(--border); margin-top: 10px; }
+.pf-section h4 { margin: 0 0 10px; font-size: 0.7rem; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
+.pf-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.pf { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; font-size: 0.78rem; font-weight: 650; color: var(--ink-soft); }
+.pf small { font-weight: 500; }
+.pf input, .pf textarea, .pf select {
+  width: 100%; min-width: 0; font: inherit; font-size: 0.9rem; font-weight: 500; color: var(--ink);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; outline: none;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.pf textarea { min-height: 70px; resize: vertical; }
+.pf input:focus, .pf textarea:focus, .pf select:focus { background: #fff; border-color: rgba(200, 95, 160, .6); box-shadow: 0 0 0 4px rgba(236, 93, 140, .12); }
+.pf-link { display: flex; align-items: center; gap: 10px; }
+.pf-link a { white-space: nowrap; font-weight: 700; color: var(--accent); text-decoration: none; }
+.pf-note { margin: 2px 0 8px; }
+.stage-pick { display: flex; gap: 6px; }
+.stage-pick button { flex: 1; font: inherit; font-size: 0.82rem; font-weight: 700; padding: 9px 8px; border-radius: 12px; cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--ink-soft); }
+.stage-pick button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.cat-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-pick button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.78rem; font-weight: 650; color: var(--ink); cursor: pointer; padding: 4px 10px 4px 4px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: #fff; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.cat-pick button:hover { transform: translateY(-1px); }
+.cat-pick button.on { box-shadow: 0 0 0 2px rgba(200, 95, 160, .55); }
+.cat-pick .cat-tile { width: 22px; height: 22px; border-radius: 7px; }
+.cat-pick .cat-tile .ico { width: 12px; height: 12px; }
+
+/* The toast's Undo button */
+.app-toast-action { margin-left: 12px; font: inherit; font-weight: 800; color: #FFB08A; background: none; border: 0; cursor: pointer; padding: 0; }
+.app-toast.visible { pointer-events: auto; }
+
+/* Phone: the panel fills the screen; Add idea opens a bottom sheet */
+.sheet-scrim { position: fixed; inset: 0; z-index: 44; background: rgba(20, 16, 40, .3); }
+.add-sheet {
+  position: fixed; z-index: 45; left: 0; right: 0; bottom: 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -20px 50px -20px rgba(20, 16, 40, .4);
+  animation: sheet-up .4s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+.add-sheet-head { display: flex; align-items: center; margin-bottom: 12px; }
+.add-sheet-head h2 { font-size: 1.15rem; }
+@media (max-width: 640px) {
+  .idea-panel { top: 0; right: 0; bottom: 0; left: 0; width: auto; max-width: none; border-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .idea-panel-head { padding-top: calc(18px + env(safe-area-inset-top)); }
+  .filter-popover { width: min(300px, calc(100vw - 32px)); }
 }
 
 .map-view {
@@ -2659,7 +2652,7 @@ button.cal-gap-flag {
 
 /* "Open" from a calendar popup lands on the Ideas board with the card
    briefly outlined, so the eye finds it. */
-.kanban-card.just-opened {
+.idea-card.just-opened {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

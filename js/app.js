@@ -45,16 +45,23 @@ function defaultIdeaFilters() {
 }
 let ideaFilters = defaultIdeaFilters();
 
-// Which idea cards are currently expanded on the kanban board, and
-// which card (if any) is mid-drag. Both are purely about how the board
-// LOOKS right now, not the ideas themselves, so - like currentTab and
-// ideaFilters above - they live in memory only and reset when you
-// switch trips.
-let expandedIdeaIds = new Set();
+// How the Ideas board looks right now, not the ideas themselves, so -
+// like currentTab and ideaFilters above - these live in memory only and
+// reset when you switch trips: which card's side panel is open, whether
+// the Filters popover or the phone's add sheet is open, the category
+// quick add will use next, and the card that was just added (it pops
+// in). draggedIdeaId is the calendar's drag (the board has its own; see
+// "Dragging cards between columns").
+let openIdeaId = null;
+let panelJustOpened = false;
+let isFilterOpen = false;
+let isAddSheetOpen = false;
+let quickAddCategory = "land";
+let justAddedIdeaId = null;
 let draggedIdeaId = null;
 
 // Which placed calendar card (if any) currently has its click-to-edit
-// popover open. Same in-memory, view-only treatment as expandedIdeaIds
+// popover open. Same in-memory, view-only treatment as openIdeaId
 // above - it resets on trip switch and doesn't survive a reload, which
 // is fine since it's just "what's open right now," not saved data.
 let openCalendarPopoverIdeaId = null;
@@ -93,11 +100,6 @@ function isCalendarPopoverOpen() {
   return !!(openCalendarPopoverIdeaId || openTransportGapKey || openLocationRunDay || openFlagKey);
 }
 
-// Whether the "Add an idea" form is currently open. Same reasoning as
-// above - the form used to always sit at the bottom of the page, which
-// felt heavy; now it's tucked behind a "+ Add idea" button and this
-// just tracks whether that's currently expanded.
-let isAddIdeaFormOpen = false;
 
 // Which view the Ideas tab is showing: the kanban "board" (the
 // original/default) or the newer "map" view for comparing candidates
@@ -1120,9 +1122,10 @@ function openTrip(tripId, tab) {
   isShareOpen = false;
   isEditTripOpen = false;
   ideaFilters = defaultIdeaFilters();
-  expandedIdeaIds = new Set();
+  openIdeaId = null;
+  isFilterOpen = false;
+  isAddSheetOpen = false;
   draggedIdeaId = null;
-  isAddIdeaFormOpen = false;
   isMenuOpen = false;
   render();
 }
@@ -1156,9 +1159,11 @@ function renderTripScreen(trip) {
       <button class="tab-btn ${currentTab === "budget" ? "active" : ""}" onclick="showTab('budget')">Budget</button>
       <button class="tab-btn ${currentTab === "notes" ? "active" : ""}" onclick="showTab('notes')">Notes</button>
     </nav>
+    <div id="idea-panel-root">${ideaPanelHtml(trip)}</div>
     ${isShareOpen ? sharePanelHtml(trip) : ""}
     ${isEditTripOpen ? editTripPanelHtml(trip) : ""}
   `;
+  panelJustOpened = false;
   renderTabContent(trip);
 }
 
@@ -1408,6 +1413,13 @@ function handleSaveTrip(event, tripId) {
 }
 
 function showTab(tab) {
+  if (tab !== currentTab) {
+    // The board's panel, filters and add sheet belong to the Ideas tab.
+    if (typeof flushPanelSave === "function") flushPanelSave();
+    openIdeaId = null;
+    isFilterOpen = false;
+    isAddSheetOpen = false;
+  }
   currentTab = tab;
   const trip = getActiveTrip();
   if (trip) renderTripScreen(trip);
@@ -1464,23 +1476,34 @@ function columnKeyForIdea(idea) {
   return idea.finalized ? "itinerary" : "plan";
 }
 
+// The Ideas tab, rebuilt in the LUV-22 redesign (step 3). What was
+// confirmed (Linear's Product Decisions Log, "Round 2 · Ideas board
+// direction"; mockup/ideas-board-options.html on design-directions):
+//   - quick add at the top of The Ideas: type a title, press Enter, and
+//     fill in details later. Planning happens in bursts, so stopping for
+//     a full form per idea kills momentum.
+//   - clicking a card opens a side panel with the night-to-dawn header;
+//     every field saves as you type. The board stays visible behind it.
+//   - filters live in a popover instead of an always-on bar.
+//   - cards drag between columns with a tilt, and delete has an Undo.
+// The cards' fields (storage.js) are unchanged: nothing new is saved.
+
 function ideasTabHtml(trip) {
   const allIdeas = getIdeas(trip.id);
+  const activeFilters = activeIdeaFilterCount();
   const toolbar = `
     <div class="ideas-toolbar-row">
-      <button type="button" class="pill-btn" onclick="toggleAddIdeaForm()">${isAddIdeaFormOpen ? "&times; Close" : "+ Add idea"}</button>
+      <button type="button" class="pill-btn" onclick="handleAddIdeaButton()">${boardIconSvg("i-plus")}Add idea</button>
+      <div class="filter-wrap">
+        <button type="button" class="filter-btn ${activeFilters ? "is-active" : ""}" onclick="event.stopPropagation(); toggleIdeaFilters()" aria-expanded="${isFilterOpen}">
+          ${boardIconSvg("i-filter")}Filters${activeFilters ? `<span class="filter-count">${activeFilters}</span>` : ""}
+        </button>
+        ${isFilterOpen ? ideaFilterPopoverHtml(allIdeas) : ""}
+      </div>
       ${ideasViewToggleHtml()}
     </div>
+    ${isFilterOpen ? `<div class="filter-overlay" onclick="toggleIdeaFilters()"></div>` : ""}
   `;
-  const form = isAddIdeaFormOpen ? ideaFormHtml(trip) : "";
-
-  if (!allIdeas.length) {
-    return `
-      ${toolbar}
-      ${form}
-      ${isAddIdeaFormOpen ? "" : emptyStateHtml('No ideas yet. Click "+ Add idea" above to add your first one.')}
-    `;
-  }
 
   // Filtered once here, then handed to whichever view is showing - the
   // Board and Map views share one filtered list rather than each doing
@@ -1491,9 +1514,8 @@ function ideasTabHtml(trip) {
 
   return `
     ${toolbar}
-    ${form}
-    ${ideaFilterBarHtml(allIdeas)}
     ${boardOrMap}
+    ${isAddSheetOpen ? addIdeaSheetHtml() : ""}
   `;
 }
 
@@ -1514,13 +1536,28 @@ function setIdeasView(view) {
   renderTabContent(getActiveTrip());
 }
 
+// Small line icon from the sprite in index.html.
+function boardIconSvg(id, cls = "") {
+  return `<svg class="ico ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+}
+
 // Pulled out of ideasTabHtml so Board and Map can share the same
 // already-filtered idea list without duplicating filtering logic.
 function kanbanBoardHtml(trip, visibleIdeas) {
   const byColumn = { ideas: [], plan: [], itinerary: [] };
   visibleIdeas.forEach((idea) => byColumn[columnKeyForIdea(idea)].push(idea));
-  const board = KANBAN_COLUMN_ORDER.map((key) => kanbanColumnHtml(trip, key, byColumn[key])).join("");
+  const board = KANBAN_COLUMN_ORDER.map((key) => kanbanColumnHtml(trip, key, sortColumnIdeas(key, byColumn[key]))).join("");
   return `<div class="kanban-board">${board}</div>`;
+}
+
+// Card order isn't saved anywhere, so it comes from when each card was
+// made. A card's id starts with its creation time (makeId() in
+// storage.js), so sorting ids sorts by age. The Ideas column shows the
+// newest first, so a quick-added card appears at the top where you
+// typed it; the other columns keep oldest first, as before.
+function sortColumnIdeas(columnKey, ideas) {
+  const sorted = ideas.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return columnKey === "ideas" ? sorted.reverse() : sorted;
 }
 
 // <option> tags for the stage filter, built from the same
@@ -1533,190 +1570,49 @@ function stageOptionsHtml(selectedValue) {
   ).join("");
 }
 
-// Checkboxes are clustered together in one order - Reservation needed,
-// Urgent, Already reserved - with their related free-text fields after
-// all three, rather than interleaved. Urgent/Already reserved/their
-// notes fields all start disabled (matching a freshly-unchecked
-// Reservation needed) and handleAddFormReservationToggle() below keeps
-// them in sync as you check/uncheck it, so you can never submit
-// "urgent" or "reserved" without "reservation needed" also being true -
-// the same rule storage.js's addIdea() already enforces server-side,
-// just visible here too instead of silently corrected after the fact.
-function ideaFormHtml(trip) {
+/* ---- Filters popover ---- */
+// The same six filters as before, now tucked into a popover under the
+// Filters button (confirmed in round 2) instead of a bar that was
+// always on screen. Filtering is still live; there's no Apply step.
+function ideaFilterPopoverHtml(allIdeas) {
   return `
-    <form class="card form" onsubmit="handleAddIdea(event, '${trip.id}')">
-      <h2>Add an idea</h2>
-      <label>Title
-        <input name="title" type="text" maxlength="25" placeholder="e.g. Table Mountain cable car" required />
-      </label>
-      <label>Description
-        <textarea name="description" placeholder="Why it's interesting, where you saw it..."></textarea>
-      </label>
-      <label>Link
-        <input name="link" type="text" placeholder="e.g. airbnb.com/rooms/123 or https://..." />
-      </label>
-      <div class="row">
-        <label>Region
-          <input name="region" type="text" placeholder="e.g. Cape Town" />
-        </label>
-        <label>Address or meeting point
-          <input name="location" type="text" placeholder="e.g. ferry pier, hotel street address" />
-          <span class="muted small">Where you actually go. The map pins this spot. Shows on the card once it's in The Plan or The Itinerary.</span>
-        </label>
+    <div class="filter-popover" onclick="event.stopPropagation()">
+      <label class="filter-field"><span>Category</span>
+        <select onchange="handleIdeaFilterChange('activityType', this.value)">
+          <option value="all">All categories</option>
+          ${activityTypeOptionsHtml(ideaFilters.activityType)}
+        </select></label>
+      <label class="filter-field"><span>Style</span>
+        <select onchange="handleIdeaFilterChange('style', this.value)">
+          <option value="all">All styles</option>
+          ${ideaStyleOptionsHtml(ideaFilters.style)}
+        </select></label>
+      <label class="filter-field"><span>Region</span>
+        <select onchange="handleIdeaFilterChange('region', this.value)">
+          <option value="all">All regions</option>
+          ${regionOptionsHtml(allIdeas, ideaFilters.region)}
+        </select></label>
+      <label class="filter-field"><span>Stage</span>
+        <select onchange="handleIdeaFilterChange('stage', this.value)">
+          <option value="all">All stages</option>
+          ${stageOptionsHtml(ideaFilters.stage)}
+        </select></label>
+      <label class="filter-field"><span>Reservation</span>
+        <select onchange="handleIdeaFilterChange('reservation', this.value)">
+          <option value="all" ${ideaFilters.reservation === "all" ? "selected" : ""}>All reservation statuses</option>
+          <option value="not_needed" ${ideaFilters.reservation === "not_needed" ? "selected" : ""}>No reservation needed</option>
+          <option value="needs_reservation" ${ideaFilters.reservation === "needs_reservation" ? "selected" : ""}>Needs reservation</option>
+          <option value="reserved" ${ideaFilters.reservation === "reserved" ? "selected" : ""}>Reserved</option>
+        </select></label>
+      <div class="toggle-row">Urgent only
+        <button type="button" class="switch ${ideaFilters.urgentOnly ? "on" : ""}" aria-pressed="${ideaFilters.urgentOnly}" onclick="handleIdeaFilterChange('urgentOnly', ${!ideaFilters.urgentOnly})"></button>
       </div>
-      <div class="row">
-        <label>Category
-          <select name="activityType" onchange="handleAddFormActivityTypeChange(this)">${activityTypeOptionsHtml()}</select>
-        </label>
-        <label>Style
-          <select name="style">${ideaStyleOptionsHtml()}</select>
-        </label>
-      </div>
-      <div class="row" data-activity-fields="flight,transport" style="display:none">
-        <label>From
-          <input name="from" type="text" placeholder="e.g. JFK or Cape Town" />
-        </label>
-        <label>To
-          <input name="to" type="text" placeholder="e.g. CPT or Kruger" />
-        </label>
-      </div>
-      <div class="row" data-activity-fields="flight,transport" style="display:none">
-        <label>Departure date
-          <input name="departureDate" type="date" oninput="refreshAddFormDateNotes(this.form)" />
-        </label>
-        <label>Departure time
-          <input name="departureTime" type="time" />
-        </label>
-      </div>
-      <div data-activity-fields="flight,transport" data-date-note style="display:none"></div>
-      <div class="row" data-activity-fields="flight,transport" style="display:none">
-        <label>Arrival date
-          <input name="arrivalDate" type="date" oninput="refreshAddFormDateNotes(this.form)" />
-        </label>
-        <label>Arrival time
-          <input name="arrivalTime" type="time" />
-        </label>
-      </div>
-      <div class="row" data-activity-fields="lodging" style="display:none">
-        <label>Check-in date
-          <input name="checkInDate" type="date" oninput="refreshAddFormDateNotes(this.form)" />
-        </label>
-        <label>Check-out date
-          <input name="checkOutDate" type="date" oninput="refreshAddFormDateNotes(this.form)" />
-        </label>
-      </div>
-      <div data-activity-fields="lodging" data-date-note style="display:none"></div>
-      <div class="row" data-activity-fields="lodging" style="display:none">
-        <label>Check-in time <span class="muted small">(optional)</span>
-          <input name="checkInTime" type="time" />
-        </label>
-        <label>Check-out time <span class="muted small">(optional)</span>
-          <input name="checkOutTime" type="time" />
-        </label>
-      </div>
-      <label class="form-checkbox-row">
-        <input type="checkbox" name="reservationNeeded" onchange="handleAddFormReservationToggle(this)" />
-        <span>Reservation needed</span>
-      </label>
-      <label class="form-checkbox-row">
-        <input type="checkbox" name="urgent" disabled />
-        <span>Urgent / limited availability</span>
-      </label>
-      <label class="form-checkbox-row">
-        <input type="checkbox" name="reserved" disabled />
-        <span>Already reserved</span>
-      </label>
-      <label>Urgency notes
-        <textarea name="urgencyNotes" placeholder="Why it's urgent (e.g. sells out fast)" disabled></textarea>
-      </label>
-      <label>Confirmation details
-        <textarea name="confirmationInfo" placeholder="Confirmation #, phone number, pickup instructions..." disabled></textarea>
-      </label>
-      <label>Reservation time <span class="muted small">(optional - not every reservation has a fixed time)</span>
-        <input name="reservationTime" type="time" disabled />
-      </label>
-      <button class="primary" type="submit">Add idea</button>
-    </form>
-  `;
-}
-
-// Keeps Urgent/Already reserved/their notes fields in lockstep with
-// Reservation needed inside the add-idea form: unchecking it disables
-// and clears all four (so nothing inconsistent can be typed in while
-// they're grayed out); re-checking it just re-enables them empty,
-// matching how the real card resets rather than restores these values
-// (see handleToggleReservationNeeded).
-function handleAddFormReservationToggle(checkbox) {
-  const form = checkbox.form;
-  const enabled = checkbox.checked;
-  [form.urgent, form.reserved].forEach((el) => {
-    el.disabled = !enabled;
-    if (!enabled) el.checked = false;
-  });
-  [form.urgencyNotes, form.confirmationInfo, form.reservationTime].forEach((el) => {
-    el.disabled = !enabled;
-    if (!enabled) el.value = "";
-  });
-}
-
-// Shows only the logistics fields relevant to the selected Category -
-// Flight/Transport share one set (From/To + departure/arrival date+time),
-// Lodging gets its own (check-in/check-out date). Fields for a
-// different category stay in the DOM (hidden, not removed) so nothing
-// typed into one group is lost if you flip Category back and forth
-// before submitting - same "don't discard what's typed" spirit as the
-// reservation-toggle fields above, just keyed off a select instead of
-// a checkbox.
-function handleAddFormActivityTypeChange(select) {
-  const form = select.form;
-  form.querySelectorAll("[data-activity-fields]").forEach((group) => {
-    const relevantTypes = group.dataset.activityFields.split(",");
-    group.style.display = relevantTypes.includes(select.value) ? "" : "none";
-  });
-  refreshAddFormDateNotes(form);
-}
-
-// The filter bar shown above the board - a slim single row of plain
-// selects (no card box, no field labels above them), matching the
-// layout from the kanban mockup rather than the app's usual boxed
-// .card.form styling. Every control calls handleIdeaFilterChange() on
-// change - there's no separate "Apply" step, filtering happens live.
-function ideaFilterBarHtml(allIdeas) {
-  return `
-    <div class="idea-filter-bar">
-      <select onchange="handleIdeaFilterChange('activityType', this.value)">
-        <option value="all">All categories</option>
-        ${activityTypeOptionsHtml(ideaFilters.activityType)}
-      </select>
-      <select onchange="handleIdeaFilterChange('style', this.value)">
-        <option value="all">All styles</option>
-        ${ideaStyleOptionsHtml(ideaFilters.style)}
-      </select>
-      <select onchange="handleIdeaFilterChange('region', this.value)">
-        <option value="all">All regions</option>
-        ${regionOptionsHtml(allIdeas, ideaFilters.region)}
-      </select>
-      <select onchange="handleIdeaFilterChange('stage', this.value)">
-        <option value="all">All stages</option>
-        ${stageOptionsHtml(ideaFilters.stage)}
-      </select>
-      <select onchange="handleIdeaFilterChange('reservation', this.value)">
-        <option value="all" ${ideaFilters.reservation === "all" ? "selected" : ""}>All reservation statuses</option>
-        <option value="not_needed" ${ideaFilters.reservation === "not_needed" ? "selected" : ""}>No reservation needed</option>
-        <option value="needs_reservation" ${ideaFilters.reservation === "needs_reservation" ? "selected" : ""}>Needs reservation</option>
-        <option value="reserved" ${ideaFilters.reservation === "reserved" ? "selected" : ""}>Reserved</option>
-      </select>
-      <label class="idea-filter-checkbox">
-        <input type="checkbox" onchange="handleIdeaFilterChange('urgentOnly', this.checked)" ${ideaFilters.urgentOnly ? "checked" : ""} />
-        <span>Urgent only</span>
-      </label>
       ${isAnyIdeaFilterActive() ? `<button type="button" class="link-btn" onclick="handleClearIdeaFilters()">Clear filters</button>` : ""}
-    </div>
-  `;
+    </div>`;
 }
 
-function toggleAddIdeaForm() {
-  isAddIdeaFormOpen = !isAddIdeaFormOpen;
+function toggleIdeaFilters() {
+  isFilterOpen = !isFilterOpen;
   renderTabContent(getActiveTrip());
 }
 
@@ -1733,14 +1629,13 @@ function regionOptionsHtml(allIdeas, selectedValue) {
 }
 
 function isAnyIdeaFilterActive() {
-  return (
-    ideaFilters.activityType !== "all" ||
-    ideaFilters.style !== "all" ||
-    ideaFilters.region !== "all" ||
-    ideaFilters.stage !== "all" ||
-    ideaFilters.reservation !== "all" ||
-    ideaFilters.urgentOnly
-  );
+  return activeIdeaFilterCount() > 0;
+}
+
+// How many filters are on, for the number on the Filters button.
+function activeIdeaFilterCount() {
+  return ["activityType", "style", "region", "stage", "reservation"].filter((k) => ideaFilters[k] !== "all").length
+    + (ideaFilters.urgentOnly ? 1 : 0);
 }
 
 function applyIdeaFilters(ideas) {
@@ -1767,22 +1662,114 @@ function handleClearIdeaFilters() {
   renderTabContent(getActiveTrip());
 }
 
+/* ---- Columns and quick add ---- */
+const KANBAN_COLUMN_DOTS = { ideas: "var(--stage-ideas)", plan: "var(--stage-plan)", itinerary: "var(--stage-itinerary)" };
+
 function kanbanColumnHtml(trip, columnKey, columnIdeas) {
   const cards = columnIdeas.map((idea) => kanbanCardHtml(trip, idea, columnKey)).join("");
   return `
-    <div class="kanban-column">
+    <div class="kanban-column" data-column="${columnKey}">
       <div class="kanban-column-header">
+        <span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[columnKey]}"></span>
         <h2>${KANBAN_COLUMN_LABELS[columnKey]}</h2>
         <span class="kanban-column-count">${columnIdeas.length}</span>
       </div>
-      <div class="kanban-dropzone" data-column="${columnKey}"
-           ondragover="handleDropzoneDragOver(event)"
-           ondragleave="handleDropzoneDragLeave(event)"
-           ondrop="handleDropzoneDrop(event, '${trip.id}', '${columnKey}')">
-        ${cards || `<p class="muted small" style="padding: 8px;">Nothing here yet.</p>`}
+      ${columnKey === "ideas" ? quickAddFormHtml("qa-input") : ""}
+      <div class="kanban-dropzone" data-column="${columnKey}">
+        ${cards || `<p class="kanban-empty">${columnKey === "ideas" ? "Type an idea above and press Enter." : "Drag a card here."}</p>`}
       </div>
     </div>
   `;
+}
+
+// The quick-add row: a category button that cycles through the
+// categories on each click (confirmed as built in the mockup), a title
+// box, and Enter to add. The title keeps the old form's 25-character
+// limit, which keeps cards readable on the calendar.
+function quickAddFormHtml(inputId) {
+  const label = activityTypeLabel(quickAddCategory);
+  return `
+    <form class="quick-add" onsubmit="handleQuickAdd(event, '${inputId}')">
+      <button type="button" class="qa-cat" id="${inputId}-cat" title="Category: ${escapeHtml(label)} (click to change)"
+              aria-label="Category: ${escapeHtml(label)}. Click to change." onclick="cycleQuickAddCategory('${inputId}')">${categoryTileHtml(quickAddCategory)}</button>
+      <input id="${inputId}" type="text" maxlength="25" placeholder="Add an idea…" autocomplete="off" aria-label="New idea title" />
+      <kbd aria-hidden="true">↵</kbd>
+    </form>`;
+}
+
+// Changes only the button, not the whole board, so whatever's already
+// typed in the box stays put.
+function cycleQuickAddCategory(inputId) {
+  const values = ACTIVITY_TYPES.map((t) => t.value);
+  quickAddCategory = values[(values.indexOf(quickAddCategory) + 1) % values.length];
+  const btn = document.getElementById(`${inputId}-cat`);
+  const label = activityTypeLabel(quickAddCategory);
+  if (btn) {
+    btn.innerHTML = categoryTileHtml(quickAddCategory);
+    btn.title = `Category: ${label} (click to change)`;
+    btn.setAttribute("aria-label", `Category: ${label}. Click to change.`);
+  }
+  const input = document.getElementById(inputId);
+  if (input) input.focus();
+}
+
+function handleQuickAdd(event, inputId) {
+  event.preventDefault();
+  const trip = getActiveTrip();
+  const input = document.getElementById(inputId);
+  const title = (input && input.value.trim()) || "";
+  if (!trip || !title) return;
+  addIdea(trip.id, { title, activityType: quickAddCategory });
+  const added = getIdeas(trip.id).slice(-1)[0];
+  justAddedIdeaId = added && added.id;
+  // A filter could hide the new card; clear filters so you see it land.
+  if (isAnyIdeaFilterActive()) ideaFilters = defaultIdeaFilters();
+  ideasView = "board";
+  renderTabContent(trip);
+  justAddedIdeaId = null;
+  // The field stays ready for the next idea.
+  const again = document.getElementById(inputId);
+  if (again) again.focus();
+}
+
+// The Add idea button: on a laptop it jumps to quick add; on a phone,
+// where the Ideas column may be scrolled away, it opens a small sheet
+// with the same quick add (both confirmed in round 2).
+function handleAddIdeaButton() {
+  if (window.matchMedia("(max-width: 640px)").matches) {
+    isAddSheetOpen = true;
+    renderTabContent(getActiveTrip());
+    const input = document.getElementById("qa-sheet-input");
+    if (input) input.focus();
+    return;
+  }
+  if (ideasView !== "board") {
+    ideasView = "board";
+    renderTabContent(getActiveTrip());
+  }
+  const input = document.getElementById("qa-input");
+  if (!input) return;
+  input.scrollIntoView({ behavior: "smooth", block: "center" });
+  input.focus();
+  const form = input.closest(".quick-add");
+  form.classList.add("is-flash");
+  setTimeout(() => form.classList.remove("is-flash"), 900);
+}
+
+function addIdeaSheetHtml() {
+  return `
+    <div class="sheet-scrim" onclick="closeAddSheet()"></div>
+    <div class="add-sheet" role="dialog" aria-label="Add an idea">
+      <div class="add-sheet-head"><h2>Add an idea</h2>
+        <button type="button" class="close-x" aria-label="Close" onclick="closeAddSheet()">${boardIconSvg("i-x")}</button></div>
+      ${quickAddFormHtml("qa-sheet-input")}
+      <p class="muted small">Press Enter to add it to The Ideas. Add details later by tapping the card.</p>
+    </div>`;
+}
+
+function closeAddSheet() {
+  isAddSheetOpen = false;
+  renderTabContent(getActiveTrip());
 }
 
 // Turns whatever was typed into the link field into a real, clickable
@@ -1795,7 +1782,43 @@ function normalizedLinkHref(link) {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
+/* ---- Category look ---- */
+// Each category's colored tile on cards, in quick add and in the panel.
+// Short names are for the panel's category chips.
+const CATEGORY_LOOK = {
+  land: { icon: "i-land", short: "Land" },
+  water: { icon: "i-water", short: "Water" },
+  historical: { icon: "i-culture", short: "Historical" },
+  food: { icon: "i-food", short: "Food" },
+  exploring: { icon: "i-explore", short: "Exploring" },
+  flight: { icon: "i-plane", short: "Flight" },
+  lodging: { icon: "i-bed", short: "Lodging" },
+  transport: { icon: "i-ferry", short: "Transport" },
+  other: { icon: "i-other", short: "Other" }
+};
+
+function categoryTileHtml(type, extraClass = "") {
+  const look = CATEGORY_LOOK[type] || CATEGORY_LOOK.other;
+  return `<span class="cat-tile cat-${CATEGORY_LOOK[type] ? type : "other"} ${extraClass}" aria-hidden="true">${boardIconSvg(look.icon)}</span>`;
+}
+
+// One line of logistics under a Flight/Transport/Lodging card's title,
+// when its dates are filled in.
+function cardLogisticsLine(idea) {
+  if ((idea.activityType === "flight" || idea.activityType === "transport") && (idea.from || idea.to || idea.departureDate)) {
+    const route = idea.from || idea.to ? `${escapeHtml(idea.from || "?")} → ${escapeHtml(idea.to || "?")}` : "";
+    const when = idea.departureDate ? `${shortDate(idea.departureDate)}${idea.departureTime ? ` · ${formatTimeShort(idea.departureTime)}` : ""}` : "";
+    return [route, when].filter(Boolean).join(" · ");
+  }
+  if (idea.activityType === "lodging" && idea.checkInDate && idea.checkOutDate && idea.checkOutDate > idea.checkInDate) {
+    const nights = daysBetweenDates(idea.checkInDate, idea.checkOutDate);
+    return `${nights} ${nights === 1 ? "night" : "nights"} · ${shortDate(idea.checkInDate)} – ${shortDate(idea.checkOutDate)}`;
+  }
+  return "";
+}
+
 /* ---- Card dates outside the trip (LUV-24) ---- */
+
 // A Flight/Transport/Lodging date outside the trip's start..end gets an
 // amber note under it. It's a note, not a block: an overnight flight
 // can leave the day before the trip's first day, and a booking can be
@@ -1855,16 +1878,329 @@ function dateRangeNoteHtml(trip, values) {
     </div>`;
 }
 
-// The add form isn't redrawn while you type, so its notes are filled
-// in here whenever a date (or the category) changes.
-function refreshAddFormDateNotes(form) {
-  const trip = getActiveTrip();
-  if (!trip) return;
-  const values = { activityType: form.activityType.value };
-  ["departureDate", "arrivalDate", "checkInDate", "checkOutDate"].forEach((key) => { values[key] = form[key].value; });
-  const html = dateRangeNoteHtml(trip, values);
-  form.querySelectorAll("[data-date-note]").forEach((slot) => { slot.innerHTML = html; });
+/* ---- Cards ---- */
+// One card on the board. Clicking it opens the side panel; pressing and
+// moving it drags it (see the drag section below). Everything you can
+// change lives in the panel, so the card itself only shows.
+function kanbanCardHtml(trip, idea, columnKey) {
+  const needsReservationFlag = idea.reservationNeeded && !idea.reserved;
+  const isReserved = idea.reservationNeeded && idea.reserved;
+  const logistics = cardLogisticsLine(idea);
+  const badges = [
+    idea.style && idea.style !== "none" ? `<span class="badge-flag badge-soft">${escapeHtml(ideaStyleLabel(idea.style))}</span>` : "",
+    idea.urgent ? `<span class="badge-flag badge-urgent">Urgent</span>` : "",
+    needsReservationFlag ? `<span class="badge-flag badge-reservation-needed">Needs reservation</span>` : "",
+    isReserved ? `<span class="badge-flag badge-reserved">Reserved</span>` : ""
+  ].join("");
+  // The address shows once a card has left The Ideas, when it's useful
+  // reference rather than clutter (LUV-36). It's always editable in
+  // the panel.
+  const address = columnKey !== "ideas" && idea.location.placeName
+    ? `<div class="idea-card-sub">${boardIconSvg("i-pin")}${escapeHtml(idea.location.placeName)}</div>` : "";
+  const sparse = !idea.region && !logistics && !idea.description && !badges;
+  const classes = ["idea-card", openIdeaId === idea.id ? "is-open" : "", justAddedIdeaId === idea.id ? "pop-in" : ""].join(" ");
+  return `
+    <div class="${classes}" data-idea-id="${idea.id}" data-column="${columnKey}" tabindex="0" role="button"
+         aria-label="${escapeHtml(idea.title || "Untitled idea")}. Open details."
+         onpointerdown="ideaPointerDown(event)" onkeydown="ideaCardKey(event, '${idea.id}')">
+      <div class="idea-card-top">
+        ${categoryTileHtml(idea.activityType)}
+        <div class="idea-card-text">
+          <div class="idea-card-title">${escapeHtml(idea.title) || "Untitled idea"}</div>
+          ${logistics ? `<div class="idea-card-sub">${logistics}</div>` : idea.region ? `<div class="idea-card-sub">${boardIconSvg("i-pin")}${escapeHtml(idea.region)}</div>` : ""}
+        </div>
+      </div>
+      ${address}
+      ${badges ? `<div class="idea-card-badges">${badges}</div>` : ""}
+      ${sparse ? `<div class="idea-card-hint">Just a title for now · ${window.matchMedia("(hover: none)").matches ? "tap" : "click"} to add details</div>` : ""}
+    </div>
+  `;
 }
+
+function ideaCardKey(event, ideaId) {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    openIdeaPanel(ideaId);
+  }
+}
+
+/* ---- The side panel ---- */
+// Opens over the right side of the board; the board stays visible and
+// draggable behind it (confirmed: it overlays rather than squeezing the
+// board, so on a laptop you can't drop into The Itinerary while it's
+// open). On a phone it fills the screen. It lives outside #tab-content,
+// so the board can redraw as you type without disturbing the field
+// you're in.
+function openIdeaPanel(ideaId) {
+  flushPanelSave();
+  const wasOpen = !!openIdeaId;
+  openIdeaId = ideaId;
+  panelJustOpened = !wasOpen;
+  refreshIdeaPanel();
+  renderTabContent(getActiveTrip());
+}
+
+function closeIdeaPanel() {
+  flushPanelSave();
+  openIdeaId = null;
+  const el = document.getElementById("idea-panel-root");
+  if (el) el.innerHTML = "";
+  renderTabContent(getActiveTrip());
+}
+
+// Redraws just the panel. Called after anything that changes which
+// fields it should show (category, the reservation switch, stage).
+function refreshIdeaPanel() {
+  const root = document.getElementById("idea-panel-root");
+  const trip = getActiveTrip();
+  if (!root || !trip) return;
+  root.innerHTML = ideaPanelHtml(trip);
+  panelJustOpened = false;
+}
+
+function ideaPanelHtml(trip) {
+  const idea = openIdeaId && getIdeas(trip.id).find((i) => i.id === openIdeaId);
+  if (!idea || currentTab !== "ideas") return "";
+  const col = columnKeyForIdea(idea);
+  const f = (field) => `data-field="${field}" oninput="panelInput(this)" onchange="panelCommit(this)"`;
+  const catChips = ACTIVITY_TYPES.map((t) => `
+    <button type="button" class="${t.value === idea.activityType ? "on" : ""}" onclick="handlePanelCategory('${t.value}')">
+      ${categoryTileHtml(t.value)}${escapeHtml((CATEGORY_LOOK[t.value] || CATEGORY_LOOK.other).short)}</button>`).join("");
+  const stagePick = KANBAN_COLUMN_ORDER.map((k) => `
+    <button type="button" class="${k === col ? "on" : ""}" onclick="handlePanelStage('${k}')">${KANBAN_COLUMN_LABELS[k].replace("The ", "")}</button>`).join("");
+  const sw = (on, onclick, label, disabled) => `
+    <div class="toggle-row${disabled ? " is-disabled" : ""}">${label}
+      <button type="button" class="switch ${on ? "on" : ""}" aria-pressed="${on}" aria-label="${label}" ${disabled ? "disabled" : `onclick="${onclick}"`}></button>
+    </div>`;
+
+  return `
+    <aside id="idea-panel" class="idea-panel ${panelJustOpened ? "is-entering" : ""}" role="dialog" aria-label="Idea details">
+      <div class="idea-panel-head">
+        ${HOME_WAVES_SVG}
+        <div class="idea-panel-row">
+          ${categoryTileHtml(idea.activityType, "is-big")}
+          <input class="idea-panel-title" type="text" maxlength="25" placeholder="Name this idea" value="${escapeHtml(idea.title)}" ${f("title")} aria-label="Title" />
+          <button type="button" class="close-x" aria-label="Close" onclick="closeIdeaPanel()">${boardIconSvg("i-x")}</button>
+        </div>
+        <div class="idea-panel-pills">
+          <span class="pill-sky" id="panel-pill-region" ${idea.region ? "" : "hidden"}>${escapeHtml(idea.region)}</span>
+          <span class="pill-sky">${KANBAN_COLUMN_LABELS[col]}</span>
+        </div>
+      </div>
+
+      <div class="idea-panel-body">
+        <div class="pf"><span>Stage</span><div class="stage-pick">${stagePick}</div></div>
+
+        <section class="pf-section"><h4>What &amp; where</h4>
+          <div class="pf"><span>Category</span><div class="cat-pick">${catChips}</div></div>
+          <div class="pf-row">
+            <label class="pf">Region<input type="text" placeholder="e.g. Isle of Skye" value="${escapeHtml(idea.region)}" ${f("region")} /></label>
+            <label class="pf">Style<select data-field="style" onchange="panelCommit(this)">${ideaStyleOptionsHtml(idea.style)}</select></label>
+          </div>
+          <label class="pf">Address or meeting point
+            <input type="text" placeholder="Where you physically go: the pier, not the island" value="${escapeHtml(idea.location.placeName)}"
+                   data-field="placeName" onchange="panelCommit(this)" />
+            <small class="muted">The map pins this spot. It shows on the card once the idea leaves The Ideas.</small>
+          </label>
+        </section>
+
+        ${panelLogisticsHtml(trip, idea)}
+
+        <section class="pf-section"><h4>Why &amp; link</h4>
+          <label class="pf">Notes<textarea placeholder="Why it's interesting, where you saw it…" ${f("description")}>${escapeHtml(idea.description)}</textarea></label>
+          <label class="pf">Link
+            <span class="pf-link"><input type="text" placeholder="e.g. threechimneys.co.uk" value="${escapeHtml(idea.link)}" ${f("link")} />
+            ${idea.link ? `<a href="${escapeHtml(normalizedLinkHref(idea.link))}" target="_blank" rel="noopener">Open ↗</a>` : ""}</span>
+          </label>
+        </section>
+
+        <section class="pf-section"><h4>Booking</h4>
+          ${sw(idea.reservationNeeded, `handleToggleReservationNeeded('${trip.id}', '${idea.id}', ${idea.reservationNeeded})`, "Needs a reservation")}
+          ${idea.reservationNeeded ? `
+            ${sw(idea.reserved, `handleToggleReserved('${trip.id}', '${idea.id}', ${idea.reserved})`, "Reserved")}
+            ${sw(idea.urgent, `handleToggleIdeaUrgent('${trip.id}', '${idea.id}', ${idea.urgent})`, "Urgent")}
+            ${idea.urgent ? `<label class="pf">Why it's urgent<input type="text" placeholder="e.g. sells out fast" value="${escapeHtml(idea.urgencyNotes)}" ${f("urgencyNotes")} /></label>` : ""}
+            <div class="pf-row">
+              <label class="pf">Reservation time <small class="muted">(optional)</small><input type="time" value="${escapeHtml(idea.reservationTime)}" data-field="reservationTime" onchange="panelCommit(this)" /></label>
+              <span></span>
+            </div>
+            <label class="pf">Confirmation details<textarea placeholder="Confirmation #, phone number, pickup instructions…" ${f("confirmationInfo")}>${escapeHtml(idea.confirmationInfo)}</textarea></label>
+            ${idea.reserved && !idea.confirmationInfo ? `<div class="confirmation-nudge">Add confirmation details so it's easy to find while you're traveling.</div>` : ""}
+          ` : `<p class="muted small pf-note">Turn this on to track whether it's booked, how urgent it is, and the confirmation details.</p>`}
+        </section>
+      </div>
+
+      <div class="idea-panel-foot">
+        <span class="muted small">Saves as you type</span>
+        <button type="button" class="panel-delete" onclick="handleDeleteIdea('${trip.id}', '${idea.id}')">${boardIconSvg("i-trash")}Delete</button>
+      </div>
+    </aside>`;
+}
+
+// Type-specific fields: Flight and Transport share From/To and
+// departure/arrival; Lodging has check-in/check-out. Same fields and
+// labels as before, now in the panel.
+function panelLogisticsHtml(trip, idea) {
+  const d = (field, label, type, note) => `<label class="pf">${label}${note ? ` <small class="muted">${note}</small>` : ""}<input type="${type}" value="${escapeHtml(idea[field])}" data-field="${field}" onchange="panelCommit(this)" /></label>`;
+  if (idea.activityType === "flight" || idea.activityType === "transport") {
+    return `
+      <section class="pf-section"><h4>${escapeHtml(activityTypeLabel(idea.activityType).split(" (")[0])} details</h4>
+        <div class="pf-row">
+          <label class="pf">From<input type="text" placeholder="e.g. JFK or Mallaig" value="${escapeHtml(idea.from)}" data-field="from" oninput="panelInput(this)" onchange="panelCommit(this)" /></label>
+          <label class="pf">To<input type="text" placeholder="e.g. EDI or Armadale" value="${escapeHtml(idea.to)}" data-field="to" oninput="panelInput(this)" onchange="panelCommit(this)" /></label>
+        </div>
+        <div class="pf-row">${d("departureDate", "Departure date", "date")}${d("departureTime", "Departure time", "time")}</div>
+        ${dateRangeNoteHtml(trip, idea)}
+        <div class="pf-row">${d("arrivalDate", "Arrival date", "date")}${d("arrivalTime", "Arrival time", "time")}</div>
+      </section>`;
+  }
+  if (idea.activityType === "lodging") {
+    return `
+      <section class="pf-section"><h4>Lodging details</h4>
+        <div class="pf-row">${d("checkInDate", "Check-in date", "date")}${d("checkOutDate", "Check-out date", "date")}</div>
+        ${dateRangeNoteHtml(trip, idea)}
+        <div class="pf-row">${d("checkInTime", "Check-in time", "time", "(optional)")}${d("checkOutTime", "Check-out time", "time", "(optional)")}</div>
+      </section>`;
+  }
+  return "";
+}
+
+/* ---- Saving as you type ---- */
+// Text fields save a moment after you stop typing (not on every key,
+// which would send a save, and for title/region a fresh map lookup, per
+// letter), and again the moment you leave the field. Dates, times and
+// dropdowns save when they change.
+const PANEL_SAVE_DELAY_MS = 600;
+let panelSaveTimer = null;
+let panelPendingSave = null;
+
+function panelInput(el) {
+  panelPendingSave = { ideaId: openIdeaId, field: el.dataset.field, value: el.value };
+  clearTimeout(panelSaveTimer);
+  panelSaveTimer = setTimeout(flushPanelSave, PANEL_SAVE_DELAY_MS);
+  // The header's region pill follows along as you type.
+  if (el.dataset.field === "region") {
+    const pill = document.getElementById("panel-pill-region");
+    if (pill) { pill.textContent = el.value; pill.hidden = !el.value.trim(); }
+  }
+}
+
+function panelCommit(el) {
+  panelPendingSave = { ideaId: openIdeaId, field: el.dataset.field, value: el.value };
+  flushPanelSave();
+  // Dates can add or clear the "outside the trip" note.
+  if (["departureDate", "arrivalDate", "checkInDate", "checkOutDate"].includes(el.dataset.field)) refreshIdeaPanel();
+}
+
+function flushPanelSave() {
+  clearTimeout(panelSaveTimer);
+  const save = panelPendingSave;
+  panelPendingSave = null;
+  const trip = getActiveTrip();
+  if (!save || !trip) return;
+  const idea = getIdeas(trip.id).find((i) => i.id === save.ideaId);
+  if (!idea) return;
+  if (save.field === "placeName") {
+    const placeName = save.value.trim();
+    if (placeName === (idea.location.placeName || "")) return;
+    // A changed address needs a fresh map lookup.
+    setIdeaLocation(trip.id, save.ideaId, { placeName, lat: null, lng: null, geocodeStatus: "pending", precision: null });
+  } else {
+    // Text is trimmed when saved, except mid-typing spaces still in the box.
+    const value = ["title", "region", "description", "link", "urgencyNotes", "confirmationInfo", "from", "to"].includes(save.field) ? save.value.trim() : save.value;
+    if (value === (idea[save.field] || "")) return;
+    updateIdea(trip.id, save.ideaId, { [save.field]: value });
+  }
+  // Redraw the board (the panel lives outside it, so the field you're
+  // typing in is left alone).
+  renderTabContent(trip);
+}
+
+function handlePanelCategory(type) {
+  const trip = getActiveTrip();
+  flushPanelSave();
+  updateIdea(trip.id, openIdeaId, { activityType: type });
+  refreshIdeaPanel();
+  renderTabContent(trip);
+}
+
+function handlePanelStage(columnKey) {
+  const trip = getActiveTrip();
+  flushPanelSave();
+  moveIdeaToColumn(trip.id, openIdeaId, columnKey);
+  refreshIdeaPanel();
+}
+
+/* ---- Editing helpers kept from before ---- */
+// The address (location.placeName) is nested under idea.location and, unlike the plain
+// fields above, has a real second concern: an edited place name
+// invalidates whatever lat/lng was previously looked up for the old
+// text. Resetting geocodeStatus back to "pending" (and clearing
+// lat/lng) here means an edited idea always gets re-geocoded rather
+// than silently keeping a stale pin position.
+function handleUpdateIdeaLocation(tripId, ideaId, placeName) {
+  setIdeaLocation(tripId, ideaId, { placeName, lat: null, lng: null, geocodeStatus: "pending", precision: null });
+  renderTabContent(getActiveTrip());
+}
+
+// Moving a card sets the fields that together define its column
+// (selected, finalized) - the column itself is never stored directly.
+// Leaving The Itinerary while a reservation is actually in place
+// (reservationNeeded && reserved) is treated as canceling that
+// reservation, so it's gated behind a confirm() - the same
+// are-you-sure pattern the app already uses for confirmDeleteTrip().
+// Declining leaves everything untouched; this check runs for BOTH the
+// move buttons and drag-and-drop, since both funnel through here.
+function moveIdeaToColumn(tripId, ideaId, columnKey) {
+  const idea = getIdeas(tripId).find((i) => i.id === ideaId);
+  if (!idea) return;
+
+  const currentColumn = columnKeyForIdea(idea);
+  if (currentColumn === columnKey) return; // dropped back where it started
+
+  const hasLiveReservation = idea.reservationNeeded && idea.reserved;
+  const updates = {
+    selected: columnKey !== "ideas",
+    finalized: columnKey === "itinerary"
+  };
+
+  if (currentColumn === "itinerary" && columnKey !== "itinerary" && hasLiveReservation) {
+    const confirmed = confirm(
+      `"${idea.title}" has an active reservation. Moving it out of The Itinerary means this reservation needs to be canceled - continue?`
+    );
+    if (!confirmed) return;
+    updates.reserved = false;
+  }
+
+  // Fixed 2026-09-12 (LUV-7 Step 2): leaving The Itinerary used to
+  // leave the card's calendar placement (scheduled) untouched - it
+  // just became invisible, filtered out of the calendar view, rather
+  // than actually clearing. A card moved back in later would then
+  // start from a stale placement instead of a clean slate.
+  if (currentColumn === "itinerary" && columnKey !== "itinerary") {
+    unscheduleIdea(tripId, ideaId);
+  }
+
+  updateIdea(tripId, ideaId, updates);
+  renderTabContent(getActiveTrip());
+  if (openIdeaId === ideaId) refreshIdeaPanel();
+}
+
+function handleDragStart(event, ideaId) {
+  draggedIdeaId = ideaId;
+  event.currentTarget.classList.add("dragging");
+  event.dataTransfer.effectAllowed = "move";
+}
+
+function handleDragEnd(event) {
+  event.currentTarget.classList.remove("dragging");
+  draggedIdeaId = null;
+}
+
+
+/* ---- Kept for the calendar's edit popover ---- */
+// The calendar's click-to-edit popover still edits inline with these
+// (it's redesigned in step 4); the board uses its side panel instead.
 
 // Type-specific logistics fields, editable inline like every other
 // field in the card - shown only when Category is Flight/Transport
@@ -1938,147 +2274,6 @@ function logisticsFieldsHtml(trip, idea) {
   return "";
 }
 
-// One card. See product-decisions.md for what each field means and
-// mockup/kanban-mockup.html (now retired) for how this layout was
-// reviewed before being built for real.
-function kanbanCardHtml(trip, idea, columnKey) {
-  const idx = KANBAN_COLUMN_ORDER.indexOf(columnKey);
-  const isExpanded = expandedIdeaIds.has(idea.id);
-  const needsReservationFlag = idea.reservationNeeded && !idea.reserved;
-  const isReserved = idea.reservationNeeded && idea.reserved;
-
-  const backBtn = idx > 0
-    ? `<button class="kanban-move-btn" type="button" title="Move back to ${KANBAN_COLUMN_LABELS[KANBAN_COLUMN_ORDER[idx - 1]]}" onclick="moveIdeaToColumn('${trip.id}', '${idea.id}', '${KANBAN_COLUMN_ORDER[idx - 1]}')">&larr;</button>`
-    : "";
-  const forwardBtn = idx < KANBAN_COLUMN_ORDER.length - 1
-    ? `<button class="kanban-move-btn" type="button" title="Move to ${KANBAN_COLUMN_LABELS[KANBAN_COLUMN_ORDER[idx + 1]]}" onclick="moveIdeaToColumn('${trip.id}', '${idea.id}', '${KANBAN_COLUMN_ORDER[idx + 1]}')">&rarr;</button>`
-    : "";
-
-  // Region is coarse and always visible - it's what orients you while
-  // browsing the board. The address (location.placeName) is collected
-  // the whole time (the map needs it for every candidate) but only
-  // DISPLAYED once an idea has left The Ideas, when it becomes useful
-  // as reference info rather than clutter next to the Region line.
-  //
-  // "Address or meeting point" means the place you physically go, not
-  // the attraction's name - the ferry pier rather than the island. The
-  // card title already says what it is. See LUV-36 in the Product
-  // Decisions Log for why this is one field rather than two.
-  const exactLocationLine = columnKey !== "ideas" && idea.location.placeName
-    ? `<div class="kanban-card-exact-location">&#128204; Address: ${escapeHtml(idea.location.placeName)}</div>`
-    : "";
-
-  return `
-    <div class="kanban-card ${isExpanded ? "is-expanded" : ""}"
-         data-idea-id="${idea.id}"
-         draggable="${isExpanded ? "false" : "true"}"
-         ondragstart="handleDragStart(event, '${idea.id}')"
-         ondragend="handleDragEnd(event)">
-      <div class="kanban-card-header">
-        <div class="kanban-card-title-row" onclick="toggleExpanded('${idea.id}')">
-          <span class="kanban-chevron ${isExpanded ? "is-expanded" : ""}">&#9656;</span>
-          <span class="kanban-card-title">${escapeHtml(idea.title)}</span>
-        </div>
-        <!-- Only buttons up here. Badges live on the line below (LUV-46):
-             on a phone, a badge in this row squeezed the title to nothing. -->
-        <div class="kanban-card-actions">
-          ${backBtn}
-          ${forwardBtn}
-          <button class="icon-btn danger" type="button" onclick="handleDeleteIdea('${trip.id}', '${idea.id}')" aria-label="Delete idea">&times;</button>
-        </div>
-      </div>
-
-      <div class="kanban-card-collapsed-meta">
-        ${idea.urgent ? `<span class="badge-flag badge-urgent">Urgent</span>` : ""}
-        ${idea.region ? `<span class="kanban-card-region">&#128205; ${escapeHtml(idea.region)}</span>` : ""}
-        <span class="pill pill-activity">${activityTypeIconHtml(idea.activityType)}${escapeHtml(activityTypeLabel(idea.activityType))}</span>
-        ${needsReservationFlag ? `<span class="badge-flag badge-reservation-needed">Needs reservation</span>` : ""}
-        ${isReserved ? `<span class="badge-flag badge-reserved">&#10003; Reserved</span>` : ""}
-      </div>
-      ${exactLocationLine}
-
-      <div class="kanban-card-body">
-        <div class="idea-edit-fields">
-          <div class="idea-edit-row">
-            <label class="idea-edit-field">
-              <span>Category</span>
-              <select onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'activityType', this.value)">${activityTypeOptionsHtml(idea.activityType)}</select>
-            </label>
-            <label class="idea-edit-field">
-              <span>Style</span>
-              <select onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'style', this.value)">${ideaStyleOptionsHtml(idea.style)}</select>
-            </label>
-          </div>
-          ${logisticsFieldsHtml(trip, idea)}
-          <label class="idea-edit-field">
-            <span>Region</span>
-            <input type="text" placeholder="e.g. Cape Town" value="${escapeHtml(idea.region)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'region', this.value.trim())" />
-          </label>
-          ${columnKey !== "ideas" ? `
-            <label class="idea-edit-field">
-              <span>Address or meeting point</span>
-              <input type="text" placeholder="e.g. ferry pier, hotel street address" value="${escapeHtml(idea.location.placeName)}" onchange="handleUpdateIdeaLocation('${trip.id}', '${idea.id}', this.value.trim())" />
-            </label>
-          ` : ""}
-          <label class="idea-edit-field">
-            <span>Description</span>
-            <textarea placeholder="Why it's interesting, where you saw it..." onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'description', this.value.trim())">${escapeHtml(idea.description)}</textarea>
-          </label>
-          <label class="idea-edit-field">
-            <span>Link</span>
-            <div class="idea-edit-link-row">
-              <input type="text" placeholder="e.g. airbnb.com/rooms/123 or https://..." value="${escapeHtml(idea.link)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'link', this.value.trim())" />
-              ${idea.link ? `<a class="kanban-card-link" href="${escapeHtml(normalizedLinkHref(idea.link))}" target="_blank" rel="noopener">Open &#8599;</a>` : ""}
-            </div>
-          </label>
-        </div>
-
-        <div class="kanban-card-controls">
-          <button class="toggle-pill ${idea.reservationNeeded ? "is-on" : ""}" type="button"
-            onclick="handleToggleReservationNeeded('${trip.id}', '${idea.id}', ${idea.reservationNeeded})">
-            Reservation needed: ${idea.reservationNeeded ? "Yes" : "No"}
-          </button>
-          ${idea.reservationNeeded ? `
-            <button class="toggle-pill ${idea.reserved ? "is-on" : ""}" type="button"
-              onclick="handleToggleReserved('${trip.id}', '${idea.id}', ${idea.reserved})">
-              Reserved: ${idea.reserved ? "Yes" : "No"}
-            </button>
-          ` : ""}
-          <button class="badge-urgent-toggle ${idea.urgent ? "is-urgent" : ""}" type="button"
-            ${idea.reservationNeeded ? `onclick="handleToggleIdeaUrgent('${trip.id}', '${idea.id}', ${idea.urgent})"` : "disabled"}>
-            ${idea.urgent ? "Urgent" : "Mark urgent"}
-          </button>
-        </div>
-
-        ${idea.urgent ? `
-          <label class="confirmation-info-field">
-            <span>Urgency notes</span>
-            <textarea placeholder="Why it's urgent (e.g. sells out fast)" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'urgencyNotes', this.value.trim())">${escapeHtml(idea.urgencyNotes)}</textarea>
-          </label>
-        ` : ""}
-
-        ${idea.reservationNeeded ? `
-          <label class="confirmation-info-field">
-            <span>Confirmation details</span>
-            <textarea placeholder="Confirmation #, phone number, pickup instructions..." onchange="handleUpdateConfirmationInfo('${trip.id}', '${idea.id}', this.value)">${escapeHtml(idea.confirmationInfo)}</textarea>
-          </label>
-          <label class="idea-edit-field">
-            <span>Reservation time <span class="muted small">(optional - not every reservation has a fixed time)</span></span>
-            <input type="time" value="${escapeHtml(idea.reservationTime)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'reservationTime', this.value)" />
-          </label>
-          ${idea.reserved && !idea.confirmationInfo ? `<div class="confirmation-nudge">Add confirmation details so it's easy to find while you're traveling.</div>` : ""}
-        ` : ""}
-      </div>
-    </div>
-  `;
-}
-
-function toggleExpanded(ideaId) {
-  if (expandedIdeaIds.has(ideaId)) expandedIdeaIds.delete(ideaId);
-  else expandedIdeaIds.add(ideaId);
-  renderTabContent(getActiveTrip());
-}
-
 // Generic inline-edit setter for the plain fields on a card (title,
 // description, link, region, category, style, urgency notes) - all
 // wired the same way Confirmation details already was: change the
@@ -2089,84 +2284,172 @@ function handleUpdateIdeaField(tripId, ideaId, field, value) {
   renderTabContent(getActiveTrip());
 }
 
-// The address (location.placeName) is nested under idea.location and, unlike the plain
-// fields above, has a real second concern: once real geocoding exists,
-// an edited place name invalidates whatever lat/lng was previously
-// looked up for the old text. Resetting geocodeStatus back to
-// "pending" (and clearing lat/lng) here means an edited idea always
-// gets re-geocoded rather than silently keeping a stale pin position.
-function handleUpdateIdeaLocation(tripId, ideaId, placeName) {
-  setIdeaLocation(tripId, ideaId, { placeName, lat: null, lng: null, geocodeStatus: "pending", precision: null });
+function handleUpdateConfirmationInfo(tripId, ideaId, value) {
+  updateIdea(tripId, ideaId, { confirmationInfo: value.trim() });
   renderTabContent(getActiveTrip());
 }
 
-// Moving a card sets the fields that together define its column
-// (selected, finalized) - the column itself is never stored directly.
-// Leaving The Itinerary while a reservation is actually in place
-// (reservationNeeded && reserved) is treated as canceling that
-// reservation, so it's gated behind a confirm() - the same
-// are-you-sure pattern the app already uses for confirmDeleteTrip().
-// Declining leaves everything untouched; this check runs for BOTH the
-// move buttons and drag-and-drop, since both funnel through here.
-function moveIdeaToColumn(tripId, ideaId, columnKey) {
-  const idea = getIdeas(tripId).find((i) => i.id === ideaId);
-  if (!idea) return;
 
-  const currentColumn = columnKeyForIdea(idea);
-  if (currentColumn === columnKey) return; // dropped back where it started
+/* ---- Dragging cards between columns ---- */
+// The tilt-and-lift drag confirmed in round 1.5: the card follows the
+// pointer exactly (it's moved into <body> and positioned with a
+// transform), leans with your movement on a spring, and a pulsing slot
+// shows where it will land. With a mouse, a press becomes a drag after
+// moving 6px, so a plain click still opens the panel. On a touch screen,
+// moving your finger has to keep scrolling the board, so a drag starts
+// with a short press-and-hold instead.
+//
+// Cards move between columns only. The order inside a column isn't
+// saved anywhere (see sortColumnIdeas), so the slot shows where the card
+// will actually end up rather than letting you pick a spot it wouldn't
+// keep.
+const DRAG_START_PX = 6;
+const TOUCH_HOLD_MS = 350;
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let boardPress = null;
+let boardDrag = null;
 
-  const hasLiveReservation = idea.reservationNeeded && idea.reserved;
-  const updates = {
-    selected: columnKey !== "ideas",
-    finalized: columnKey === "itinerary"
+function ideaPointerDown(event) {
+  if (event.button > 0 || boardDrag) return;
+  if (event.target.closest("a, button, input, textarea, select")) return;
+  const card = event.currentTarget;
+  boardPress = { card, x: event.clientX, y: event.clientY, touch: event.pointerType === "touch", holdTimer: null };
+  if (boardPress.touch) {
+    boardPress.holdTimer = setTimeout(() => {
+      if (boardPress && boardPress.card === card) {
+        card.classList.add("is-held");
+        startBoardDrag(card, boardPress.x, boardPress.y);
+      }
+    }, TOUCH_HOLD_MS);
+  }
+}
+
+document.addEventListener("pointermove", (event) => {
+  if (boardPress && !boardDrag) {
+    const moved = Math.hypot(event.clientX - boardPress.x, event.clientY - boardPress.y);
+    if (boardPress.touch) {
+      // Moving before the hold finishes means you're scrolling.
+      if (moved > 8) { clearTimeout(boardPress.holdTimer); boardPress = null; }
+    } else if (moved > DRAG_START_PX) {
+      startBoardDrag(boardPress.card, boardPress.x, boardPress.y);
+    }
+  }
+  if (boardDrag && !boardDrag.dropping) moveBoardDrag(event.clientX, event.clientY);
+});
+
+document.addEventListener("pointerup", () => {
+  if (boardDrag) { if (!boardDrag.dropping) endBoardDrag(); return; }
+  if (boardPress) {
+    clearTimeout(boardPress.holdTimer);
+    const id = boardPress.card.dataset.ideaId;
+    boardPress = null;
+    openIdeaPanel(id);
+  }
+});
+
+document.addEventListener("pointercancel", () => {
+  if (boardPress) { clearTimeout(boardPress.holdTimer); boardPress = null; }
+  if (boardDrag && !boardDrag.dropping) endBoardDrag();
+});
+
+// While a touch drag is on, stop the page from scrolling under it.
+document.addEventListener("touchmove", (event) => {
+  if (boardDrag) event.preventDefault();
+}, { passive: false });
+
+function startBoardDrag(card, px, py) {
+  boardPress = null;
+  card.classList.remove("pop-in");
+  const rect = card.getBoundingClientRect();
+  const slot = document.createElement("div");
+  slot.className = "drop-slot";
+  slot.style.height = `${rect.height}px`;
+  card.after(slot);
+  card.style.width = `${rect.width}px`;
+  card.classList.add("drag-ghost");
+  document.body.appendChild(card);
+  document.body.classList.add("is-dragging-card");
+  boardDrag = {
+    card, slot, id: card.dataset.ideaId, from: card.dataset.column,
+    grabX: px - rect.left, grabY: py - rect.top, x: rect.left, y: rect.top,
+    lastX: px, vx: 0, rot: 0, rotV: 0, scale: 1, scaleV: 0, dropping: false
   };
+  requestAnimationFrame(boardDragTick);
+}
 
-  if (currentColumn === "itinerary" && columnKey !== "itinerary" && hasLiveReservation) {
-    const confirmed = confirm(
-      `"${idea.title}" has an active reservation. Moving it out of The Itinerary means this reservation needs to be canceled - continue?`
-    );
-    if (!confirmed) return;
-    updates.reserved = false;
+function moveBoardDrag(px, py) {
+  const d = boardDrag;
+  d.x = px - d.grabX;
+  d.y = py - d.grabY;
+  d.vx = px - d.lastX;
+  d.lastX = px;
+  const columns = [...document.querySelectorAll(".kanban-column")];
+  const column = columns.find((c) => { const b = c.getBoundingClientRect(); return px >= b.left && px <= b.right; });
+  columns.forEach((c) => c.classList.toggle("drop-target", c === column));
+  if (!column) return;
+  // Put the slot where the card will really land in that column.
+  const key = column.dataset.column;
+  const zone = column.querySelector(".kanban-dropzone");
+  const empty = zone.querySelector(".kanban-empty");
+  if (empty) empty.hidden = true;
+  const others = [...zone.querySelectorAll(".idea-card")];
+  const goesBefore = others.find((c) => (key === "ideas" ? c.dataset.ideaId < d.id : c.dataset.ideaId > d.id));
+  if (goesBefore) { if (d.slot.nextElementSibling !== goesBefore) goesBefore.before(d.slot); }
+  else if (d.slot.parentElement !== zone || d.slot.nextElementSibling) zone.appendChild(d.slot);
+}
+
+// A small spring: the card leans toward the direction you're moving
+// (more when you move faster), settles back, and lifts slightly.
+function boardDragTick() {
+  const d = boardDrag;
+  if (!d) return;
+  const target = d.dropping ? 0 : (prefersReducedMotion ? 0 : -3 + Math.max(-14, Math.min(14, d.vx * 0.9)));
+  d.vx *= 0.85;
+  d.rotV = (d.rotV + (target - d.rot) * 0.16) * 0.78;
+  d.rot += d.rotV;
+  d.scaleV = (d.scaleV + ((d.dropping ? 1 : 1.05) - d.scale) * 0.22) * 0.7;
+  d.scale += d.scaleV;
+  if (d.dropping) {
+    d.x += (d.toX - d.x) * 0.22;
+    d.y += (d.toY - d.y) * 0.22;
+    const settled = Math.abs(d.toX - d.x) < 0.5 && Math.abs(d.toY - d.y) < 0.5 && Math.abs(d.rot) < 0.2 && Math.abs(d.scale - 1) < 0.003;
+    if (settled || prefersReducedMotion) return finishBoardDrag();
   }
-
-  // Fixed 2026-09-12 (LUV-7 Step 2): leaving The Itinerary used to
-  // leave the card's calendar placement (scheduled) untouched - it
-  // just became invisible, filtered out of the calendar view, rather
-  // than actually clearing. A card moved back in later would then
-  // start from a stale placement instead of a clean slate.
-  if (currentColumn === "itinerary" && columnKey !== "itinerary") {
-    unscheduleIdea(tripId, ideaId);
-  }
-
-  updateIdea(tripId, ideaId, updates);
-  renderTabContent(getActiveTrip());
+  d.card.style.transform = `translate3d(${d.x}px, ${d.y}px, 0) rotate(${d.rot}deg) scale(${d.scale})`;
+  requestAnimationFrame(boardDragTick);
 }
 
-function handleDropzoneDragOver(event) {
-  event.preventDefault();
-  event.currentTarget.classList.add("drag-over");
+function endBoardDrag() {
+  const r = boardDrag.slot.getBoundingClientRect();
+  boardDrag.toX = r.left;
+  boardDrag.toY = r.top;
+  boardDrag.dropping = true;
+  document.querySelectorAll(".kanban-column").forEach((c) => c.classList.remove("drop-target"));
 }
 
-function handleDropzoneDragLeave(event) {
-  event.currentTarget.classList.remove("drag-over");
+function finishBoardDrag() {
+  const d = boardDrag;
+  const column = d.slot.closest(".kanban-column");
+  const to = column ? column.dataset.column : d.from;
+  document.body.classList.remove("is-dragging-card");
+  d.card.remove();
+  d.slot.remove();
+  boardDrag = null;
+  const trip = getActiveTrip();
+  // moveIdeaToColumn still asks before cancelling a live reservation;
+  // if you say no, the card just goes back.
+  if (to !== d.from) moveIdeaToColumn(trip.id, d.id, to);
+  else renderTabContent(trip);
+  if (openIdeaId === d.id) refreshIdeaPanel();
 }
 
-function handleDropzoneDrop(event, tripId, columnKey) {
-  event.preventDefault();
-  event.currentTarget.classList.remove("drag-over");
-  if (draggedIdeaId) moveIdeaToColumn(tripId, draggedIdeaId, columnKey);
-}
-
-function handleDragStart(event, ideaId) {
-  draggedIdeaId = ideaId;
-  event.currentTarget.classList.add("dragging");
-  event.dataTransfer.effectAllowed = "move";
-}
-
-function handleDragEnd(event) {
-  event.currentTarget.classList.remove("dragging");
-  draggedIdeaId = null;
-}
+/* ---- Esc closes whatever's open on the board ---- */
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || currentScreen !== "trip" || currentTab !== "ideas") return;
+  if (isAddSheetOpen) closeAddSheet();
+  else if (isFilterOpen) toggleIdeaFilters();
+  else if (openIdeaId) closeIdeaPanel();
+});
 
 // Builds <option> tags from storage.js's fixed lists, so the labels only
 // live in one place (storage.js) instead of being typed out again here.
@@ -2192,51 +2475,30 @@ function ideaStyleLabel(value) {
   return match ? match.label : value;
 }
 
-function handleAddIdea(event, tripId) {
-  event.preventDefault();
-  const form = event.target;
-  addIdea(tripId, {
-    title: form.title.value.trim(),
-    description: form.description.value.trim(),
-    link: form.link.value.trim(),
-    region: form.region.value.trim(),
-    activityType: form.activityType.value,
-    style: form.style.value,
-    reservationNeeded: form.reservationNeeded.checked,
-    reserved: form.reserved.checked,
-    confirmationInfo: form.confirmationInfo.value.trim(),
-    urgent: form.urgent.checked,
-    urgencyNotes: form.urgencyNotes.value.trim(),
-    location: { placeName: form.location.value.trim() },
-    // Only meaningful when Category is Flight/Transport/Lodging - see
-    // handleAddFormActivityTypeChange above for how the form shows/hides
-    // these. Reading them unconditionally here is safe either way: a
-    // hidden group's inputs are still just empty strings, and addIdea()
-    // already defaults every one of these to "" if not passed.
-    from: form.from.value.trim(),
-    to: form.to.value.trim(),
-    departureDate: form.departureDate.value,
-    departureTime: form.departureTime.value,
-    arrivalDate: form.arrivalDate.value,
-    arrivalTime: form.arrivalTime.value,
-    checkInDate: form.checkInDate.value,
-    checkOutDate: form.checkOutDate.value,
-    checkInTime: form.checkInTime.value,
-    checkOutTime: form.checkOutTime.value,
-    reservationTime: form.reservationTime.value
-  });
-  isAddIdeaFormOpen = false;
-  renderTabContent(getActiveTrip());
-}
-
+// Deleting happens right away, with an Undo in the toast for a few
+// seconds (the "ambient, not interruptive" rule from round 2) instead
+// of an "Are you sure?" box. Undo puts back the exact same card,
+// calendar spot and all.
 function handleDeleteIdea(tripId, ideaId) {
+  const idea = getIdeas(tripId).find((i) => i.id === ideaId);
+  if (!idea) return;
+  const copy = JSON.parse(JSON.stringify(idea));
+  panelPendingSave = null;
   deleteIdea(tripId, ideaId);
-  expandedIdeaIds.delete(ideaId);
-  renderTabContent(getActiveTrip());
+  if (openIdeaId === ideaId) closeIdeaPanel();
+  else renderTabContent(getActiveTrip());
+  showToast(`Deleted "${idea.title || "Untitled idea"}"`, {
+    label: "Undo",
+    run: () => {
+      restoreIdea(tripId, copy);
+      if (getActiveTrip() && getActiveTrip().id === tripId && currentScreen === "trip") renderTabContent(getActiveTrip());
+    }
+  });
 }
 
 function handleToggleIdeaUrgent(tripId, ideaId, currentlyUrgent) {
   updateIdea(tripId, ideaId, { urgent: !currentlyUrgent });
+  refreshIdeaPanel();
   renderTabContent(getActiveTrip());
 }
 
@@ -2245,6 +2507,7 @@ function handleToggleIdeaUrgent(tripId, ideaId, currentlyUrgent) {
 // needed, so there's no such thing as "urgent, but no reservation
 // needed" or "reserved, but no reservation needed" left lying around.
 function handleToggleReservationNeeded(tripId, ideaId, currentlyNeeded) {
+  flushPanelSave();
   const turningOff = currentlyNeeded;
   const updates = { reservationNeeded: !currentlyNeeded };
   if (turningOff) {
@@ -2252,16 +2515,14 @@ function handleToggleReservationNeeded(tripId, ideaId, currentlyNeeded) {
     updates.reserved = false;
   }
   updateIdea(tripId, ideaId, updates);
+  refreshIdeaPanel();
   renderTabContent(getActiveTrip());
 }
 
 function handleToggleReserved(tripId, ideaId, currentlyReserved) {
+  flushPanelSave();
   updateIdea(tripId, ideaId, { reserved: !currentlyReserved });
-  renderTabContent(getActiveTrip());
-}
-
-function handleUpdateConfirmationInfo(tripId, ideaId, value) {
-  updateIdea(tripId, ideaId, { confirmationInfo: value.trim() });
+  refreshIdeaPanel();
   renderTabContent(getActiveTrip());
 }
 
@@ -4116,9 +4377,9 @@ function handleOpenIdeaOnBoard(ideaId) {
   openCalendarPopoverAnchorKey = null;
   ideaFilters = defaultIdeaFilters();
   ideasView = "board";
-  expandedIdeaIds.add(ideaId);
   showTab("ideas");
-  const card = document.querySelector(`.kanban-card[data-idea-id="${ideaId}"]`);
+  openIdeaPanel(ideaId);
+  const card = document.querySelector(`.idea-card[data-idea-id="${ideaId}"]`);
   if (card) {
     card.scrollIntoView({ behavior: "smooth", block: "center" });
     card.classList.add("just-opened");
@@ -4227,7 +4488,9 @@ function handleAddTransportCardForGap(tripId, key) {
 // Lives outside #app (which is redrawn wholesale) so a re-render can't
 // wipe it mid-message.
 let toastTimer = null;
-function showToast(message) {
+// `action` (optional) adds a button to the toast, like Undo after a
+// delete: { label, run }. A toast with a button stays a little longer.
+function showToast(message, action) {
   let toast = document.getElementById("app-toast");
   if (!toast) {
     toast = document.createElement("div");
@@ -4237,9 +4500,21 @@ function showToast(message) {
     document.body.appendChild(toast);
   }
   toast.textContent = message;
+  if (action) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "app-toast-action";
+    btn.textContent = action.label;
+    btn.onclick = () => {
+      toast.classList.remove("visible");
+      clearTimeout(toastTimer);
+      action.run();
+    };
+    toast.appendChild(btn);
+  }
   toast.classList.add("visible");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("visible"), 4000);
+  toastTimer = setTimeout(() => toast.classList.remove("visible"), action ? 6000 : 4000);
 }
 
 // isLastSegment defaults to true (the normal case: a regular slot
