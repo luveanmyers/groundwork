@@ -41,32 +41,39 @@ def s_mark(x0, colors, w=1208, h=1530, white=False):
     grow as they travel, open ring at the end (top-right)."""
     X = lambda v: x0 + v
     # spine in y-down coordinates inside the box
-    # Centerline of a real S (y-down, inside Inter's S box), traced from
-    # the bottom-left terminal to the top-right one: the journey's direction.
-    segs = [((210, 1215), (300, 1330), (450, 1358), (600, 1358)),
-            ((600, 1358), (850, 1358), (1035, 1270), (1035, 1080)),
-            ((1035, 1080), (1035, 900), (820, 845), (604, 790)),
-            ((604, 790), (390, 735), (175, 660), (175, 470)),
-            ((175, 470), (175, 280), (380, 172), (600, 172)),
-            ((600, 172), (800, 172), (945, 245), (995, 345))]
+    # Centerline of an S (y-down), traced from the bottom-left terminal to
+    # the top-right one: the journey's direction. The arms are exaggerated
+    # (Luvean, 2026-12-13): the lower arm starts further left and the upper
+    # arm reaches further right than Inter's own S, so the mark is wider
+    # (see S_EXTRA, which pushes the rest of the word along to make room).
+    segs = [((-10, 1250), (160, 1372), (430, 1372), (620, 1366)),
+            ((620, 1366), (880, 1358), (1045, 1265), (1045, 1078)),
+            ((1045, 1078), (1045, 895), (825, 842), (606, 790)),
+            ((606, 790), (388, 738), (168, 660), (168, 468)),
+            ((168, 468), (168, 278), (390, 168), (640, 168)),
+            ((640, 168), (900, 168), (1130, 215), (1255, 330))]
     pts, L = sample(segs, 400)
     total = L[-1]
-    n = 10
+    n = 11
     out = []
     sx, sy = pts[0]; side = 280
     out.append(f'<rect x="{X(sx - side/2):.0f}" y="{sy - side/2:.0f}" width="{side}" height="{side}" rx="62" fill="{colors[0]}" transform="rotate(-18 {X(sx):.0f} {sy:.0f})"/>')
-    # Dots evenly spaced between the square and the ring, growing as they go.
-    for k in range(1, n + 1):
-        px, py = at_len(pts, L, total * (0.06 + 0.80 * k / (n + 1)))
-        r = 72 + 52 * (k / n)
-        out.append(f'<circle cx="{X(px):.0f}" cy="{py:.0f}" r="{r:.0f}" fill="{colors[1](k / n)}"/>')
+    # Dots spread evenly from just after the square to just before the
+    # ring, growing as they go; the last one sits close to the ring.
+    first, last = 300, total - 330
+    for k in range(n):
+        px, py = at_len(pts, L, first + (last - first) * k / (n - 1))
+        r = 72 + 56 * (k / (n - 1))
+        out.append(f'<circle cx="{X(px):.0f}" cy="{py:.0f}" r="{r:.0f}" fill="{colors[1]((k + 1) / n)}"/>')
     ex, ey = pts[-1]
-    out.append(f'<circle cx="{X(ex - 20):.0f}" cy="{ey + 10:.0f}" r="150" fill="none" stroke="{colors[2]}" stroke-width="108"/>')
+    out.append(f'<circle cx="{X(ex):.0f}" cy="{ey:.0f}" r="150" fill="none" stroke="{colors[2]}" stroke-width="108"/>')
     return "\n".join(out)
 
 def mix(c1, c2, t):
     a = [int(c1[i:i+2], 16) for i in (1, 3, 5)]; b = [int(c2[i:i+2], 16) for i in (1, 3, 5)]
     return "#%02x%02x%02x" % tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+
+S_EXTRA = 120   # the exaggerated S is wider than Inter's own S
 
 COLOR = (("#20296A"), (lambda t: mix("#4E3A9A", "#E8687A", t)), "#FF8E6E")
 WHITE = (("#FFFFFF"), (lambda t: f"rgba(255,255,255,{0.7 + 0.25*t:.2f})"), "#FFE1CC")
@@ -85,7 +92,8 @@ def wordmark(variant, white=False):
         adv = hmtx[cmap[ord(ch)]][0]
         if i == 3: outStart = x
         if ch == "S" and variant in ("S", "SO"):
-            parts.append(s_mark(x + 72, WHITE if white else COLOR, white=white))
+            parts.append(s_mark(x + 72 + 40, WHITE if white else COLOR, white=white))
+            adv += S_EXTRA
         elif ch == "O" and variant in ("O", "SO"):
             # The open ring from the mark, sized and weighted as Inter's O.
             cx, cy = x + 791, CAP_TOP - 745; r = 765 - 175
@@ -113,7 +121,7 @@ def app_icon():
       <stop offset=".55" stop-color="#A2448A"/><stop offset=".64" stop-color="#E8687A"/><stop offset=".76" stop-color="#FF9473"/><stop offset="1" stop-color="#FFB08A"/></linearGradient>
       <filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0B0F2E" flood-opacity=".35"/></filter></defs>
       <rect width="{W}" height="{W}" fill="url(#sky)"/>{waves}
-      <g filter="url(#lift)" transform="translate(262 190) scale(0.42)">{s}</g></svg>'''
+      <g filter="url(#lift)" transform="translate(232 196) scale(0.40)">{s}</g></svg>'''
 
 V = [("A", "S", "The dotted S is the S", "The mark becomes the first letter. Reads as \"SetOut\" at a glance, and the journey (solid start, growing dots, open ring) is the word itself."),
      ("B", "O", "The open ring is the O", "Keeps the letters intact and turns the O into the mark's open ring: the part of the trip not planned yet. Quieter; the mark lives inside \"Out\"."),
