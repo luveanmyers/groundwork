@@ -130,6 +130,10 @@ body[data-opt="2"] .block-list .chipcard { flex: none; width: 210px; }
 .gap .ico, .warn .ico { width: 14px; height: 14px; }
 .warn { position: absolute; z-index: 3; transform: translate(-50%, -50%); font-size: 11.5px; font-weight: 750; padding: 5px 9px; border-radius: 999px; color: var(--warn-ink);
   background: var(--warn-bg); box-shadow: var(--shadow-sm); display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; cursor: pointer; }
+.warn { padding: 6px; transition: padding .3s var(--spring); }
+.warn .wtxt { display: inline-block; max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .35s var(--spring); }
+.warn:hover, .warn.open { padding: 5px 10px 5px 8px; z-index: 7; }
+.warn:hover .wtxt, .warn.open .wtxt { max-width: 220px; }
 .placed { position: relative; z-index: 2; border-radius: 13px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; background: #fff; box-shadow: var(--shadow-sm);
   font-size: 12.5px; font-weight: 680; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
   transition: transform .3s var(--spring), box-shadow .3s; }
@@ -463,12 +467,16 @@ function gridHtml(days, colW) {
 /* Transport warning between Skye (no lodging) and Inverness: placed as
    a floating chip over the night boundary, as today. */
 function addWarn(container) {
-  const cells = [...container.querySelectorAll('.cell[data-day="16"][data-slot="evening"], .cell[data-day="17"][data-slot="evening"]')];
+  // Sits on the Location row, where one place ends and the next begins,
+  // because the question is how you get from one to the other.
+  const cells = [...container.querySelectorAll('.cell[data-day="16"][data-slot="allday"], .cell[data-day="17"][data-slot="allday"]')];
   if (cells.length < 2) return;
   const g = cells[0].parentElement.getBoundingClientRect(), a = cells[0].getBoundingClientRect(), b = cells[1].getBoundingClientRect();
   const w = document.createElement("div"); w.className = "warn";
-  w.innerHTML = `<svg class="ico"><use href="#i-alert"/></svg>Skye → Inverness: how?`;
-  w.style.left = (a.right + b.left) / 2 - g.left + "px"; w.style.top = a.bottom - g.top + 20 + "px";
+  // Compact until hovered or tapped, so it never hides a place name.
+  w.innerHTML = `<svg class="ico"><use href="#i-alert"/></svg><span class="wtxt">Skye → Inverness: how do you get there?</span>`;
+  w.onclick = () => w.classList.toggle("open");
+  w.style.left = (a.right + b.left) / 2 - g.left + "px"; w.style.top = a.top - g.top - 25 + "px";
   cells[0].parentElement.appendChild(w);
 }
 
