@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SetOut — Building calendar options (round 2)</title>
+<!--
+  Round 2, Building calendar (LUV-22, 2026-12-13). Three layouts for the
+  same calendar, all in the locked direction D look, all keeping today's
+  features: Location row, All day + four time-of-day rows, Lodging row,
+  unplaced "Building blocks", drag to place, stretch, click to edit, and
+  the No-lodging / transport flags. Plus one phone view (LUV-55).
+  Exploration only: own copy of D's tokens, nothing saved, Scotland data.
+  Switch with the tabs or keys 1 / 2 / 3.
+-->
+<style>
+:root {
+  --canvas:
+    radial-gradient(1100px 650px at 5% -5%, #FFE9D6 0%, transparent 60%),
+    radial-gradient(900px 650px at 100% 5%, #FFD9DE 0%, transparent 55%),
+    radial-gradient(1000px 800px at 90% 80%, #F1D9F6 0%, transparent 60%),
+    radial-gradient(900px 800px at 0% 95%, #E6DEFC 0%, transparent 60%),
+    linear-gradient(165deg, #FFF6EF 0%, #FFEAE7 38%, #F8E3F3 68%, #ECE7FD 100%);
+  --ink: #1A1420; --ink-soft: #6E6676; --ink-faint: #A69DAA; --hair: #F0EBF0;
+  --radius: 20px;
+  --shadow: 0 0 0 1px rgba(80,30,60,.03), 0 1px 2px rgba(80,30,60,.05), 0 6px 12px -2px rgba(120,50,90,.07), 0 22px 40px -16px rgba(120,50,90,.18);
+  --shadow-sm: 0 1px 2px rgba(80,30,60,.06), 0 4px 10px -4px rgba(120,50,90,.16);
+  --shadow-lift: 0 34px 60px -24px rgba(146,52,108,.45), 0 12px 22px -12px rgba(146,52,108,.3);
+  --brand-grad: linear-gradient(110deg, #9A5BE0 0%, #EC5D8C 55%, #FF8E6E 100%);
+  --accent-mark: linear-gradient(135deg, #26306F 55%, #6A4A8A 100%);
+  --btn-shadow: 0 10px 22px -10px rgba(222,72,120,.6);
+  --seg-bg: rgba(255,255,255,.55); --seg-on: #FFFFFF; --seg-shadow: 0 1px 4px rgba(120,50,90,.16);
+  --glass: rgba(255,255,255,.62);
+  --c-land: linear-gradient(140deg,#5FCB9A,#2E9C8A); --c-water: linear-gradient(140deg,#6CB8FF,#4A7BF0);
+  --c-hist: linear-gradient(140deg,#B892FF,#7D5CE8); --c-food: linear-gradient(140deg,#FFB25E,#F2736A);
+  --c-see: linear-gradient(140deg,#FF8FB8,#E5508D); --c-stay: linear-gradient(140deg,#8C8CF7,#5E5BD8);
+  --c-move: linear-gradient(140deg,#4FC6D8,#3A8FC4); --c-fly: linear-gradient(140deg,#7DA2FF,#5363E8);
+  --loc: linear-gradient(90deg, #EEE3FF 0%, #FBE1EE 55%, #FFE7DB 100%);
+  --lodge: linear-gradient(100deg, #8F62DE 0%, #D45E9C 60%, #F2867A 100%);
+  --urgent-bg: #FFECEE; --urgent-ink: #C8243F; --warn-bg: #FFF2DE; --warn-ink: #A85A06;
+  --spring: cubic-bezier(.34,1.56,.64,1);
+}
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-font-smoothing: antialiased; }
+body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--canvas); min-height: 100vh; line-height: 1.35; }
+button, input, select { font: inherit; color: inherit; }
+.page { max-width: 1320px; margin: 0 auto; padding: 0 28px 80px; }
+.ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Review chrome */
+.switcher { position: sticky; top: 0; z-index: 60; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 28px; margin: 0 -28px;
+  background: rgba(255,255,255,.75); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom: 1px solid rgba(0,0,0,.06); font: 500 13px/1 -apple-system, "Inter", sans-serif; }
+.switcher b { margin-right: 6px; }
+.switcher button { border: 1px solid rgba(0,0,0,.12); background: #fff; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.switcher button.on { background: #1A1420; color: #fff; border-color: #1A1420; }
+.switcher .hint { margin-left: auto; color: #777; }
+.brief { max-width: 940px; margin: 18px 0 4px; background: rgba(255,255,255,.82); border-radius: 16px; padding: 14px 18px; font-size: 14px; line-height: 1.5; }
+.brief h2 { font-size: 17px; letter-spacing: -.01em; margin-bottom: 4px; }
+
+.appbar { display: flex; align-items: baseline; gap: 14px; padding: 20px 0 4px; }
+.wordmark { font-weight: 800; font-size: 22px; letter-spacing: -.03em; }
+.wordmark span { background: var(--brand-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.trip-title { font-size: 30px; font-weight: 800; letter-spacing: -.03em; margin-top: 6px; }
+.trip-sub { color: var(--ink-soft); font-size: 14px; }
+.tabs { display: flex; gap: 4px; margin: 14px 0 18px; padding: 4px; border-radius: 999px; background: var(--seg-bg); width: max-content; }
+.tabs span { padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--ink-soft); }
+.tabs span.on { background: var(--seg-on); color: var(--ink); box-shadow: var(--seg-shadow); }
+
+/* Layout shells */
+.shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 18px; align-items: start; }
+body[data-opt="2"] .shell { grid-template-columns: minmax(0, 1fr); }
+.glass { background: var(--glass); border: 1px solid rgba(255,255,255,.9); border-radius: 26px;
+  backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 18px 40px -24px rgba(146,52,108,.25); }
+
+/* Building blocks (sidebar in 1 and 3, dock in 2) */
+.blocks { padding: 16px; position: sticky; top: 70px; }
+.blocks h3 { font-size: 15px; font-weight: 750; display: flex; align-items: center; gap: 8px; }
+.blocks h3 .n { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.85); color: var(--ink-soft); }
+.blocks p { font-size: 12.5px; color: var(--ink-soft); margin: 4px 0 12px; }
+.block-list { display: flex; flex-direction: column; gap: 10px; }
+body[data-opt="2"] .blocks { position: sticky; bottom: 14px; top: auto; z-index: 40; margin-top: 18px; display: flex; gap: 16px; align-items: center; padding: 12px 16px; }
+body[data-opt="2"] .blocks .bl-head { flex: none; width: 170px; }
+body[data-opt="2"] .blocks p { margin-bottom: 0; }
+body[data-opt="2"] .block-list { flex-direction: row; overflow-x: auto; padding: 6px 2px; flex: 1; }
+body[data-opt="2"] .block-list .chipcard { flex: none; width: 210px; }
+.blocks.drop-hot { box-shadow: 0 0 0 2px rgba(200,95,160,.45) inset, 0 18px 40px -24px rgba(146,52,108,.35); }
+
+.chipcard { background: #fff; border-radius: 16px; box-shadow: var(--shadow-sm); padding: 10px; display: flex; gap: 10px; align-items: center; cursor: grab;
+  touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .3s var(--spring), box-shadow .3s; }
+.chipcard:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+.chipcard:hover .cat { transform: rotate(-8deg) scale(1.1); }
+.chipcard .t { font-weight: 700; font-size: 13.5px; }
+.chipcard .s { font-size: 11.5px; color: var(--ink-soft); }
+.cat { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; color: #fff;
+  box-shadow: 0 6px 12px -6px rgba(120,40,90,.5), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .4s var(--spring); }
+.cat .ico { width: 16px; height: 16px; }
+
+/* Calendar grid (shared by all three) */
+.cal { padding: 18px; }
+.week + .week { margin-top: 10px; padding-top: 16px; border-top: 1px solid rgba(200,150,180,.25); }
+.week-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; }
+.week-h h2 { font-size: 20px; font-weight: 800; letter-spacing: -.025em; }
+.week-h .muted { color: var(--ink-soft); font-size: 14px; }
+.grid { display: grid; column-gap: 8px; row-gap: 8px; position: relative;
+  grid-template-rows: auto 34px 40px 62px 62px 62px 62px 32px; }
+.g-lab { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); display: flex; align-items: center; letter-spacing: .02em; background: inherit; }
+.g-day { text-align: center; padding: 4px 0; }
+.g-day .dn { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.g-day .dd { font-size: 19px; font-weight: 750; letter-spacing: -.02em; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
+.g-day .tripday { display: block; font-size: 10.5px; font-weight: 650; color: var(--ink-faint); }
+.g-day.out { opacity: .35; }
+.g-day.out .dn { letter-spacing: 0; }
+.g-day.sel .dd { color: #fff; background: var(--accent-mark); font-size: 16px; }
+.cell { border-radius: 12px; background: rgba(255,255,255,.55); border: 1px dashed rgba(200,150,180,.3); transition: background .2s, border-color .2s, transform .25s var(--spring); }
+.cell.off { background: transparent; border-color: transparent; }
+.cell.hot { background: rgba(236,93,140,.1); border: 2px dashed rgba(200,95,160,.6); transform: scale(1.03); }
+.loc { border-radius: 999px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12.5px; font-weight: 700; color: #5A3596; background: var(--loc);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.85); overflow: hidden; white-space: nowrap; cursor: pointer; transition: transform .25s var(--spring); }
+.loc:hover { transform: translateY(-1px); }
+.loc .ico { width: 14px; height: 14px; }
+.loc.cont { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
+.loc.cut { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
+.lodge { border-radius: 10px; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; font-weight: 700; color: #fff; background: var(--lodge);
+  box-shadow: 0 6px 14px -8px rgba(160,70,140,.55); overflow: hidden; white-space: nowrap; cursor: pointer; }
+.lodge .ico { width: 14px; height: 14px; }
+.gap { border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 750; color: var(--urgent-ink); background: var(--urgent-bg);
+  border: 1px solid #FFD2D9; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.gap .ico, .warn .ico { width: 14px; height: 14px; }
+.warn { position: absolute; z-index: 3; transform: translate(-50%, -50%); font-size: 11.5px; font-weight: 750; padding: 5px 9px; border-radius: 999px; color: var(--warn-ink);
+  background: var(--warn-bg); box-shadow: var(--shadow-sm); display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; cursor: pointer; }
+.placed { position: relative; z-index: 2; border-radius: 13px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; background: #fff; box-shadow: var(--shadow-sm);
+  font-size: 12.5px; font-weight: 680; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: transform .3s var(--spring), box-shadow .3s; }
+.placed:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); z-index: 4; }
+.placed:hover .cat { transform: rotate(-8deg) scale(1.1); }
+.placed .cat { width: 26px; height: 26px; border-radius: 8px; }
+.placed .cat .ico { width: 14px; height: 14px; }
+.placed .lbl { min-width: 0; overflow: hidden; }
+.placed .lbl b { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.placed .when { display: block; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.placed.auto { cursor: pointer; }
+.placed.is-open { box-shadow: 0 0 0 2px rgba(200,95,160,.5), var(--shadow-lift); }
+/* Stretch handle: the bottom edge for time-of-day cards (they grow into
+   the next slots), the right edge for All day cards (they grow across
+   days). Replaces today's +/- buttons. */
+.handle { position: absolute; opacity: 0; transition: opacity .2s; z-index: 3; }
+.placed:hover .handle { opacity: 1; }
+.handle::after { content: ""; position: absolute; background: rgba(200,95,160,.7); border-radius: 99px; }
+.handle.v { left: 0; right: 0; bottom: 0; height: 12px; cursor: ns-resize; }
+.handle.v::after { left: 50%; bottom: 3px; width: 28px; height: 4px; transform: translateX(-50%); }
+.handle.h { top: 0; bottom: 0; right: 0; width: 12px; cursor: ew-resize; }
+.handle.h::after { top: 50%; right: 3px; width: 4px; height: 22px; transform: translateY(-50%); }
+body.resizing, body.resizing * { cursor: grabbing !important; }
+
+/* Option 2: trip strip */
+.strip { display: none; padding: 14px 16px; margin-bottom: 16px; }
+body[data-opt="2"] .strip { display: block; }
+.strip-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; font-weight: 750; }
+.strip-h .muted { color: var(--ink-soft); font-weight: 500; font-size: 13px; }
+.strip-days { display: grid; gap: 6px; }
+.sd { border-radius: 14px; padding: 8px 6px; text-align: center; background: rgba(255,255,255,.6); cursor: pointer; border: 1px solid transparent;
+  transition: transform .25s var(--spring), background .2s; }
+.sd:hover { transform: translateY(-2px); background: #fff; }
+.sd.inweek { background: #fff; box-shadow: var(--shadow-sm); }
+.sd .dn { font-size: 10.5px; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .06em; }
+.sd .dd { font-size: 17px; font-weight: 800; }
+.sd .dots { display: flex; gap: 3px; justify-content: center; margin-top: 5px; min-height: 6px; }
+.sd .dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
+.sd .night { height: 5px; border-radius: 99px; margin-top: 6px; background: var(--lodge); }
+.sd .night.none { background: #F4B9C4; }
+.strip-locs { display: grid; gap: 6px; margin-top: 6px; }
+.strip-locs .loc { height: 26px; font-size: 11.5px; cursor: default; }
+.weeknav { display: flex; gap: 6px; margin-left: auto; }
+.weeknav button { border: 0; background: #fff; border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: var(--shadow-sm); }
+.weeknav button:disabled { opacity: .4; cursor: default; }
+
+/* Option 3: continuous timeline */
+.scroller { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; scroll-snap-type: x proximity; scroll-padding-left: 104px; }
+.scroller .g-day { scroll-snap-align: start; }
+.sticky-lab { position: sticky; left: 0; z-index: 6; background: #FFF6F9; margin-right: -8px; padding-right: 8px; box-shadow: 10px 0 14px -10px rgba(120,50,90,.25); }
+.g-lab.sticky-lab { border-radius: 0; }
+
+/* Drag ghost */
+.drag-ghost { position: fixed !important; left: 0 !important; top: 0 !important; margin: 0 !important; z-index: 1000; pointer-events: none; transition: none !important;
+  will-change: transform; box-shadow: 0 40px 70px -24px rgba(110,40,120,.5), 0 14px 26px -14px rgba(110,40,120,.35) !important; }
+body.dragging, body.dragging * { cursor: grabbing !important; }
+
+/* Edit panel: the same panel as the Ideas board (Luvean's pick), so
+   editing works the same everywhere. */
+.panel { position: fixed; z-index: 90; top: 12px; right: 12px; bottom: 12px; width: 420px; border-radius: 28px; background: rgba(255,255,255,.94); overflow: hidden;
+  backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%); box-shadow: -30px 0 80px -30px rgba(90,40,100,.35), 0 0 0 1px rgba(255,255,255,.8);
+  transform: translateX(calc(100% + 24px)); transition: transform .5s var(--spring); display: flex; flex-direction: column; }
+.panel.on { transform: none; }
+.p-head { position: relative; color: #fff; padding: 22px 22px 16px; background: linear-gradient(135deg, #10173A 0%, #222C70 26%, #4E3A9A 46%, #A2448A 62%, #E8687A 76%, #FFB08A 100%); }
+.p-head svg.waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 75%; }
+.p-row { display: flex; gap: 12px; align-items: center; position: relative; }
+.p-row .cat { width: 40px; height: 40px; border-radius: 13px; }
+.p-row .cat .ico { width: 20px; height: 20px; }
+.p-title { flex: 1; font-size: 21px; font-weight: 800; letter-spacing: -.02em; }
+.p-pills { position: relative; display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.p-pills span { font-size: 12px; font-weight: 650; padding: 5px 10px; border-radius: 999px; background: rgba(22,18,64,.38); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+.close-x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255,255,255,.18); color: #fff; cursor: pointer; display: grid; place-items: center; transition: transform .3s var(--spring); }
+.close-x:hover { transform: rotate(90deg); }
+.close-x .ico { width: 15px; height: 15px; }
+.p-body { padding: 16px 22px 22px; overflow: auto; flex: 1; }
+.p-body h4 { font-size: 11.5px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin: 6px 0 10px; }
+.f { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 12.5px; font-weight: 650; color: var(--ink-soft); }
+.f select, .f input { width: 100%; font-size: 14px; font-weight: 500; color: var(--ink); background: #FAF7F9; border: 1px solid #EEE6EC; border-radius: 12px; padding: 10px 12px; outline: none; }
+.segs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #F4EEF2; }
+.segs button { flex: 1; border: 0; background: transparent; border-radius: 10px; padding: 8px 4px; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
+.segs button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow-sm); }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #F4EEF2; font-size: 18px; font-weight: 700; cursor: pointer; transition: transform .25s var(--spring); }
+.stepper button:active { transform: scale(.9); }
+.stepper b { font-size: 15px; min-width: 110px; }
+.p-foot { padding: 14px 22px; border-top: 1px solid var(--hair); display: flex; gap: 8px; align-items: center; }
+.btn-soft { border: 0; background: #F4EEF2; border-radius: 999px; padding: 9px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+.btn-link { border: 0; background: none; color: #B24C86; font-weight: 700; font-size: 13px; cursor: pointer; margin-left: auto; }
+.auto-note { font-size: 12.5px; color: var(--ink-soft); background: #F7F2F6; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+
+/* Phone (shared by all options) */
+.phone-sec { display: flex; gap: 36px; align-items: flex-start; margin-top: 46px; flex-wrap: wrap; }
+.phone { width: 390px; height: 820px; border-radius: 54px; padding: 12px; background: #111; box-shadow: 0 50px 90px -30px rgba(20,10,40,.45), 0 0 0 2px #2a2a2e inset; flex: none; }
+.scr { height: 100%; border-radius: 43px; overflow: hidden; background: linear-gradient(180deg, #FFFFFF 0px, #F3F4F7 420px, #EEF0F4 100%); position: relative; color: #0C0E14; }
+.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 120px; height: 34px; background: #000; border-radius: 20px; z-index: 5; }
+.status { display: flex; justify-content: space-between; padding: 17px 30px 0; font-size: 15px; font-weight: 650; }
+.ph { padding: 24px 16px 16px; }
+.ph-top { display: flex; align-items: baseline; justify-content: space-between; }
+.ph-top h3 { font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
+.ph-top span { font-size: 13px; color: #6B7180; font-weight: 600; }
+.ph-days { display: flex; gap: 6px; margin: 12px -16px 0; padding: 0 16px; overflow: hidden; }
+.ph-days span { flex: none; width: 44px; padding: 7px 0; text-align: center; border-radius: 15px; font-size: 10.5px; font-weight: 700; color: #6B7180; background: #fff; border: 1px solid #E4E6EC; }
+.ph-days span b { display: block; font-size: 16px; color: #0C0E14; }
+.ph-days span.on { background: var(--accent-mark); color: rgba(255,255,255,.8); border-color: transparent; }
+.ph-days span.on b { color: #fff; }
+.ph-loc { margin-top: 12px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #5A3596; background: var(--loc); padding: 8px 12px; border-radius: 999px; width: max-content; }
+.ph-loc .ico { width: 14px; height: 14px; }
+.ph-slot { margin-top: 12px; }
+.ph-slot .sl { font-size: 11px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: #9AA0AD; margin: 0 4px 6px; }
+.ph-card { background: #fff; border-radius: 16px; padding: 11px 12px; display: flex; gap: 10px; align-items: center; box-shadow: 0 1px 2px rgba(12,14,20,.05), 0 6px 14px -6px rgba(12,14,20,.12); font-weight: 700; font-size: 14px; }
+.ph-card .cat { width: 30px; height: 30px; border-radius: 10px; }
+.ph-card small { display: block; font-size: 12px; font-weight: 600; color: #6B7180; }
+.ph-empty { border: 1.5px dashed #DCDFE6; border-radius: 16px; padding: 11px; text-align: center; font-size: 13px; font-weight: 650; color: #9AA0AD; }
+.ph-night { margin-top: 14px; display: flex; gap: 8px; align-items: center; padding: 11px 12px; border-radius: 14px; background: var(--urgent-bg); color: var(--urgent-ink); font-weight: 750; font-size: 13.5px; }
+.ph-fab { position: absolute; left: 16px; right: 16px; bottom: 22px; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 18px;
+  background: rgba(255,255,255,.9); backdrop-filter: blur(16px); box-shadow: 0 10px 30px -10px rgba(12,14,20,.3); font-weight: 750; font-size: 14px; }
+.ph-fab span { font-size: 12px; font-weight: 700; color: #fff; background: var(--brand-grad); padding: 5px 10px; border-radius: 999px; }
+.annot { max-width: 440px; font-size: 14px; line-height: 1.55; }
+.annot .card { background: rgba(255,255,255,.88); border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow-sm); margin-bottom: 14px; }
+.annot h3 { font-size: 16px; margin-bottom: 6px; }
+.annot ul { padding-left: 16px; }
+.annot li { margin: 4px 0; }
+.note-opt { display: none; } body[data-opt="1"] .n1, body[data-opt="2"] .n2, body[data-opt="3"] .n3 { display: block; }
+</style>
+</head>
+<body data-opt="1">
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-mtn" viewBox="0 0 24 24"><path d="M3 20l6-11 4 7 2.5-4L21 20z"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 9c2 0 2-2 4.5-2S10 9 12 9s2-2 4.5-2S19 9 21 9"/><path d="M3 15c2 0 2-2 4.5-2s2.5 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2"/></symbol>
+  <symbol id="i-castle" viewBox="0 0 24 24"><path d="M4 21V8h3v3h2V8h2v3h2V8h2v3h2V8h3v13z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 4 0V3"/><path d="M9 3v18"/><path d="M17 3c-2 2-2 6 0 8v10"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+  <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"/><path d="M6 15V10h12v5"/><path d="M9 10V7h6v3"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5z"/><path d="M5 11h14"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14l-6 2 1-3 5-3V5a2 2 0 0 1 4 0v5l5 3 1 3-6-2v4l2 2h-8l2-2z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="switcher">
+    <b>Building calendar</b>
+    <button data-opt="1" class="on">1 · Stacked weeks</button>
+    <button data-opt="2">2 · Trip strip + one week</button>
+    <button data-opt="3">3 · Continuous timeline</button>
+    <span class="hint">Keys 1 / 2 / 3 · Direction D · nothing is saved</span>
+  </div>
+  <div class="brief" id="brief"></div>
+
+  <div class="appbar"><div class="wordmark">Set<span>Out</span></div></div>
+  <div class="trip-title">Scotland</div>
+  <div class="trip-sub">Tue 6 – Sun 18 July 2027 · you &amp; Dave</div>
+  <div class="tabs"><span>Ideas</span><span class="on">Itinerary</span><span>Packing</span><span>Budget</span><span>Notes</span></div>
+
+  <div class="glass strip" id="strip"></div>
+  <div class="shell">
+    <aside class="glass blocks" id="blocks"></aside>
+    <div class="glass cal" id="cal"></div>
+  </div>
+
+  <div class="phone-sec">
+    <div class="phone"><div class="scr">
+      <div class="island"></div>
+      <div class="status"><span class="num">8:42</span><span>●●● 4G</span></div>
+      <div class="ph">
+        <div class="ph-top"><h3>Day 8</h3><span>Tue 13 July</span></div>
+        <div class="ph-days"><span>Sun<b>11</b></span><span>Mon<b>12</b></span><span class="on">Tue<b>13</b></span><span>Wed<b>14</b></span><span>Thu<b>15</b></span><span>Fri<b>16</b></span></div>
+        <div class="ph-loc"><svg class="ico"><use href="#i-pin"/></svg>Isle of Skye</div>
+        <div class="ph-slot"><div class="sl">All day</div><div class="ph-empty">Drop or tap + to add</div></div>
+        <div class="ph-slot"><div class="sl">Morning</div><div class="ph-card"><div class="cat" style="background:var(--c-move)"><svg class="ico"><use href="#i-ferry"/></svg></div><div>Mallaig → Armadale<small class="num">Ferry 09:10</small></div></div></div>
+        <div class="ph-slot"><div class="sl">Midday</div><div class="ph-card"><div class="cat" style="background:var(--c-hist)"><svg class="ico"><use href="#i-castle"/></svg></div><div>Eilean Donan Castle<small>40 min drive</small></div></div></div>
+        <div class="ph-slot"><div class="sl">Afternoon</div><div class="ph-empty">+ Add</div></div>
+        <div class="ph-slot"><div class="sl">Evening</div><div class="ph-empty">+ Add</div></div>
+        <div class="ph-night"><svg class="ico"><use href="#i-alert"/></svg>No lodging tonight · 3 nights on Skye</div>
+      </div>
+      <div class="ph-fab">Building blocks <span>4 to place</span></div>
+    </div></div>
+    <div class="annot">
+      <div class="card"><h3>Phone (all three options)</h3><ul>
+        <li><b>One day at a time</b> (LUV-55). Seven columns can't fit at phone width, so the phone shows one day with the time-of-day slots stacked vertically. Swipe or tap the day strip to move.</li>
+        <li><b>Building blocks</b> live in a bar at the bottom. Tap it for a sheet, then tap a card and tap a slot. Dragging is a laptop habit.</li>
+        <li>The night's lodging, or the No-lodging flag, sits at the bottom of the day.</li></ul></div>
+      <div class="card note-opt n1"><h3>1 · Stacked weeks</h3><ul>
+        <li>Today's structure, redesigned: every week stacked, Building blocks in a sticky left rail.</li>
+        <li><b>Good:</b> the whole trip on one scroll, and it's familiar.</li>
+        <li><b>Watch:</b> bars split at week boundaries (Skye's 4 nights cross Sat→Sun), and the columns are narrow, so titles truncate.</li></ul></div>
+      <div class="card note-opt n2"><h3>2 · Trip strip + one week</h3><ul>
+        <li>A whole-trip strip on top shows every day's place, a dot per plan, and each night's lodging (red = none). Click a day to jump to its week.</li>
+        <li>One big week below. Building blocks sit in a dock along the bottom.</li>
+        <li><b>Good:</b> overview plus focus. <b>Watch:</b> dragging into a different week means jumping first.</li></ul></div>
+      <div class="card note-opt n3"><h3>3 · Continuous timeline</h3><ul>
+        <li>All 13 days in one row with wide columns. Scroll sideways (trackpad or shift-scroll). Row labels stick.</li>
+        <li><b>Good:</b> no week breaks, so multi-day bars never split, and titles fit. It's the same model as the phone's one-day view, just wider.</li>
+        <li><b>Watch:</b> you only see about 5–6 days at once.</li></ul></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="panel"></div>
+
+<script>
+/* ------------------------------------------------------------------
+   Sample trip. Placement mirrors the real `scheduled` field: { day,
+   slot, span }, where span counts slots downward for time-of-day cards
+   and days across for All day cards.
+------------------------------------------------------------------- */
+const CATS = { land: ["i-mtn", "c-land"], water: ["i-wave", "c-water"], hist: ["i-castle", "c-hist"], food: ["i-fork", "c-food"],
+  see: ["i-eye", "c-see"], move: ["i-ferry", "c-move"], car: ["i-car", "c-move"], fly: ["i-plane", "c-fly"] };
+const SLOTS = ["allday", "morning", "midday", "afternoon", "evening"];
+const SLOT_LABEL = { allday: "All day", morning: "Morning", midday: "Midday", afternoon: "Afternoon", evening: "Evening" };
+const ROW = { header: 1, location: 2, allday: 3, morning: 4, midday: 5, afternoon: 6, evening: 7, lodging: 8 };
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const TRIP = []; // 2027-07-06 .. 2027-07-18
+for (let d = 6; d <= 18; d++) TRIP.push(d);
+const tripDay = (d) => d - 5;
+const dow = (d) => DOW[new Date(2027, 6, d).getDay()];
+const WEEKS = [[4, 5, 6, 7, 8, 9, 10], [11, 12, 13, 14, 15, 16, 17], [18, 19, 20, 21, 22, 23, 24]];
+const inTrip = (d) => d >= 6 && d <= 18;
+
+const LOCS = [[6, 8, "Edinburgh"], [9, 10, "Glencoe"], [11, 12, "Fort William"], [13, 16, "Isle of Skye"], [17, 18, "Inverness"]];
+const STAYS = [[6, 3, "The Balmoral"], [9, 2, "Clachaig Inn"], [11, 2, "Glen Nevis Lodge"], [16, 2, "Rocpool Reserve"]];
+let nextId = 50;
+const items = [
+  { id: 1, t: "PHL → EDI", cat: "fly", day: 6, slot: "allday", span: 2, when: "21:10 → 09:25 +1", auto: true },
+  { id: 2, t: "Edinburgh Castle", cat: "hist", day: 7, slot: "afternoon", span: 1 },
+  { id: 3, t: "Arthur's Seat", cat: "land", day: 8, slot: "morning", span: 1 },
+  { id: 4, t: "The Kitchin", cat: "food", day: 8, slot: "evening", span: 1, when: "19:00" },
+  { id: 5, t: "Rental car pickup", cat: "car", day: 9, slot: "morning", span: 1, when: "09:30", auto: true },
+  { id: 6, t: "Glencoe drive", cat: "see", day: 9, slot: "afternoon", span: 2 },
+  { id: 7, t: "Glenfinnan Viaduct", cat: "see", day: 11, slot: "morning", span: 1, when: "10:45" },
+  { id: 8, t: "Ben Nevis path", cat: "land", day: 12, slot: "morning", span: 2 },
+  { id: 9, t: "Mallaig → Armadale", cat: "move", day: 13, slot: "morning", span: 1, when: "Ferry 09:10", auto: true },
+  { id: 10, t: "Eilean Donan", cat: "hist", day: 13, slot: "midday", span: 1 },
+  { id: 11, t: "Quiraing loop", cat: "land", day: 14, slot: "morning", span: 2 },
+  { id: 12, t: "Three Chimneys", cat: "food", day: 14, slot: "evening", span: 1, when: "19:30" },
+  { id: 13, t: "Old Man of Storr", cat: "land", day: 15, slot: "morning", span: 1 },
+  { id: 14, t: "Neist Point sunset", cat: "see", day: 16, slot: "evening", span: 1 },
+  { id: 15, t: "INV → PHL", cat: "fly", day: 18, slot: "allday", span: 1, when: "11:40", auto: true },
+  { id: 20, t: "Talisker Distillery", cat: "food", sub: "Isle of Skye" },
+  { id: 21, t: "Fairy Pools", cat: "water", sub: "Glenbrittle" },
+  { id: 22, t: "Dunvegan Castle", cat: "hist", sub: "Isle of Skye" },
+  { id: 23, t: "Culloden Battlefield", cat: "hist", sub: "Inverness" },
+];
+
+const $ = (s, el = document) => el.querySelector(s);
+const tile = (cat) => `<div class="cat" style="background:var(--${CATS[cat][1]})"><svg class="ico"><use href="#${CATS[cat][0]}"/></svg></div>`;
+const opt = () => document.body.dataset.opt;
+let focusWeek = 1, openId = null;
+
+/* Nights with no Lodging card: computed, never stored (as in the app). */
+function nightHasStay(d) { return STAYS.some(([s, n]) => d >= s && d < s + n); }
+const NIGHTS = TRIP.filter((d) => d < 18);
+
+/* ---------------- One calendar grid for a list of days ----------------
+   Every child gets an explicit grid-row/grid-column, like the real app
+   (Hard-to-Change entry 8). Runs that cross the edge of this grid are
+   clipped to it, which is exactly where week splits come from. */
+function gridHtml(days, colW) {
+  const cols = days.length;
+  const colOf = (d) => days.indexOf(d) + 2;
+  const has = (d) => days.includes(d);
+  // Days outside the trip get a narrow column, so trip days get the room.
+  const widths = days.map((d) => (opt() !== "3" && !inTrip(d)) ? "minmax(0,.3fr)" : colW).join(" ");
+  let h = `<div class="grid" style="grid-template-columns:${opt() === "3" ? "96px" : "82px"} ${widths}">`;
+  const labStyle = opt() === "3" ? "sticky-lab" : "";
+  h += `<div style="grid-row:1;grid-column:1" class="${labStyle}"></div>`;
+  ["location", "allday", "morning", "midday", "afternoon", "evening", "lodging"].forEach((r) =>
+    h += `<div class="g-lab ${labStyle}" style="grid-row:${ROW[r]};grid-column:1">${r === "location" ? "Location" : r === "lodging" ? "Lodging" : SLOT_LABEL[r]}</div>`);
+  days.forEach((d) => {
+    h += `<div class="g-day ${d === 13 ? "sel" : ""} ${inTrip(d) ? "" : "out"}" style="grid-row:1;grid-column:${colOf(d)}"><div class="dn">${dow(d)}</div><div class="dd num">${d}</div>${inTrip(d) ? `<span class="tripday">Day ${tripDay(d)}</span>` : ""}</div>`;
+    SLOTS.forEach((s) => h += `<div class="cell ${inTrip(d) ? "" : "off"}" data-day="${d}" data-slot="${s}" style="grid-row:${ROW[s]};grid-column:${colOf(d)}"></div>`);
+  });
+  // Location bars
+  LOCS.forEach(([a, b, name]) => {
+    const seg = days.filter((d) => d >= a && d <= b); if (!seg.length) return;
+    const cls = `${seg[0] > a ? "cont" : ""} ${seg[seg.length - 1] < b ? "cut" : ""}`;
+    h += `<div class="loc ${cls}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><svg class="ico"><use href="#i-pin"/></svg>${name}${seg[0] > a ? " (cont.)" : ""}</div>`;
+  });
+  // Lodging bars + no-lodging runs
+  STAYS.forEach(([s, n, name]) => {
+    const seg = days.filter((d) => d >= s && d < s + n); if (!seg.length) return;
+    h += `<div class="lodge" style="grid-row:8;grid-column:${colOf(seg[0])} / span ${seg.length}"><svg class="ico"><use href="#i-bed"/></svg>${name}</div>`;
+  });
+  const gapNights = NIGHTS.filter((d) => !nightHasStay(d) && has(d));
+  if (gapNights.length) {
+    const all = NIGHTS.filter((d) => !nightHasStay(d));
+    h += `<div class="gap" style="grid-row:8;grid-column:${colOf(gapNights[0])} / span ${gapNights.length}"><svg class="ico"><use href="#i-alert"/></svg>No lodging · ${all.length} nights</div>`;
+  }
+  // Placed cards
+  items.filter((i) => i.day && has(i.day)).forEach((i) => {
+    let place;
+    if (i.slot === "allday") {
+      const seg = days.filter((d) => d >= i.day && d < i.day + i.span);
+      place = `grid-row:3;grid-column:${colOf(i.day)} / span ${seg.length}`;
+    } else {
+      const span = Math.min(i.span, 5 - SLOTS.indexOf(i.slot));
+      place = `grid-row:${ROW[i.slot]} / span ${span};grid-column:${colOf(i.day)}`;
+    }
+    h += `<div class="placed ${i.auto ? "auto" : ""} ${i.id === openId ? "is-open" : ""}" data-id="${i.id}" style="${place}">${tile(i.cat)}
+      <div class="lbl"><b>${i.t}</b>${i.when ? `<span class="when num">${i.when}</span>` : ""}</div>
+      ${i.auto ? "" : `<span class="handle ${i.slot === "allday" ? "h" : "v"}" data-handle="${i.id}"></span>`}</div>`;
+  });
+  h += `</div>`;
+  return h;
+}
+
+/* Transport warning between Skye (no lodging) and Inverness: placed as
+   a floating chip over the night boundary, as today. */
+function addWarn(container) {
+  const cells = [...container.querySelectorAll('.cell[data-day="16"][data-slot="evening"], .cell[data-day="17"][data-slot="evening"]')];
+  if (cells.length < 2) return;
+  const g = cells[0].parentElement.getBoundingClientRect(), a = cells[0].getBoundingClientRect(), b = cells[1].getBoundingClientRect();
+  const w = document.createElement("div"); w.className = "warn";
+  w.innerHTML = `<svg class="ico"><use href="#i-alert"/></svg>Skye → Inverness: how?`;
+  w.style.left = (a.right + b.left) / 2 - g.left + "px"; w.style.top = a.bottom - g.top + 20 + "px";
+  cells[0].parentElement.appendChild(w);
+}
+
+function render() {
+  const o = opt();
+  const blocks = items.filter((i) => !i.day);
+  $("#blocks").innerHTML = `<div class="bl-head"><h3>Building blocks <span class="n">${blocks.length}</span></h3>
+    <p>In The Itinerary, not on a day yet. Drag one onto the calendar, or drag a card back here to unplace it.</p></div>
+    <div class="block-list">${blocks.map((i) => `<div class="chipcard" data-id="${i.id}">${tile(i.cat)}<div><div class="t">${i.t}</div><div class="s">${i.sub || ""}</div></div></div>`).join("")}</div>`;
+  if (o === "1") {
+    $("#cal").innerHTML = WEEKS.map((w, n) => `<div class="week"><div class="week-h"><h2>Week ${n + 1}</h2><span class="muted num">${w[0]} – ${w[6]} July</span></div>${gridHtml(w, "minmax(0,1fr)")}</div>`).join("");
+  } else if (o === "2") {
+    const w = WEEKS[focusWeek];
+    $("#cal").innerHTML = `<div class="week"><div class="week-h"><h2>Week ${focusWeek + 1}</h2><span class="muted num">${w[0]} – ${w[6]} July</span>
+      <div class="weeknav"><button data-wk="-1" ${focusWeek === 0 ? "disabled" : ""}>‹ Prev</button><button data-wk="1" ${focusWeek === 2 ? "disabled" : ""}>Next ›</button></div></div>${gridHtml(w, "minmax(0,1fr)")}</div>`;
+    renderStrip();
+  } else {
+    $("#cal").innerHTML = `<div class="week-h"><h2>Whole trip</h2><span class="muted num">6 – 18 July · scroll sideways →</span></div><div class="scroller" id="scroller">${gridHtml(TRIP, "176px")}</div>`;
+  }
+  addWarn($("#cal"));
+  wire();
+}
+
+function renderStrip() {
+  const cols = `grid-template-columns: repeat(${TRIP.length}, minmax(0,1fr))`;
+  const dots = (d) => items.filter((i) => i.day === d || (i.slot === "allday" && i.day && d > i.day && d < i.day + i.span))
+    .map((i) => `<i style="background:var(--${CATS[i.cat][1]})"></i>`).join("");
+  $("#strip").innerHTML = `<div class="strip-h">Whole trip <span class="muted">Click a day to jump to its week</span></div>
+    <div class="strip-days" style="${cols}">${TRIP.map((d) => `<div class="sd ${WEEKS[focusWeek].includes(d) ? "inweek" : ""}" data-jump="${d}">
+      <div class="dn">${dow(d)}</div><div class="dd num">${d}</div><div class="dots">${dots(d)}</div>
+      ${d < 18 ? `<div class="night ${nightHasStay(d) ? "" : "none"}" title="${nightHasStay(d) ? "Lodging booked" : "No lodging"}"></div>` : `<div class="night" style="background:transparent"></div>`}</div>`).join("")}</div>
+    <div class="strip-locs" style="${cols}">${LOCS.map(([a, b, n]) => `<div class="loc" style="grid-column:${a - 5} / span ${b - a + 1}"><svg class="ico"><use href="#i-pin"/></svg>${n}</div>`).join("")}</div>`;
+  document.querySelectorAll("[data-jump]").forEach((el) => el.onclick = () => {
+    const d = Number(el.dataset.jump); focusWeek = WEEKS.findIndex((w) => w.includes(d)); render();
+  });
+}
+
+/* ---------------- Edit panel (same as the Ideas board's) ---------------- */
+function openPanel(i) {
+  openId = i.id;
+  const span = i.slot === "allday" ? `${i.span} day${i.span > 1 ? "s" : ""}` : `${i.span} slot${i.span > 1 ? "s" : ""}`;
+  $("#panel").innerHTML = `
+    <div class="p-head"><svg class="waves" viewBox="0 0 420 110" preserveAspectRatio="none"><path d="M0 62 C70 46 130 58 185 40 C240 24 295 47 350 35 C385 28 405 30 420 28 L420 110 L0 110Z" fill="rgba(255,255,255,.12)"/><path d="M0 82 C85 64 150 76 210 62 C265 49 320 66 370 57 C395 53 410 55 420 54 L420 110 L0 110Z" fill="rgba(255,255,255,.17)"/><path d="M0 99 C90 88 165 93 235 84 C290 78 350 84 420 80 L420 110 L0 110Z" fill="rgba(255,255,255,.24)"/></svg>
+      <div class="p-row">${tile(i.cat)}<div class="p-title">${i.t}</div><button class="close-x" id="pClose"><svg class="ico"><use href="#i-x"/></svg></button></div>
+      <div class="p-pills"><span>${dow(i.day)} ${i.day} July · Day ${tripDay(i.day)}</span><span>${SLOT_LABEL[i.slot]}</span></div></div>
+    <div class="p-body">
+      ${i.auto ? `<div class="auto-note">Placed automatically from its booked date and time. Change the date or time below and it moves with it.</div>` : ""}
+      <h4>On the calendar</h4>
+      <label class="f">Day<select id="pDay">${TRIP.map((d) => `<option value="${d}" ${d === i.day ? "selected" : ""}>${dow(d)} ${d} July · Day ${tripDay(d)}</option>`).join("")}</select></label>
+      <div class="f"><span>Time of day</span><div class="segs" id="pSlot">${SLOTS.map((s) => `<button data-s="${s}" class="${s === i.slot ? "on" : ""}">${SLOT_LABEL[s]}</button>`).join("")}</div></div>
+      <div class="f"><span>Lasts</span><div class="stepper"><button id="pMinus">−</button><b class="num" id="pSpan">${span}</b><button id="pPlus">+</button></div></div>
+      <label class="f">Time (optional)<input type="time" value="${/\d\d:\d\d/.test(i.when || "") ? i.when.match(/\d\d:\d\d/)[0] : ""}"></label>
+      <h4 style="margin-top:14px">Booking</h4>
+      <label class="f">Confirmation details<input placeholder="Confirmation #, phone, pickup instructions…"></label>
+    </div>
+    <div class="p-foot"><button class="btn-soft" id="pUnplace">Back to Building blocks</button><button class="btn-link">Open full idea →</button></div>`;
+  $("#panel").classList.add("on");
+  $("#pClose").onclick = closePanel;
+  $("#pDay").onchange = (e) => { i.day = Number(e.target.value); render(); openPanel(i); };
+  document.querySelectorAll("#pSlot button").forEach((b) => b.onclick = () => { i.slot = b.dataset.s; i.span = 1; render(); openPanel(i); });
+  const max = () => i.slot === "allday" ? 19 - i.day : 5 - SLOTS.indexOf(i.slot);
+  $("#pMinus").onclick = () => { i.span = Math.max(1, i.span - 1); render(); openPanel(i); };
+  $("#pPlus").onclick = () => { i.span = Math.min(max(), i.span + 1); render(); openPanel(i); };
+  $("#pUnplace").onclick = () => { i.day = null; i.slot = null; i.span = 1; closePanel(); render(); };
+  render();
+}
+function closePanel() { openId = null; $("#panel").classList.remove("on"); render(); }
+
+/* ---------------- Drag, drop, stretch ----------------
+   Same feel as the Ideas board: a press becomes a drag after 6px, the
+   card tilts and swings while carried, and cells light up under it.
+   Drop on a cell to place; drop on Building blocks to unplace. */
+let press = null, drag = null, resize = null;
+function wire() {
+  document.querySelectorAll(".placed, .chipcard").forEach((el) => el.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    if (e.target.closest("[data-handle]")) return startResize(e);
+    press = { el, x: e.clientX, y: e.clientY };
+  }));
+  document.querySelectorAll("[data-wk]").forEach((b) => b.onclick = () => { focusWeek += Number(b.dataset.wk); render(); });
+}
+function hitCell(x, y) {
+  const el = document.elementFromPoint(x, y);
+  return el ? { cell: el.closest(".cell:not(.off)"), blocks: el.closest("#blocks"), placed: el.closest(".placed") } : {};
+}
+document.addEventListener("pointermove", (e) => {
+  if (resize) return moveResize(e);
+  if (press && !drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) startDrag(e);
+  if (!drag) return;
+  drag.px = e.clientX; drag.py = e.clientY;
+  drag.x = e.clientX - drag.gx; drag.y = e.clientY - drag.gy; drag.vx = e.clientX - drag.lx; drag.lx = e.clientX;
+  retarget();
+});
+// Finds the cell under the pointer. Runs on every move and after every
+// auto-scroll step, since scrolling moves cells under a still pointer.
+function retarget() {
+  const e = { clientX: drag.px, clientY: drag.py };
+  const { cell, blocks, placed } = hitCell(e.clientX, e.clientY);
+  let target = cell;
+  if (!target && placed) { const p = items.find((i) => i.id === Number(placed.dataset.id)); target = document.querySelector(`.cell[data-day="${p.day}"][data-slot="${p.slot}"]`); }
+  document.querySelectorAll(".cell.hot").forEach((c) => c !== target && c.classList.remove("hot"));
+  if (target) target.classList.add("hot");
+  drag.target = target; drag.toBlocks = !!blocks;
+  $("#blocks").classList.toggle("drop-hot", !!blocks);
+}
+// Auto-scroll while carrying a card near an edge: the page up or down
+// (so a later week is reachable), and option 3's timeline sideways.
+function autoScroll() {
+  const edge = 90, speed = (dist) => Math.ceil((edge - dist) / 6);
+  let moved = false;
+  if (drag.py < edge) { window.scrollBy(0, -speed(drag.py)); moved = true; }
+  else if (drag.py > innerHeight - edge) { window.scrollBy(0, speed(innerHeight - drag.py)); moved = true; }
+  const sc = $("#scroller");
+  if (sc) {
+    const r = sc.getBoundingClientRect();
+    if (drag.py > r.top && drag.py < r.bottom) {
+      if (drag.px < r.left + edge + 96) { sc.scrollLeft -= speed(Math.max(0, drag.px - r.left - 96)); moved = true; }
+      else if (drag.px > r.right - edge) { sc.scrollLeft += speed(r.right - drag.px); moved = true; }
+    }
+  }
+  if (moved) retarget();
+}
+document.addEventListener("pointerup", () => {
+  if (resize) { resize = null; document.body.classList.remove("resizing"); return; }
+  if (drag) return endDrag();
+  if (press) {
+    const i = items.find((x) => x.id === Number(press.el.dataset.id));
+    if (i.day) openPanel(i);
+    press = null;
+  }
+});
+function startDrag(e) {
+  const el = press.el, r = el.getBoundingClientRect(); press = null;
+  const ghost = el.cloneNode(true); ghost.classList.add("drag-ghost"); ghost.style.width = r.width + "px"; ghost.style.height = r.height + "px";
+  document.body.appendChild(ghost); el.style.opacity = ".25"; document.body.classList.add("dragging");
+  drag = { id: Number(el.dataset.id), el, ghost, gx: e.clientX - r.left, gy: e.clientY - r.top, x: r.left, y: r.top, lx: e.clientX, vx: 0, rot: 0, rv: 0, sc: 1, sv: 0 };
+  requestAnimationFrame(tick);
+}
+function tick() {
+  if (!drag) return;
+  const t = -3 + Math.max(-14, Math.min(14, drag.vx * 0.9)); drag.vx *= 0.85;
+  drag.rv = (drag.rv + (t - drag.rot) * .16) * .78; drag.rot += drag.rv;
+  drag.sv = (drag.sv + (1.05 - drag.sc) * .22) * .7; drag.sc += drag.sv;
+  drag.ghost.style.transform = `translate3d(${drag.x}px,${drag.y}px,0) rotate(${drag.rot}deg) scale(${drag.sc})`;
+  if (drag.px != null) autoScroll();
+  requestAnimationFrame(tick);
+}
+function endDrag() {
+  const i = items.find((x) => x.id === drag.id);
+  if (drag.target) {
+    const day = Number(drag.target.dataset.day), slot = drag.target.dataset.slot;
+    if (i.slot !== slot) i.span = 1;
+    i.day = day; i.slot = slot;
+  } else if (drag.toBlocks) { i.day = null; i.slot = null; i.span = 1; }
+  drag.ghost.remove(); document.body.classList.remove("dragging"); $("#blocks").classList.remove("drop-hot");
+  drag = null; render();
+  const placedEl = document.querySelector(`.placed[data-id="${i.id}"], .chipcard[data-id="${i.id}"]`);
+  if (placedEl) placedEl.animate([{ transform: "scale(1.08) rotate(-2deg)" }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.34,1.56,.64,1)" });
+}
+// Stretch: drag the bottom edge (time-of-day) or right edge (All day).
+function startResize(e) {
+  e.preventDefault(); e.stopPropagation();
+  resize = { id: Number(e.target.dataset.handle) }; document.body.classList.add("resizing");
+}
+function moveResize(e) {
+  const i = items.find((x) => x.id === resize.id);
+  const el = document.elementFromPoint(e.clientX, e.clientY); const cell = el && el.closest(".cell");
+  if (!cell) return;
+  const d = Number(cell.dataset.day), s = cell.dataset.slot;
+  let span = i.span;
+  if (i.slot === "allday") { if (d >= i.day && inTrip(d)) span = d - i.day + 1; }
+  else if (d === i.day && s !== "allday") { const k = SLOTS.indexOf(s) - SLOTS.indexOf(i.slot) + 1; if (k >= 1) span = k; }
+  if (span !== i.span) { i.span = span; render(); if (openId === i.id) openPanel(i); }
+}
+
+/* ---------------- Option switching ---------------- */
+const BRIEFS = {
+  1: `<h2>Option 1 · Stacked weeks</h2>Today's structure in the new look. Try it: drag a Building block onto any slot, drag a placed card to another day or back to the rail, stretch a card by its bottom edge (or its right edge for All day), and click a card to edit it in the same panel as the Ideas board.`,
+  2: `<h2>Option 2 · Trip strip + one week</h2>A whole-trip overview on top: every day's place, a dot per plan, and each night's lodging (red = no bed). Click any day to jump to its week. Building blocks sit in a dock at the bottom. Same drag, stretch and edit as option 1.`,
+  3: `<h2>Option 3 · Continuous timeline</h2>All 13 days in one row with wide columns, so nothing splits at a week boundary and titles fit. Scroll sideways with a trackpad, or shift + scroll. Same drag, stretch and edit as option 1.`,
+};
+function setOpt(o) {
+  document.body.dataset.opt = o;
+  document.querySelectorAll(".switcher button").forEach((b) => b.classList.toggle("on", b.dataset.opt === o));
+  $("#brief").innerHTML = BRIEFS[o]; history.replaceState(null, "", "#" + o);
+  closePanel();
+  if (o === "3") { const sc = $("#scroller"); if (sc) sc.scrollLeft = 0; }
+}
+document.querySelectorAll(".switcher button").forEach((b) => b.onclick = () => setOpt(b.dataset.opt));
+document.addEventListener("keydown", (e) => { if (e.target.matches("input, select")) return; if (["1", "2", "3"].includes(e.key)) setOpt(e.key); if (e.key === "Escape") closePanel(); });
+window.addEventListener("resize", () => render());
+setOpt(["1", "2", "3"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "1");
+</script>
+</body>
+</html>
