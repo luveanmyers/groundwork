@@ -221,7 +221,10 @@ body[data-opt="2"] .strip, body[data-opt="4"] .strip { display: block; }
 .scroller .grid { width: max-content; }
 /* A bar's name rides along the visible edge when the bar starts
    off-screen, so "Isle of Skye" stays readable mid-scroll. */
-.bar-in { display: inline-flex; align-items: center; gap: 6px; }
+.bar-in { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+/* Long names in short bars end in a clean "…" (full name on hover)
+   instead of being chopped mid-word, same as the cards. */
+.bar-in .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scroller .bar-in { position: sticky; left: 112px; }
 /* overflow: clip (not hidden) still trims long names at the bar's end,
    but doesn't trap the sticky name inside the bar. */
@@ -464,12 +467,12 @@ function gridHtml(days, colW) {
     const cls = `${seg[0] > a ? "cont" : ""} ${seg[seg.length - 1] < b ? "cut" : ""}`;
     // Notch where the Skye -> Inverness transport warning sits.
     const notch = `${b === 16 && has(17) ? "notch-end" : ""} ${a === 17 && has(16) ? "notch-start" : ""}`;
-    h += `<div class="loc ${cls} ${notch}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in">${seg[0] > a ? `<span class="contarrow">‹</span>` : `<svg class="ico"><use href="#i-pin"/></svg>`}${name}${seg[0] > a ? " (continued)" : ""}</span></div>`;
+    h += `<div class="loc ${cls} ${notch}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in" title="${name}">${seg[0] > a ? `<span class="contarrow">‹</span>` : `<svg class="ico"><use href="#i-pin"/></svg>`}<span class="nm">${name}${seg[0] > a ? " (continued)" : ""}</span></span></div>`;
   });
   // Lodging bars + no-lodging runs
   STAYS.forEach(([s, n, name]) => {
     const seg = days.filter((d) => d >= s && d < s + n); if (!seg.length) return;
-    h += `<div class="lodge ${seg[0] > s ? "cont" : ""} ${seg[seg.length - 1] < s + n - 1 ? "cut" : ""}" style="grid-row:8;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in"><svg class="ico"><use href="#i-bed"/></svg>${name}</span></div>`;
+    h += `<div class="lodge ${seg[0] > s ? "cont" : ""} ${seg[seg.length - 1] < s + n - 1 ? "cut" : ""}" style="grid-row:8;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in" title="${name}"><svg class="ico"><use href="#i-bed"/></svg><span class="nm">${seg[0] > s ? "‹ " : ""}${name}${seg[0] > s ? " (continued)" : ""}</span></span></div>`;
   });
   const gapNights = NIGHTS.filter((d) => !nightHasStay(d) && has(d));
   if (gapNights.length) {
