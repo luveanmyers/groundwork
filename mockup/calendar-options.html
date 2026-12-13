@@ -110,11 +110,11 @@ body[data-opt="2"] .block-list .chipcard { flex: none; width: 210px; }
 .g-day .dn { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
 .g-day .dd { font-size: 19px; font-weight: 750; letter-spacing: -.02em; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
 .g-day .tripday { display: block; font-size: 10.5px; font-weight: 650; color: var(--ink-faint); }
-.g-day.out { opacity: .35; }
+.g-day.out { opacity: .4; }
 .g-day.out .dn { letter-spacing: 0; }
 .g-day.sel .dd { color: #fff; background: var(--accent-mark); font-size: 16px; }
 .cell { border-radius: 12px; background: rgba(255,255,255,.55); border: 1px dashed rgba(200,150,180,.3); transition: background .2s, border-color .2s, transform .25s var(--spring); }
-.cell.off { background: transparent; border-color: transparent; }
+.cell.off { background: rgba(120,90,110,.04); border: 1px solid transparent; }
 .cell.hot { background: rgba(236,93,140,.1); border: 2px dashed rgba(200,95,160,.6); transform: scale(1.03); }
 .loc { border-radius: 999px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12.5px; font-weight: 700; color: #5A3596; background: var(--loc);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.85); overflow: hidden; white-space: nowrap; cursor: pointer; transition: transform .25s var(--spring); }
@@ -450,8 +450,11 @@ function gridHtml(days, colW) {
   const cols = days.length;
   const colOf = (d) => days.indexOf(d) + 2;
   const has = (d) => days.includes(d);
-  // Days outside the trip get a narrow column, so trip days get the room.
-  const widths = days.map((d) => (!isTimeline() && !inTrip(d)) ? "minmax(0,.3fr)" : colW).join(" ");
+  // Every day gets the same width in every week (Luvean, 2026-12-13).
+  // Narrowing days outside the trip made a lone trip day (week 3) balloon
+  // to three times the width of the rest. Out-of-trip days stay full
+  // width but greyed out, like other months' days in Apple/Google Calendar.
+  const widths = days.map(() => colW).join(" ");
   let h = `<div class="grid" style="grid-template-columns:${isTimeline() ? "96px" : "82px"} ${widths}">`;
   const labStyle = isTimeline() ? "sticky-lab" : "";
   h += `<div style="grid-row:1;grid-column:1" class="${labStyle}"></div>`;
