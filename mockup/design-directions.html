@@ -372,8 +372,11 @@ body[data-dir="d"] {
   --shadow-sm: 0 1px 2px rgba(80,30,60,.06), 0 4px 10px -4px rgba(120,50,90,.16);
   --shadow-lift: 0 34px 60px -24px rgba(146,52,108,.45), 0 12px 22px -12px rgba(146,52,108,.3);
   --lift-transform: rotate(-1.6deg) translateY(-4px);
-  --brand-grad: linear-gradient(120deg, #FF8E6E 0%, #F0567F 45%, #B05BE0 100%);
-  --btn-shadow: 0 10px 22px -10px rgba(222,72,120,.65);
+  /* Night to dawn (Luvean, 2026-12-13): B's midnight blue rising
+     through violet and magenta into A's coral. One gradient ties the
+     laptop's warm mood to the phone's darker, more readable blue. */
+  --brand-grad: linear-gradient(120deg, #1E2A6B 0%, #4B3A9C 32%, #B2407F 68%, #FF8E6E 100%);
+  --btn-shadow: 0 10px 22px -10px rgba(60,40,130,.6);
   --label-bg: #1A1420; --label-ink: #fff;
   --seg-bg: rgba(255,255,255,.55); --seg-on: #FFFFFF; --seg-shadow: 0 1px 4px rgba(120,50,90,.16);
   --chip-bg: #FFFFFF; --chip-border: rgba(80,30,60,.08);
@@ -382,8 +385,8 @@ body[data-dir="d"] {
   /* Deeper than A's hero (Luvean, 2026-12-13) so the white route map
      on Home stands out clearly. */
   --hero-bg:
-    radial-gradient(520px 260px at 92% 0%, rgba(255,190,150,.45), transparent 60%),
-    linear-gradient(150deg, #E8704F 0%, #CC3F72 45%, #6E3BB8 100%);
+    radial-gradient(560px 280px at 100% 100%, rgba(255,170,130,.55), transparent 65%),
+    linear-gradient(155deg, #10173A 0%, #232E74 30%, #573A9E 55%, #B8457F 80%, #F48068 100%);
   --hero-ink: #fff; --hero-border: 1px solid rgba(255,255,255,.25); --hero-chip: rgba(255,255,255,.18);
   --cat-shadow: 0 6px 12px -6px rgba(120,40,90,.5), inset 0 1px 0 rgba(255,255,255,.35);
   --c-land: linear-gradient(140deg,#5FCB9A,#2E9C8A); --c-water: linear-gradient(140deg,#6CB8FF,#4A7BF0);
@@ -450,6 +453,15 @@ body[data-dir="d"] .phone .scr {
   color: var(--ink);
 }
 body[data-dir="d"] .phone .scr::before { opacity: 0; }
+/* The phone keeps B's clean tokens but shares the night-to-dawn
+   accent, weighted toward midnight so it stays easy to read. */
+body[data-dir="d"] .phone .scr {
+  --brand-grad: linear-gradient(135deg, #1E2A6B 0%, #4B3A9C 60%, #B2407F 100%);
+  --btn-shadow: 0 8px 18px -8px rgba(40,40,120,.6);
+  --hero-bg:
+    radial-gradient(320px 200px at 100% 100%, rgba(255,150,120,.5), transparent 70%),
+    linear-gradient(160deg, #10173A 0%, #20296A 50%, #4A3793 80%, #8E3F86 100%);
+}
 
 /* D shows the board's lifted state only while really dragging. */
 body[data-dir="d"] .idea.lifted { transform: none; box-shadow: var(--shadow); }
@@ -764,8 +776,9 @@ body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note
         <ul>
           <li><b>From B:</b> the structure, crisp white cards with stacked shadows, and bold tabular numbers. Dense screens stay fully legible.</li>
           <li><b>From C:</b> working surfaces (board columns, the calendar) are mostly-white glass, not pure white, and location bars are gradients, warmed to this palette.</li>
-          <li><b>From A:</b> a softer version of the warm wash on the canvas, the warm hero gradient (deepened so B's route map reads clearly), gradient category icons, and the coral-to-violet accent on buttons, today and progress.</li>
-          <li><b>Phone:</b> B's clean white style with the twilight "up next" card, because on the trip, readability beats mood.</li>
+          <li><b>From A:</b> a softer version of the warm wash on the canvas, the warm hero gradient (deepened so B's route map reads clearly), and gradient category icons.</li>
+          <li><b>Accent:</b> one night-to-dawn gradient, from B's midnight blue through violet and magenta into A's coral. Buttons, today, progress and the Home hero all use it.</li>
+          <li><b>Phone:</b> B's clean white style, with the same gradient weighted toward midnight so it stays readable. Dawn only touches a corner of the "up next" card.</li>
           <li><b>Motion:</b> cards lift on hover, then tilt and float with a warm shadow while you drag. They settle back flat when dropped.</li>
           <li><b>Still open:</b> canvas brightness, icon style beyond these stand-ins, and any layout changes.</li>
         </ul></div></div>
