@@ -42,8 +42,12 @@ const FIREBASE_CONFIGS = {
   }
 };
 
-// The real site is the only place real data is allowed.
-const PROD_HOSTNAME = "luveanmyers.github.io";
+// The real site is the only place real data is allowed. Two addresses
+// count as the real site: the custom domain (app.setoutravelgroup.com,
+// live from 2026-12) and the old GitHub address, which GitHub redirects
+// to the custom domain but which stays listed so the app keeps working
+// during the switch. Never add a preview or test address here.
+const PROD_HOSTNAMES = ["app.setoutravelgroup.com", "luveanmyers.github.io"];
 
-const FIREBASE_ENV = location.hostname === PROD_HOSTNAME ? "prod" : "dev";
+const FIREBASE_ENV = PROD_HOSTNAMES.includes(location.hostname) ? "prod" : "dev";
 const FIREBASE_CONFIG = FIREBASE_CONFIGS[FIREBASE_ENV];

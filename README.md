@@ -4,7 +4,7 @@ A trip-planning and on-trip logistics app for two people who plan together and t
 
 It's built to be used for real. The first full trip it's being built for is Scotland, July 2027.
 
-**Live app:** [luveanmyers.github.io/groundwork](https://luveanmyers.github.io/groundwork/). Sign-in uses a Google account, and trips are private to the people they're shared with, so a visitor sees an empty app. Screenshots are coming after the current design-language pass, and a one-click sample trip for reviewers is planned.
+**Live app:** [app.setoutravelgroup.com](https://app.setoutravelgroup.com/). Sign-in uses a Google account, and trips are private to the people they're shared with, so a visitor sees an empty app. Screenshots are coming after the current design-language pass, and a one-click sample trip for reviewers is planned.
 
 > Why "groundwork"? That was the app's first name. The repo, folder and a few internal keys kept it on purpose: renaming saved-data keys would orphan data already on people's devices.
 

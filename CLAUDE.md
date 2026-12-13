@@ -138,12 +138,14 @@ Service Workers → Unregister, then a hard reload.
 Cloudflare Pages (project `setout-preview`) builds a preview of every pushed
 branch other than `main`. It hosts previews only: production stays on GitHub
 Pages from `main`, because the installed Home Screen app, its sign-in and its
-offline copy all belong to the `luveanmyers.github.io` address.
+offline copy all belong to the live address, `app.setoutravelgroup.com`
+(custom domain since 2026-12; the old `luveanmyers.github.io/groundwork`
+address redirects there).
 
 - There's no build step: the build command is empty and the output folder is
   the repo root. Automatic production deploys are off.
 - Previews use `setout-dev` automatically (`js/firebase-config.js` only picks
-  the real project on `luveanmyers.github.io`). Never add a preview host to
+  the real project on the hosts in `PROD_HOSTNAMES`). Never add a preview host to
   the real project.
 - Google sign-in works because `setout-preview.pages.dev` is in `setout-dev`'s
   authorized domains, which covers every preview under it. Never add bare
