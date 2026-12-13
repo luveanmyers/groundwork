@@ -74,7 +74,10 @@ WHITE = (("#FFFFFF"), (lambda t: f"rgba(255,255,255,{0.7 + 0.25*t:.2f})"), "#FFE
 def wordmark(variant, white=False):
     """variant: 'plain' | 'S' (mark as S) | 'O' (ring as O) | 'SO' (both)."""
     ink = "#FFFFFF" if white else "#1A1420"
-    out_fill = "#FFFFFF" if white else "url(#outGrad)"
+    # Every letter is one solid colour (Luvean, 2026-12-13): a multicolour
+    # "Out" on its own can read as an LGBTQ+ reference, which isn't what
+    # the app is about. Colour lives only in the mark.
+    out_fill = ink
     x = 0; parts = []
     word = "SetOut"
     outStart = outEnd = None
@@ -86,7 +89,7 @@ def wordmark(variant, white=False):
         elif ch == "O" and variant in ("O", "SO"):
             # The open ring from the mark, sized and weighted as Inter's O.
             cx, cy = x + 791, CAP_TOP - 745; r = 765 - 175
-            stroke = "#FFE1CC" if white else "url(#ringGrad)"
+            stroke = "#FFE1CC" if white else "#F27A6B"   # one solid dawn coral
             parts.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{stroke}" stroke-width="350"/>')
         else:
             fill = out_fill if i >= 3 and variant != "plain_ink" else ink
