@@ -162,6 +162,16 @@ body[data-opt="1"] .weektabs { display: flex; }
 .weektabs button.spring { background: rgba(236,93,140,.14); transform: scale(1.06); }
 .weektabs .wt-note { margin-left: auto; font-size: 12px; color: var(--ink-faint); align-self: center; padding-right: 6px; }
 body.dragging .weektabs .wt-note::after { content: "Hold a card over a week to jump there"; }
+.placed.stay { padding: 0 12px; gap: 6px; border-radius: 10px; color: #fff; background: var(--lodge); font-size: 12px; font-weight: 700;
+  box-shadow: 0 6px 14px -8px rgba(160,70,140,.55); }
+.placed.stay .ico { width: 14px; height: 14px; transition: transform .4s var(--spring); }
+.placed.stay:hover .ico { transform: rotate(-10deg) scale(1.15); }
+.placed.stay .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.placed.stay .handle::after { background: rgba(255,255,255,.85); }
+.handle.hl { top: 0; bottom: 0; left: 0; width: 12px; cursor: ew-resize; }
+.handle.hl::after { top: 50%; left: 3px; width: 4px; height: 18px; transform: translateY(-50%); }
+.placed.stay .handle.h::after { height: 18px; }
+.lodge-cell { border-radius: 10px; }
 .placed { position: relative; z-index: 2; border-radius: 13px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; background: #fff; box-shadow: var(--shadow-sm);
   font-size: 12.5px; font-weight: 680; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
   transition: transform .3s var(--spring), box-shadow .3s; }
@@ -189,6 +199,9 @@ body.resizing, body.resizing * { cursor: grabbing !important; }
    can be found. Without this, a stretched card covered the very cells
    you'd drag back into, so it could grow but never shrink. */
 body.resizing .placed { pointer-events: none; }
+/* The No-lodging flag and transport warning sit over empty nights; while
+   dragging or stretching they let the pointer through to the cells. */
+body.dragging .gap, body.dragging .warn, body.resizing .gap, body.resizing .warn { pointer-events: none; }
 
 /* Option 2: trip strip */
 .strip { display: none; padding: 14px 16px; margin-bottom: 16px; }
@@ -394,7 +407,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
    slot, span }, where span counts slots downward for time-of-day cards
    and days across for All day cards.
 ------------------------------------------------------------------- */
-const CATS = { land: ["i-mtn", "c-land"], water: ["i-wave", "c-water"], hist: ["i-castle", "c-hist"], food: ["i-fork", "c-food"],
+const CATS = { stay: ["i-bed", "c-stay"], land: ["i-mtn", "c-land"], water: ["i-wave", "c-water"], hist: ["i-castle", "c-hist"], food: ["i-fork", "c-food"],
   see: ["i-eye", "c-see"], move: ["i-ferry", "c-move"], car: ["i-car", "c-move"], fly: ["i-plane", "c-fly"] };
 const SLOTS = ["allday", "morning", "midday", "afternoon", "evening"];
 const SLOT_LABEL = { allday: "All day", morning: "Morning", midday: "Midday", afternoon: "Afternoon", evening: "Evening" };
@@ -408,7 +421,7 @@ const WEEKS = [[4, 5, 6, 7, 8, 9, 10], [11, 12, 13, 14, 15, 16, 17], [18, 19, 20
 const inTrip = (d) => d >= 6 && d <= 18;
 
 const LOCS = [[6, 8, "Edinburgh"], [9, 10, "Glencoe"], [11, 12, "Fort William"], [13, 16, "Isle of Skye"], [17, 18, "Inverness"]];
-const STAYS = [[6, 3, "The Balmoral"], [9, 2, "Clachaig Inn"], [11, 2, "Glen Nevis Lodge"], [17, 1, "Rocpool Reserve"]];
+
 let nextId = 50;
 const items = [
   { id: 1, t: "PHL → EDI", cat: "fly", day: 6, slot: "allday", span: 2, when: "21:10 → 09:25 +1", auto: true },
@@ -426,6 +439,14 @@ const items = [
   { id: 13, t: "Old Man of Storr", cat: "land", day: 15, slot: "morning", span: 1 },
   { id: 14, t: "Neist Point sunset", cat: "see", day: 16, slot: "evening", span: 1 },
   { id: 15, t: "INV → PHL", cat: "fly", day: 18, slot: "allday", span: 1, when: "11:40", auto: true },
+  // Stays live on the Lodging row: day = check-in night, span = nights.
+  // In the real app these write checkInDate/checkOutDate, which stay the
+  // source of truth; the row just becomes a way to edit them.
+  { id: 30, t: "The Balmoral", cat: "stay", day: 6, slot: "lodging", span: 3, when: "Edinburgh" },
+  { id: 31, t: "Clachaig Inn", cat: "stay", day: 9, slot: "lodging", span: 2, when: "Glencoe" },
+  { id: 32, t: "Glen Nevis Lodge", cat: "stay", day: 11, slot: "lodging", span: 2, when: "Fort William" },
+  { id: 33, t: "Rocpool Reserve", cat: "stay", day: 17, slot: "lodging", span: 1, when: "Inverness" },
+  { id: 34, t: "Skeabost House", cat: "stay", sub: "Lodging · Isle of Skye" },
   { id: 20, t: "Talisker Distillery", cat: "food", sub: "Isle of Skye" },
   { id: 21, t: "Fairy Pools", cat: "water", sub: "Glenbrittle" },
   { id: 22, t: "Dunvegan Castle", cat: "hist", sub: "Isle of Skye" },
@@ -439,7 +460,8 @@ const isTimeline = () => opt() === "3" || opt() === "4";
 let focusWeek = 1, openId = null;
 
 /* Nights with no Lodging card: computed, never stored (as in the app). */
-function nightHasStay(d) { return STAYS.some(([s, n]) => d >= s && d < s + n); }
+const stays = () => items.filter((i) => i.slot === "lodging" && i.day);
+function nightHasStay(d) { return stays().some((i) => d >= i.day && d < i.day + i.span); }
 const NIGHTS = TRIP.filter((d) => d < 18);
 
 /* ---------------- One calendar grid for a list of days ----------------
@@ -463,6 +485,8 @@ function gridHtml(days, colW) {
   days.forEach((d) => {
     h += `<div class="g-day ${d === 13 ? "sel" : ""} ${inTrip(d) ? "" : "out"}" style="grid-row:1;grid-column:${colOf(d)}"><div class="dn">${dow(d)}</div><div class="dd num">${d}</div>${inTrip(d) ? `<span class="tripday">Day ${tripDay(d)}</span>` : ""}</div>`;
     SLOTS.forEach((s) => h += `<div class="cell ${inTrip(d) ? "" : "off"}" data-day="${d}" data-slot="${s}" style="grid-row:${ROW[s]};grid-column:${colOf(d)}"></div>`);
+    // Lodging cells exist only for nights of the trip (the last day has no night).
+    h += `<div class="cell lodge-cell ${inTrip(d) && d < 18 ? "" : "off"}" data-day="${d}" data-slot="lodging" style="grid-row:8;grid-column:${colOf(d)}"></div>`;
   });
   // Location bars
   LOCS.forEach(([a, b, name]) => {
@@ -472,31 +496,40 @@ function gridHtml(days, colW) {
     const notch = `${b === 16 && has(17) ? "notch-end" : ""} ${a === 17 && has(16) ? "notch-start" : ""}`;
     h += `<div class="loc ${cls} ${notch}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in" title="${name}">${seg[0] > a ? `<span class="contarrow">‹</span>` : `<svg class="ico"><use href="#i-pin"/></svg>`}<span class="nm">${name}${seg[0] > a ? " (continued)" : ""}</span></span></div>`;
   });
-  // Lodging bars + no-lodging runs
-  STAYS.forEach(([s, n, name]) => {
-    const seg = days.filter((d) => d >= s && d < s + n); if (!seg.length) return;
-    h += `<div class="lodge ${seg[0] > s ? "cont" : ""} ${seg[seg.length - 1] < s + n - 1 ? "cut" : ""}" style="grid-row:8;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in" title="${name}"><svg class="ico"><use href="#i-bed"/></svg><span class="nm">${seg[0] > s ? "‹ " : ""}${name}${seg[0] > s ? " (continued)" : ""}</span></span></div>`;
+  // No-lodging runs (computed live from the stays, never stored)
+  // Each unbroken run of unbooked nights gets its own flag.
+  const allGaps = NIGHTS.filter((d) => !nightHasStay(d));
+  const runs = [];
+  allGaps.forEach((d) => { const r = runs[runs.length - 1]; if (r && r[r.length - 1] === d - 1) r.push(d); else runs.push([d]); });
+  runs.forEach((run) => {
+    const seg = run.filter(has); if (!seg.length) return;
+    h += `<div class="gap" style="grid-row:8;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in"><svg class="ico"><use href="#i-alert"/></svg><span class="nm">No lodging · ${run.length} night${run.length > 1 ? "s" : ""}</span></span></div>`;
   });
-  const gapNights = NIGHTS.filter((d) => !nightHasStay(d) && has(d));
-  if (gapNights.length) {
-    const all = NIGHTS.filter((d) => !nightHasStay(d));
-    h += `<div class="gap" style="grid-row:8;grid-column:${colOf(gapNights[0])} / span ${gapNights.length}"><span class="bar-in"><svg class="ico"><use href="#i-alert"/></svg>No lodging · ${all.length} nights</span></div>`;
-  }
   // Placed cards
-  const shows = (i) => i.day && (has(i.day) || (i.slot === "allday" && days.some((d) => d > i.day && d < i.day + i.span)));
+  const multiDay = (i) => i.slot === "allday" || i.slot === "lodging";
+  const shows = (i) => i.day && (has(i.day) || (multiDay(i) && days.some((d) => d > i.day && d < i.day + i.span)));
   items.filter(shows).forEach((i) => {
     let place, cont = false, cut = false;
-    if (i.slot === "allday") {
+    if (multiDay(i)) {
       const seg = days.filter((d) => d >= i.day && d < i.day + i.span);
       cont = seg[0] > i.day; cut = seg[seg.length - 1] < i.day + i.span - 1;
-      place = `grid-row:3;grid-column:${colOf(seg[0])} / span ${seg.length}`;
+      place = `grid-row:${i.slot === "lodging" ? 8 : 3};grid-column:${colOf(seg[0])} / span ${seg.length}`;
     } else {
       const span = Math.min(i.span, 5 - SLOTS.indexOf(i.slot));
       place = `grid-row:${ROW[i.slot]} / span ${span};grid-column:${colOf(i.day)}`;
     }
+    if (i.slot === "lodging") {
+      // A stay: same card behaviour as activities, shaped as a bar, with
+      // a handle on BOTH ends (check-in on the left, check-out on the right).
+      h += `<div class="placed stay ${i.id === openId ? "is-open" : ""} ${cont ? "cont" : ""} ${cut ? "cut" : ""}" data-id="${i.id}" data-slot="lodging" title="${i.t} · ${i.span} night${i.span > 1 ? "s" : ""}" style="${place}">
+        <svg class="ico"><use href="#i-bed"/></svg><span class="nm">${cont ? "‹ " : ""}${i.t}${cont ? " (continued)" : ""}</span>
+        ${cont ? "" : `<span class="handle hl" data-handle="${i.id}" data-edge="start"></span>`}
+        ${cut ? "" : `<span class="handle h" data-handle="${i.id}" data-edge="end"></span>`}</div>`;
+      return;
+    }
     h += `<div class="placed ${i.auto ? "auto" : ""} ${i.id === openId ? "is-open" : ""} ${cont ? "cont" : ""} ${cut ? "cut" : ""}" data-id="${i.id}" data-slot="${i.slot}" title="${i.t}" style="${place}">${cont ? "" : tile(i.cat)}
       <div class="lbl"><b>${cont ? `<span class="contarrow">‹</span> ` : ""}${i.t}${cont ? " (continued)" : ""}</b>${i.when && !cont ? `<span class="when num">${i.when}</span>` : ""}</div>
-      ${i.auto || cut ? "" : `<span class="handle ${i.slot === "allday" ? "h" : "v"}" data-handle="${i.id}"></span>`}</div>`;
+      ${i.auto || cut ? "" : `<span class="handle ${i.slot === "allday" ? "h" : "v"}" data-handle="${i.id}" data-edge="end"></span>`}</div>`;
   });
   h += `</div>`;
   return h;
@@ -574,7 +607,7 @@ function render() {
 
 function renderStrip() {
   const cols = `grid-template-columns: repeat(${TRIP.length}, minmax(0,1fr))`;
-  const dots = (d) => items.filter((i) => i.day === d || (i.slot === "allday" && i.day && d > i.day && d < i.day + i.span))
+  const dots = (d) => items.filter((i) => i.slot !== "lodging" && (i.day === d || (i.slot === "allday" && i.day && d > i.day && d < i.day + i.span)))
     .map((i) => `<i style="background:var(--${CATS[i.cat][1]})"></i>`).join("");
   const nav = opt() === "4" ? "Click a day to scroll the timeline to it" : "Click a day to jump to its week";
   $("#strip").innerHTML = `<div class="strip-h">Whole trip <span class="muted">${nav}</span></div>
@@ -594,7 +627,9 @@ function renderStrip() {
 }
 
 /* ---------------- Edit panel (same as the Ideas board's) ---------------- */
+const fmtDay = (d) => `${dow(d)} ${d} July`;
 function openPanel(i) {
+  if (i.slot === "lodging") return openStayPanel(i);
   openId = i.id;
   const span = i.slot === "allday" ? `${i.span} day${i.span > 1 ? "s" : ""}` : `${i.span} slot${i.span > 1 ? "s" : ""}`;
   $("#panel").innerHTML = `
@@ -619,6 +654,42 @@ function openPanel(i) {
   const max = () => i.slot === "allday" ? 19 - i.day : 5 - SLOTS.indexOf(i.slot);
   $("#pMinus").onclick = () => { i.span = Math.max(1, i.span - 1); render(); openPanel(i); };
   $("#pPlus").onclick = () => { i.span = Math.min(max(), i.span + 1); render(); openPanel(i); };
+  $("#pUnplace").onclick = () => { i.day = null; i.slot = null; i.span = 1; closePanel(); render(); };
+  render();
+}
+// Stays edit dates, not slots: check-in, check-out, nights. Same panel
+// shell as everything else.
+function openStayPanel(i) {
+  openId = i.id;
+  const out = i.day + i.span;
+  $("#panel").innerHTML = `
+    <div class="p-head"><svg class="waves" viewBox="0 0 420 110" preserveAspectRatio="none"><path d="M0 62 C70 46 130 58 185 40 C240 24 295 47 350 35 C385 28 405 30 420 28 L420 110 L0 110Z" fill="rgba(255,255,255,.12)"/><path d="M0 82 C85 64 150 76 210 62 C265 49 320 66 370 57 C395 53 410 55 420 54 L420 110 L0 110Z" fill="rgba(255,255,255,.17)"/><path d="M0 99 C90 88 165 93 235 84 C290 78 350 84 420 80 L420 110 L0 110Z" fill="rgba(255,255,255,.24)"/></svg>
+      <div class="p-row">${tile("stay")}<div class="p-title">${i.t}</div><button class="close-x" id="pClose"><svg class="ico"><use href="#i-x"/></svg></button></div>
+      <div class="p-pills"><span>${i.when || "Lodging"}</span><span class="num">${i.span} night${i.span > 1 ? "s" : ""}</span></div></div>
+    <div class="p-body">
+      <h4>Dates</h4>
+      <div class="f-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="f">Check-in<select id="sIn">${NIGHTS.map((d) => `<option value="${d}" ${d === i.day ? "selected" : ""}>${fmtDay(d)}</option>`).join("")}</select></label>
+        <label class="f">Check-out<select id="sOut">${TRIP.filter((d) => d > i.day).map((d) => `<option value="${d}" ${d === out ? "selected" : ""}>${fmtDay(d)}</option>`).join("")}</select></label>
+      </div>
+      <div class="f"><span>Nights</span><div class="stepper"><button id="sMinus">−</button><b class="num">${i.span} night${i.span > 1 ? "s" : ""}</b><button id="sPlus">+</button></div></div>
+      <div class="f-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="f">Check-in time<input type="time" value="15:00"></label><label class="f">Check-out time<input type="time" value="11:00"></label></div>
+      <h4 style="margin-top:6px">Where &amp; booking</h4>
+      <label class="f">Address<input placeholder="Street address"></label>
+      <label class="f">Confirmation details<input placeholder="Confirmation #, phone, check-in instructions…"></label>
+    </div>
+    <div class="p-foot"><button class="btn-soft" id="pUnplace">Back to Building blocks</button><button class="btn-link">Open full idea →</button></div>`;
+  $("#panel").classList.add("on");
+  $("#pClose").onclick = closePanel;
+  // Date edits respect the trip and never overlap another stay.
+  const fits = (day, span) => day >= 6 && day + span <= 18 && !stays().some((o) => o.id !== i.id && day < o.day + o.span && o.day < day + span);
+  const apply = (day, span) => { if (fits(day, span)) { i.day = day; i.span = span; } render(); openStayPanel(i); };
+  // Changing check-in keeps check-out where it is, like dragging the left edge.
+  $("#sIn").onchange = (e) => { const d = Number(e.target.value); if (d < out) apply(d, out - d); else apply(d, 1); };
+  $("#sOut").onchange = (e) => apply(i.day, Number(e.target.value) - i.day);
+  $("#sMinus").onclick = () => apply(i.day, Math.max(1, i.span - 1));
+  $("#sPlus").onclick = () => apply(i.day, i.span + 1);
   $("#pUnplace").onclick = () => { i.day = null; i.slot = null; i.span = 1; closePanel(); render(); };
   render();
 }
@@ -665,6 +736,14 @@ function retarget() {
   }
   let target = cell;
   if (!target && placed) { const p = items.find((i) => i.id === Number(placed.dataset.id)); target = document.querySelector(`.cell[data-day="${p.day}"][data-slot="${p.slot}"]`); }
+  // Stays only land on the Lodging row; activities never do.
+  const moving = items.find((i) => i.id === drag.id);
+  if (target && ((moving.cat === "stay") !== (target.dataset.slot === "lodging"))) target = null;
+  // A stay can't be dropped where it would overlap another stay.
+  if (target && moving.cat === "stay") {
+    const d = Number(target.dataset.day), n = moving.span || 1;
+    if (d + n > 18 || stays().some((o) => o.id !== moving.id && d < o.day + o.span && o.day < d + n)) target = null;
+  }
   document.querySelectorAll(".cell.hot").forEach((c) => c !== target && c.classList.remove("hot"));
   if (target) target.classList.add("hot");
   drag.target = target; drag.toBlocks = !!blocks;
@@ -716,7 +795,8 @@ function endDrag() {
   const i = items.find((x) => x.id === drag.id);
   if (drag.target) {
     const day = Number(drag.target.dataset.day), slot = drag.target.dataset.slot;
-    if (i.slot !== slot) i.span = 1;
+    if (i.slot !== slot && slot !== "lodging") i.span = 1;
+    if (slot === "lodging" && !i.slot) i.span = 1;
     i.day = day; i.slot = slot;
   } else if (drag.toBlocks) { i.day = null; i.slot = null; i.span = 1; }
   drag.ghost.remove(); document.body.classList.remove("dragging"); $("#blocks").classList.remove("drop-hot");
@@ -727,7 +807,8 @@ function endDrag() {
 // Stretch: drag the bottom edge (time-of-day) or right edge (All day).
 function startResize(e) {
   e.preventDefault(); e.stopPropagation();
-  resize = { id: Number(e.target.dataset.handle) }; document.body.classList.add("resizing");
+  const it = items.find((x) => x.id === Number(e.target.dataset.handle));
+  resize = { id: it.id, edge: e.target.dataset.edge, end: it.day + it.span - 1 }; document.body.classList.add("resizing");
 }
 function moveResize(e) {
   const i = items.find((x) => x.id === resize.id);
@@ -735,7 +816,21 @@ function moveResize(e) {
   if (!cell) return;
   const d = Number(cell.dataset.day), s = cell.dataset.slot;
   let span = i.span;
-  if (i.slot === "allday") { if (d >= i.day && inTrip(d)) span = d - i.day + 1; }
+  if (i.slot === "lodging") {
+    if (s !== "lodging" || !(inTrip(d) && d < 18)) return;
+    const others = stays().filter((o) => o.id !== i.id);
+    if (resize.edge === "end") {
+      // Check-out moves; can't run into the next stay.
+      const limit = Math.min(17, ...others.filter((o) => o.day > i.day).map((o) => o.day - 1));
+      span = Math.max(1, Math.min(d, limit) - i.day + 1);
+    } else {
+      // Check-in moves; the check-out night stays put.
+      const floor = Math.max(6, ...others.filter((o) => o.day < i.day).map((o) => o.day + o.span));
+      const start = Math.min(resize.end, Math.max(d, floor));
+      span = resize.end - start + 1;
+      if (start !== i.day) { i.day = start; i.span = span; render(); if (openId === i.id) openPanel(i); return; }
+    }
+  } else if (i.slot === "allday") { if (d >= i.day && inTrip(d)) span = d - i.day + 1; }
   else if (d === i.day && s !== "allday") { const k = SLOTS.indexOf(s) - SLOTS.indexOf(i.slot) + 1; if (k >= 1) span = k; }
   if (span !== i.span) { i.span = span; render(); if (openId === i.id) openPanel(i); }
 }
