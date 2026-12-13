@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SetOut — Design directions (round 1)</title>
+<!--
+  Design exploration for the LUV-22 redesign, round 1 (2026-12-13).
+  This page deliberately does NOT link css/style.css: it explores a new
+  visual language from scratch, so each direction has its own candidate
+  tokens below. The markup mirrors real SetOut screens (Home, Ideas
+  board, Building calendar) plus a phone day view, filled with Scotland
+  sample content. Nothing here is wired to real data.
+  Switch directions with the tabs or keys 1 / 2 / 3.
+-->
+<style>
+/* ---------------------------------------------------------------
+   Shared structure. Every color, radius, shadow and surface comes
+   from the direction's tokens further down.
+---------------------------------------------------------------- */
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-font-smoothing: antialiased; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  min-height: 100vh;
+  line-height: 1.35;
+}
+body::before { /* film grain, used by direction A */
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  opacity: var(--grain, 0);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.page { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 0 28px 120px; }
+
+/* Direction switcher (review chrome, not part of any design) */
+.switcher {
+  position: sticky; top: 0; z-index: 50; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 12px 28px; margin: 0 -28px 8px;
+  background: rgba(255,255,255,.72); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(0,0,0,.06);
+  font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; color: #222;
+}
+.switcher b { margin-right: 6px; }
+.switcher button {
+  font: inherit; border: 1px solid rgba(0,0,0,.12); background: #fff; color: #222;
+  padding: 8px 14px; border-radius: 999px; cursor: pointer;
+}
+.switcher button.on { background: #111; color: #fff; border-color: #111; }
+.switcher .hint { margin-left: auto; color: #777; }
+.brief { font: 400 14px/1.5 -apple-system, "Inter", sans-serif; color: #333; max-width: 760px; margin: 18px 0 6px;
+  background: rgba(255,255,255,.8); border-radius: 14px; padding: 14px 18px; }
+.brief strong { color: #111; }
+
+.screen-label {
+  display: inline-block; margin: 56px 0 14px; padding: 6px 12px; border-radius: 999px;
+  font: 600 11px/1 -apple-system, "Inter", sans-serif; letter-spacing: .08em; text-transform: uppercase;
+  background: var(--label-bg); color: var(--label-ink);
+}
+
+/* Cards */
+.card {
+  background: var(--surface); border: 1px solid var(--surface-border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  position: relative;
+}
+.muted { color: var(--ink-soft); }
+.tiny { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* App bar */
+.appbar { display: flex; align-items: center; gap: 16px; padding: 22px 0 6px; }
+.wordmark { font-weight: 800; font-size: 22px; letter-spacing: -.03em; }
+.wordmark span { background: var(--brand-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.appbar nav { display: flex; gap: 4px; margin-left: 18px; padding: 4px; border-radius: 999px; background: var(--seg-bg); }
+.appbar nav a { padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--ink-soft); text-decoration: none; }
+.appbar nav a.on { background: var(--seg-on); color: var(--ink); box-shadow: var(--seg-shadow); }
+.avatar-stack { margin-left: auto; display: flex; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; border: 2px solid var(--avatar-ring); }
+.avatar + .avatar { margin-left: -8px; }
+.av-l { background: linear-gradient(135deg,#FF9A7B,#E5589E); }
+.av-d { background: linear-gradient(135deg,#6AA8FF,#7B6CF0); }
+
+/* Icons */
+.ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.cat {
+  width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none;
+  color: #fff; box-shadow: var(--cat-shadow);
+}
+.cat .ico { width: 18px; height: 18px; }
+.c-land { background: var(--c-land); } .c-water { background: var(--c-water); }
+.c-hist { background: var(--c-hist); } .c-food { background: var(--c-food); }
+.c-see { background: var(--c-see); } .c-stay { background: var(--c-stay); }
+.c-move { background: var(--c-move); } .c-fly { background: var(--c-fly); }
+
+/* Badges */
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 650; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.b-urgent { background: var(--urgent-bg); color: var(--urgent-ink); }
+.b-need { background: var(--need-bg); color: var(--need-ink); }
+.b-ok { background: var(--ok-bg); color: var(--ok-ink); }
+
+/* ---------------- HOME ---------------- */
+.home { display: grid; grid-template-columns: 1.55fr 1fr; gap: 22px; margin-top: 18px; }
+.hero { min-height: 380px; overflow: hidden; color: var(--hero-ink); background: var(--hero-bg); border: var(--hero-border); padding: 30px; display: flex; flex-direction: column; }
+.hero .eyebrow { font-size: 13px; font-weight: 650; letter-spacing: .02em; opacity: .85; }
+.hero h1 { font-size: 46px; line-height: 1.02; letter-spacing: -.035em; font-weight: 800; margin-top: 8px; }
+.hero .dates { margin-top: 8px; font-size: 16px; opacity: .85; }
+.hero .count { margin-top: auto; display: flex; align-items: flex-end; gap: 28px; position: relative; z-index: 2; }
+.hero .count .big { font-size: 64px; font-weight: 800; letter-spacing: -.04em; line-height: .9; }
+.hero .count .lab { font-size: 13px; opacity: .8; margin-top: 6px; }
+.hero .stops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; position: relative; z-index: 2; }
+.hero .stop { font-size: 12.5px; font-weight: 650; padding: 6px 11px; border-radius: 999px; background: var(--hero-chip); color: var(--hero-ink); backdrop-filter: blur(10px); }
+.hero-art { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 78%; pointer-events: none; }
+.side { display: grid; gap: 16px; align-content: start; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tile { padding: 16px; }
+.tile .k { font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+.tile .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.panel { padding: 18px; }
+.panel h3 { font-size: 15px; font-weight: 750; letter-spacing: -.01em; display: flex; justify-content: space-between; align-items: center; }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+.row + .row { border-top: 1px solid var(--hair); }
+.row .t { font-weight: 650; font-size: 14px; }
+.row .s { font-size: 12.5px; color: var(--ink-soft); }
+.row .end { margin-left: auto; }
+.progress { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; margin-top: 10px; }
+.progress i { display: block; height: 100%; width: 62%; border-radius: 99px; background: var(--brand-grad); }
+
+/* ---------------- IDEAS BOARD ---------------- */
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.seg { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--seg-bg); }
+.seg span { padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--ink-soft); }
+.seg span.on { background: var(--seg-on); color: var(--ink); box-shadow: var(--seg-shadow); }
+.chip { font-size: 13px; font-weight: 600; padding: 8px 13px; border-radius: 999px; background: var(--chip-bg); color: var(--ink); border: 1px solid var(--chip-border); display: inline-flex; gap: 6px; align-items: center; }
+.btn-primary { margin-left: auto; font-size: 14px; font-weight: 700; padding: 10px 18px; border-radius: 999px; color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); display: inline-flex; gap: 6px; align-items: center; }
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: start; }
+.col { padding: 14px; background: var(--col-bg); border-radius: calc(var(--radius) + 6px); border: 1px solid var(--col-border); }
+.col-h { display: flex; align-items: center; gap: 8px; padding: 4px 6px 12px; font-weight: 750; font-size: 15px; }
+.col-h .n { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--seg-bg); color: var(--ink-soft); }
+.col-h .stage { width: 10px; height: 10px; border-radius: 50%; }
+.idea { padding: 14px; margin-bottom: 12px; }
+.idea:last-child { margin-bottom: 0; }
+.idea .top { display: flex; gap: 12px; align-items: flex-start; }
+.idea .title { font-weight: 720; font-size: 15px; letter-spacing: -.01em; }
+.idea .where { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; display: flex; align-items: center; gap: 4px; }
+.idea .where .ico { width: 13px; height: 13px; }
+.idea .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.idea.lifted { transform: var(--lift-transform); box-shadow: var(--shadow-lift); z-index: 2; }
+
+/* ---------------- CALENDAR ---------------- */
+.cal { padding: 18px; overflow: hidden; }
+.cal-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.cal-head h2 { font-size: 22px; font-weight: 800; letter-spacing: -.03em; }
+.grid {
+  display: grid; grid-template-columns: 92px repeat(7, 1fr); column-gap: 8px; row-gap: 8px;
+  grid-template-rows: auto 36px 34px 58px 58px 58px 58px 30px;
+}
+.g-day { text-align: center; padding: 6px 0 4px; }
+.g-day .dn { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.g-day .dd { font-size: 20px; font-weight: 750; letter-spacing: -.02em; }
+.g-day.today .dd { color: #fff; background: var(--brand-grad); width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 17px; }
+.g-lab { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); display: flex; align-items: center; letter-spacing: .02em; }
+.g-cell { border-radius: 12px; background: var(--cell); border: 1px dashed var(--cell-border); }
+.loc { border-radius: 999px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12.5px; font-weight: 700; color: var(--loc-ink); background: var(--loc-bg); }
+.placed { border-radius: 12px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; background: var(--placed-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-sm); font-size: 12.5px; font-weight: 680; overflow: hidden; }
+.placed .cat { width: 26px; height: 26px; border-radius: 8px; }
+.placed .cat .ico { width: 14px; height: 14px; }
+.placed .when { display: block; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.lodge { border-radius: 10px; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; font-weight: 700; color: #fff; background: var(--c-stay); box-shadow: var(--shadow-sm); }
+.lodge .ico { width: 14px; height: 14px; }
+.gapflag { border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 750; color: var(--urgent-ink); background: var(--urgent-bg); border: 1px solid var(--urgent-border); }
+.gapflag .ico { width: 14px; height: 14px; }
+.warnflag { border-radius: 999px; font-size: 11.5px; font-weight: 700; padding: 6px 10px; color: var(--need-ink); background: var(--need-bg); display: flex; align-items: center; gap: 6px; }
+.warnflag .ico { width: 14px; height: 14px; }
+
+/* ---------------- PHONE ---------------- */
+.phone-wrap { display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap; }
+.phone {
+  width: 390px; height: 820px; border-radius: 54px; padding: 12px; background: #111;
+  box-shadow: 0 50px 90px -30px rgba(20,10,40,.45), 0 0 0 2px #2a2a2e inset;
+  flex: none;
+}
+.phone .scr { height: 100%; border-radius: 43px; overflow: hidden; background: var(--canvas); position: relative; }
+.phone .scr::before { content: ""; position: absolute; inset: 0; opacity: var(--grain, 0); pointer-events: none;
+  background-image: inherit; }
+.phone .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 120px; height: 34px; background: #000; border-radius: 20px; z-index: 5; }
+.phone .status { display: flex; justify-content: space-between; padding: 17px 30px 0; font-size: 15px; font-weight: 650; }
+.phone .in { padding: 26px 18px 18px; position: relative; }
+.ph-eyebrow { font-size: 13px; font-weight: 700; color: var(--ink-soft); letter-spacing: .02em; }
+.ph-title { font-size: 32px; font-weight: 800; letter-spacing: -.035em; line-height: 1.05; margin-top: 2px; }
+.days { display: flex; gap: 8px; margin: 16px -18px 0; padding: 0 18px 4px; overflow: hidden; }
+.days span { flex: none; width: 46px; padding: 8px 0; text-align: center; border-radius: 16px; font-size: 11px; font-weight: 700; color: var(--ink-soft); background: var(--chip-bg); border: 1px solid var(--chip-border); }
+.days span b { display: block; font-size: 17px; color: var(--ink); }
+.days span.on { background: var(--brand-grad); color: rgba(255,255,255,.85); border-color: transparent; box-shadow: var(--btn-shadow); }
+.days span.on b { color: #fff; }
+.next { margin-top: 18px; padding: 18px; color: var(--hero-ink); background: var(--hero-bg); border: var(--hero-border); border-radius: calc(var(--radius) + 4px); box-shadow: var(--shadow-lift); overflow: hidden; position: relative; }
+.next .lab { font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
+.next .t { font-size: 22px; font-weight: 800; letter-spacing: -.025em; margin-top: 4px; }
+.next .facts { display: flex; gap: 18px; margin-top: 14px; }
+.next .facts div { font-size: 11.5px; opacity: .8; }
+.next .facts b { display: block; font-size: 17px; opacity: 1; letter-spacing: -.01em; }
+.tl { margin-top: 16px; padding: 6px 14px; }
+.tl .row .time { width: 44px; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); }
+.conf { margin-top: 12px; padding: 14px; display: flex; gap: 12px; align-items: center; }
+.conf .code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+.annot { max-width: 420px; font: 400 14px/1.55 -apple-system, "Inter", sans-serif; color: var(--ink); }
+.annot h3 { font-size: 20px; letter-spacing: -.02em; margin-bottom: 8px; }
+.annot ul { padding-left: 18px; }
+.annot li { margin: 6px 0; }
+.annot .card { padding: 20px; }
+
+/* =================================================================
+   DIRECTION A — "Golden Hour"
+   The Apple Music reference: a warm duotone wash (peach -> coral ->
+   magenta -> lavender) behind everything, frosted-glass panels
+   floating on top, soft colored shadows, a little film grain.
+   Saturation lives in the middle of the gradient; both ends are pale,
+   which is what keeps it bright without going neon.
+================================================================= */
+body[data-dir="a"] {
+  --canvas:
+    radial-gradient(1200px 700px at 8% -10%, #FFE4CC 0%, transparent 60%),
+    radial-gradient(900px 700px at 100% 10%, #FFC2C7 0%, transparent 55%),
+    radial-gradient(1000px 800px at 85% 75%, #E9B8F0 0%, transparent 60%),
+    radial-gradient(900px 800px at 0% 90%, #D9CBFA 0%, transparent 60%),
+    linear-gradient(160deg, #FFF1E6 0%, #FFD9D3 35%, #F3C6E6 65%, #DCD2FB 100%);
+  --grain: .07;
+  --ink: #23172A; --ink-soft: rgba(35,23,42,.62); --hair: rgba(35,23,42,.08);
+  --surface: rgba(255,255,255,.58); --surface-border: rgba(255,255,255,.75);
+  --blur: blur(22px) saturate(170%);
+  --radius: 24px;
+  --shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 24px 48px -24px rgba(146,52,108,.35), 0 8px 16px -10px rgba(146,52,108,.18);
+  --shadow-sm: 0 6px 14px -8px rgba(146,52,108,.35);
+  --shadow-lift: 0 34px 60px -24px rgba(146,52,108,.5), 0 10px 20px -12px rgba(146,52,108,.3);
+  --lift-transform: rotate(-1.6deg) translateY(-4px);
+  --brand-grad: linear-gradient(120deg, #FF8E6E 0%, #F0567F 45%, #B05BE0 100%);
+  --btn-shadow: 0 10px 24px -10px rgba(222,72,120,.7);
+  --label-bg: rgba(255,255,255,.6); --label-ink: #7A2E5E;
+  --seg-bg: rgba(255,255,255,.4); --seg-on: rgba(255,255,255,.92); --seg-shadow: 0 2px 8px rgba(146,52,108,.18);
+  --chip-bg: rgba(255,255,255,.5); --chip-border: rgba(255,255,255,.8);
+  --avatar-ring: rgba(255,255,255,.9);
+  --col-bg: rgba(255,255,255,.22); --col-border: rgba(255,255,255,.5);
+  --hero-bg:
+    radial-gradient(600px 300px at 90% 0%, rgba(255,214,170,.9), transparent 60%),
+    linear-gradient(150deg, #FF9C7A 0%, #EE5B86 48%, #9E5BDB 100%);
+  --hero-ink: #fff; --hero-border: 1px solid rgba(255,255,255,.35); --hero-chip: rgba(255,255,255,.22);
+  --cat-shadow: 0 6px 12px -6px rgba(120,40,90,.55), inset 0 1px 0 rgba(255,255,255,.35);
+  --c-land: linear-gradient(140deg,#5FCB9A,#2E9C8A); --c-water: linear-gradient(140deg,#6CB8FF,#4A7BF0);
+  --c-hist: linear-gradient(140deg,#B892FF,#7D5CE8); --c-food: linear-gradient(140deg,#FFB25E,#F2736A);
+  --c-see: linear-gradient(140deg,#FF8FB8,#E5508D); --c-stay: linear-gradient(140deg,#8C8CF7,#5E5BD8);
+  --c-move: linear-gradient(140deg,#4FC6D8,#3A8FC4); --c-fly: linear-gradient(140deg,#7DA2FF,#5363E8);
+  --urgent-bg: rgba(255,236,236,.85); --urgent-ink: #B4233C; --urgent-border: rgba(220,60,80,.25);
+  --need-bg: rgba(255,240,214,.9); --need-ink: #94520C;
+  --ok-bg: rgba(220,247,233,.9); --ok-ink: #17704A;
+  --track: rgba(255,255,255,.55);
+  --cell: rgba(255,255,255,.25); --cell-border: rgba(255,255,255,.6);
+  --loc-bg: rgba(255,255,255,.7); --loc-ink: #7A2E5E;
+  --placed-bg: rgba(255,255,255,.82);
+}
+
+/* =================================================================
+   DIRECTION B — "Departure Board"
+   The Flighty reference: a near-white, very clean canvas; crisp white
+   cards with stacked, physical shadows; color reserved for meaning
+   (status, category, today). One deep twilight-gradient hero card per
+   screen carries the drama. Big confident numbers, tabular figures.
+================================================================= */
+body[data-dir="b"] {
+  --canvas: linear-gradient(180deg, #FFFFFF 0px, #F3F4F7 420px, #EEF0F4 100%);
+  --grain: 0;
+  --ink: #0C0E14; --ink-soft: #6B7180; --hair: #EDEEF2;
+  --surface: #FFFFFF; --surface-border: rgba(12,14,20,.06);
+  --blur: none;
+  --radius: 20px;
+  --shadow: 0 0 0 1px rgba(12,14,20,.03), 0 1px 2px rgba(12,14,20,.05), 0 6px 12px -2px rgba(12,14,20,.06), 0 22px 40px -16px rgba(12,14,20,.14);
+  --shadow-sm: 0 1px 2px rgba(12,14,20,.06), 0 4px 10px -4px rgba(12,14,20,.12);
+  --shadow-lift: 0 2px 4px rgba(12,14,20,.06), 0 18px 30px -10px rgba(12,14,20,.22), 0 40px 70px -30px rgba(12,14,20,.3);
+  --lift-transform: perspective(900px) rotateX(6deg) translateY(-6px) scale(1.02);
+  --brand-grad: linear-gradient(135deg, #3D7BFF 0%, #6B5BFF 100%);
+  --btn-shadow: 0 8px 18px -8px rgba(61,90,255,.65);
+  --label-bg: #0C0E14; --label-ink: #fff;
+  --seg-bg: #E9EBF0; --seg-on: #FFFFFF; --seg-shadow: 0 1px 3px rgba(12,14,20,.12);
+  --chip-bg: #FFFFFF; --chip-border: #E4E6EC;
+  --avatar-ring: #fff;
+  --col-bg: transparent; --col-border: transparent;
+  --hero-bg:
+    radial-gradient(500px 260px at 85% 10%, rgba(255,170,120,.55), transparent 60%),
+    radial-gradient(600px 380px at 20% 120%, rgba(120,110,255,.55), transparent 60%),
+    linear-gradient(165deg, #10173A 0%, #1E2D6B 45%, #3B3F8F 100%);
+  --hero-ink: #fff; --hero-border: none; --hero-chip: rgba(255,255,255,.14);
+  --cat-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+  --c-land: #19A866; --c-water: #2E8BFF; --c-hist: #8B5CF6; --c-food: #FF7A45;
+  --c-see: #F0438C; --c-stay: #5B5BE8; --c-move: #0EA5B7; --c-fly: #3D7BFF;
+  --urgent-bg: #FFECEC; --urgent-ink: #D1242F; --urgent-border: #FFD0D0;
+  --need-bg: #FFF4E0; --need-ink: #B25E00;
+  --ok-bg: #E6F8EE; --ok-ink: #0E8A4C;
+  --track: #EDEEF2;
+  --cell: #F7F8FA; --cell-border: #E6E8EE;
+  --loc-bg: #EEF2FF; --loc-ink: #3445C9;
+  --placed-bg: #FFFFFF;
+}
+
+/* =================================================================
+   DIRECTION C — "Layered Daylight"
+   The in-between: an airy sky -> lilac -> blush canvas (lighter than
+   A), cards built as stacked sheets you can see the edges of, a
+   layered 3D landscape on the hero, and gradient-filled category
+   tiles. The most illustrative and playful of the three.
+================================================================= */
+body[data-dir="c"] {
+  --canvas:
+    radial-gradient(900px 500px at 0% 0%, #DDF0FF 0%, transparent 60%),
+    radial-gradient(900px 600px at 100% 30%, #EEE4FF 0%, transparent 60%),
+    radial-gradient(900px 600px at 30% 100%, #FFE9E2 0%, transparent 60%),
+    linear-gradient(180deg, #F2F8FF 0%, #F6F1FF 55%, #FFF4EF 100%);
+  --grain: 0;
+  --ink: #1B2140; --ink-soft: #69708E; --hair: rgba(27,33,64,.07);
+  --surface: #FFFFFF; --surface-border: rgba(255,255,255,1);
+  --blur: none;
+  --radius: 26px;
+  --shadow: 0 2px 4px rgba(60,70,140,.05), 0 18px 36px -18px rgba(60,70,140,.28),
+            8px 8px 0 -2px rgba(255,255,255,.7), 8px 8px 0 -1px rgba(150,140,230,.16),
+            16px 16px 0 -4px rgba(255,255,255,.45), 16px 16px 0 -3px rgba(150,140,230,.12);
+  --shadow-sm: 0 6px 14px -8px rgba(60,70,140,.35);
+  --shadow-lift: 0 30px 50px -20px rgba(60,70,140,.42), 0 8px 16px -8px rgba(60,70,140,.22);
+  --lift-transform: perspective(800px) rotateY(-8deg) rotateX(4deg) translateY(-6px);
+  --brand-grad: linear-gradient(120deg, #5AA9FF 0%, #8C7CFF 55%, #FF8FA3 100%);
+  --btn-shadow: 0 10px 22px -10px rgba(110,110,240,.7);
+  --label-bg: #fff; --label-ink: #5A4FD0;
+  --seg-bg: rgba(255,255,255,.6); --seg-on: #fff; --seg-shadow: 0 3px 10px rgba(80,80,180,.16);
+  --chip-bg: rgba(255,255,255,.75); --chip-border: #fff;
+  --avatar-ring: #fff;
+  --col-bg: rgba(255,255,255,.35); --col-border: rgba(255,255,255,.8);
+  --hero-bg: linear-gradient(180deg, #8FD3FF 0%, #B9B5FF 55%, #FFC6C2 100%);
+  --hero-ink: #142046; --hero-border: 1px solid rgba(255,255,255,.7); --hero-chip: rgba(255,255,255,.55);
+  --cat-shadow: 0 8px 14px -8px rgba(60,60,160,.6), inset 0 1px 0 rgba(255,255,255,.45);
+  --c-land: linear-gradient(150deg,#7BE0B0,#22A386); --c-water: linear-gradient(150deg,#7CC8FF,#3D7BF2);
+  --c-hist: linear-gradient(150deg,#C8A8FF,#7A5AF0); --c-food: linear-gradient(150deg,#FFC872,#FF7D6B);
+  --c-see: linear-gradient(150deg,#FFA3C7,#EE5A96); --c-stay: linear-gradient(150deg,#A6A2FF,#6460E6);
+  --c-move: linear-gradient(150deg,#74E1EA,#2E9CC9); --c-fly: linear-gradient(150deg,#94B6FF,#5770F0);
+  --urgent-bg: #FFEEF0; --urgent-ink: #C42D4A; --urgent-border: #FFD3DA;
+  --need-bg: #FFF3DC; --need-ink: #A35A06;
+  --ok-bg: #E4F8EF; --ok-ink: #14794E;
+  --track: #ECEBFA;
+  --cell: rgba(255,255,255,.5); --cell-border: rgba(140,130,230,.25);
+  --loc-bg: linear-gradient(90deg,#E3F1FF,#EDE7FF); --loc-ink: #3F49B8;
+  --placed-bg: #FFFFFF;
+}
+body[data-dir="c"] .idea, body[data-dir="c"] .tile, body[data-dir="c"] .panel { margin-right: 14px; margin-bottom: 26px; }
+
+/* Hero art: each direction gets its own. Only one shows. */
+.art { display: none; }
+body[data-dir="a"] .art-a, body[data-dir="b"] .art-b, body[data-dir="c"] .art-c { display: block; }
+
+/* Annotations: each direction's explainer. */
+.note { display: none; }
+body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note-c { display: block; }
+</style>
+</head>
+<body data-dir="a">
+
+<!-- Line icons, drawn for this exploration (generic shapes, no icon set chosen yet). -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-mtn" viewBox="0 0 24 24"><path d="M3 20l6-11 4 7 2.5-4L21 20z"/><path d="M8 11.5l1-1.5 1.5 2"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 9c2 0 2-2 4.5-2S10 9 12 9s2-2 4.5-2S19 9 21 9"/><path d="M3 15c2 0 2-2 4.5-2s2.5 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2"/></symbol>
+  <symbol id="i-castle" viewBox="0 0 24 24"><path d="M4 21V8h3v3h2V8h2v3h2V8h2v3h2V8h3v13z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 4 0V3"/><path d="M9 3v18"/><path d="M17 3c-2 2-2 6 0 8v10"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5z"/><path d="M5 11h14"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></symbol>
+  <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"/><path d="M6 15V10h12v5"/><path d="M9 10V7h6v3"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14l-6 2 1-3 5-3V5a2 2 0 0 1 4 0v5l5 3 1 3-6-2v4l2 2h-8l2-2z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 0 0-4V4H3z"/><path d="M14 4v12" stroke-dasharray="2 2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="switcher">
+    <b>Direction</b>
+    <button data-dir="a" class="on">A · Golden Hour</button>
+    <button data-dir="b">B · Departure Board</button>
+    <button data-dir="c">C · Layered Daylight</button>
+    <span class="hint">Keys 1 / 2 / 3 · Round 1 · Scotland sample content</span>
+  </div>
+
+  <div class="brief">
+    <strong>Round 1: react, don't approve.</strong> Three directions on the same four screens. Look for what you love and what you'd steal from the others. Mixing is expected. Layouts are close to today's on purpose, so you're judging the visual language first. The structural changes come in round 2.
+  </div>
+
+  <!-- ================================ HOME ================================ -->
+  <div class="screen-label">1 · Home</div>
+  <div class="appbar">
+    <div class="wordmark">Set<span>Out</span></div>
+    <nav><a class="on">Trips</a><a>Ideas</a><a>Itinerary</a><a>Packing</a></nav>
+    <div class="avatar-stack"><div class="avatar av-l">L</div><div class="avatar av-d">D</div></div>
+  </div>
+
+  <div class="home">
+    <div class="card hero">
+      <div class="eyebrow">Next trip · you &amp; Dave</div>
+      <h1>Scotland</h1>
+      <div class="dates num">Tue 6 – Sun 18 July 2027 · 13 days</div>
+
+      <!-- A: soft glowing sun + layered hill silhouettes in white glass -->
+      <svg class="hero-art art art-a" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <radialGradient id="sunA"><stop offset="0" stop-color="#FFF8E0"/><stop offset=".45" stop-color="#FFE1A8" stop-opacity=".85"/><stop offset="1" stop-color="#FFB37A" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="500" cy="95" r="120" fill="url(#sunA)"/>
+        <path d="M0 210 C120 170 210 190 300 150 C390 112 470 160 560 128 C610 112 650 118 680 112 L680 300 L0 300Z" fill="rgba(255,255,255,.14)"/>
+        <path d="M0 245 C140 205 240 232 340 196 C430 166 520 204 600 182 C640 172 665 176 680 172 L680 300 L0 300Z" fill="rgba(255,255,255,.2)"/>
+        <path d="M0 278 C150 252 270 268 380 242 C470 222 560 240 680 226 L680 300 L0 300Z" fill="rgba(255,255,255,.28)"/>
+      </svg>
+
+      <!-- B: route arc with glowing stops, like a flight path -->
+      <svg class="hero-art art art-b" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="arcB" x1="0" x2="1"><stop offset="0" stop-color="#9DB4FF"/><stop offset="1" stop-color="#FFB38A"/></linearGradient>
+          <filter id="glowB" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5"/></filter>
+        </defs>
+        <path d="M420 190 C 450 110, 520 60, 610 92" stroke="url(#arcB)" stroke-width="2.5" fill="none" stroke-dasharray="2 8" stroke-linecap="round"/>
+        <circle cx="420" cy="190" r="12" fill="#9DB4FF" filter="url(#glowB)"/><circle cx="420" cy="190" r="5" fill="#fff"/>
+        <circle cx="458" cy="118" r="4" fill="#fff"/><circle cx="525" cy="72" r="4" fill="#fff"/>
+        <circle cx="610" cy="92" r="12" fill="#FFB38A" filter="url(#glowB)"/><circle cx="610" cy="92" r="5" fill="#fff"/>
+        <g font-family="-apple-system, Inter, sans-serif" font-size="11" font-weight="700" letter-spacing="1" fill="rgba(255,255,255,.75)">
+          <text x="436" y="200">EDI</text><text x="394" y="112">GLENCOE</text><text x="510" y="58">SKYE</text><text x="590" y="122">INV</text>
+        </g>
+      </svg>
+
+      <!-- C: layered 3D landscape: stacked ridges with depth shadows -->
+      <svg class="hero-art art art-c" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="r1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B3ADFF"/><stop offset="1" stop-color="#958DF7"/></linearGradient>
+          <linearGradient id="r2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8494FF"/><stop offset="1" stop-color="#6372EA"/></linearGradient>
+          <linearGradient id="r3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A83EE"/><stop offset="1" stop-color="#3A5BCB"/></linearGradient>
+          <filter id="dropC" x="-10%" y="-30%" width="120%" height="160%"><feDropShadow dx="0" dy="-8" stdDeviation="8" flood-color="#2A2A80" flood-opacity=".22"/></filter>
+        </defs>
+        <circle cx="505" cy="62" r="30" fill="#FFF3E6" opacity=".95"/>
+        <path d="M0 215 L110 150 L180 190 L290 105 L390 175 L470 120 L560 170 L620 140 L680 165 L680 300 L0 300Z" fill="url(#r1)" filter="url(#dropC)"/>
+        <path d="M0 245 L130 190 L220 225 L330 165 L430 225 L520 185 L600 215 L680 200 L680 300 L0 300Z" fill="url(#r2)" filter="url(#dropC)"/>
+        <path d="M0 278 L150 240 L280 268 L410 232 L540 262 L680 240 L680 300 L0 300Z" fill="url(#r3)" filter="url(#dropC)"/>
+        <path d="M290 105 L268 126 L280 124 L290 116 L301 125 L311 121Z" fill="#fff" opacity=".9"/>
+      </svg>
+
+      <div class="count">
+        <div><div class="big num">205</div><div class="lab">days to go</div></div>
+        <div><div class="big num" style="font-size:40px">6</div><div class="lab">stops planned</div></div>
+        <div><div class="big num" style="font-size:40px">3</div><div class="lab">to book soon</div></div>
+      </div>
+      <div class="stops"><span class="stop">Edinburgh</span><span class="stop">Glencoe</span><span class="stop">Fort William</span><span class="stop">Isle of Skye</span><span class="stop">Inverness</span></div>
+    </div>
+
+    <div class="side">
+      <div class="tiles">
+        <div class="card tile"><div class="k num">24</div><div class="tiny muted"><span class="dot" style="background:var(--c-hist)"></span>Ideas</div></div>
+        <div class="card tile"><div class="k num">9</div><div class="tiny muted"><span class="dot" style="background:var(--c-water)"></span>In the plan</div></div>
+        <div class="card tile"><div class="k num">6</div><div class="tiny muted"><span class="dot" style="background:var(--c-land)"></span>Booked</div></div>
+      </div>
+      <div class="card panel">
+        <h3>Book soon <span class="badge b-urgent">3</span></h3>
+        <div class="row"><div class="cat c-move"><svg class="ico"><use href="#i-ferry"/></svg></div><div><div class="t">Mallaig → Armadale ferry</div><div class="s">Car spaces sell out in spring</div></div><span class="badge b-urgent end">Urgent</span></div>
+        <div class="row"><div class="cat c-food"><svg class="ico"><use href="#i-fork"/></svg></div><div><div class="t">The Three Chimneys</div><div class="s">Isle of Skye · dinner</div></div><span class="badge b-need end">Reserve</span></div>
+        <div class="row"><div class="cat c-stay"><svg class="ico"><use href="#i-bed"/></svg></div><div><div class="t">Portree, 3 nights</div><div class="s">No lodging chosen yet</div></div><span class="badge b-need end">Reserve</span></div>
+      </div>
+      <div class="card panel">
+        <h3>Packing <span class="tiny muted num">25 of 40</span></h3>
+        <div class="progress"><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== IDEAS BOARD ============================== -->
+  <div class="screen-label">2 · Ideas board</div>
+  <div class="toolbar">
+    <div class="seg"><span class="on">Board</span><span>Map</span></div>
+    <span class="chip"><svg class="ico" style="width:15px;height:15px"><use href="#i-filter"/></svg>Filters</span>
+    <span class="chip">Isle of Skye ✕</span>
+    <span class="btn-primary"><svg class="ico" style="width:16px;height:16px"><use href="#i-plus"/></svg>Add idea</span>
+  </div>
+  <div class="board">
+    <div class="col">
+      <div class="col-h"><span class="stage" style="background:var(--c-hist)"></span>The Ideas <span class="n">5</span></div>
+      <div class="card idea">
+        <div class="top"><div class="cat c-land"><svg class="ico"><use href="#i-mtn"/></svg></div>
+          <div><div class="title">Quiraing loop</div><div class="where"><svg class="ico"><use href="#i-pin"/></svg>Isle of Skye</div></div></div>
+        <div class="meta"><span class="badge" style="background:var(--seg-bg)">Self-guided</span><span class="badge" style="background:var(--seg-bg)">4 hrs</span></div>
+      </div>
+      <div class="card idea lifted">
+        <div class="top"><div class="cat c-hist"><svg class="ico"><use href="#i-castle"/></svg></div>
+          <div><div class="title">Eilean Donan Castle</div><div class="where"><svg class="ico"><use href="#i-pin"/></svg>Dornie · on the way to Skye</div></div></div>
+        <div class="meta"><span class="badge" style="background:var(--seg-bg)">Guided</span></div>
+      </div>
+      <div class="card idea">
+        <div class="top"><div class="cat c-water"><svg class="ico"><use href="#i-wave"/></svg></div>
+          <div><div class="title">Fairy Pools</div><div class="where"><svg class="ico"><use href="#i-pin"/></svg>Glenbrittle</div></div></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-h"><span class="stage" style="background:var(--c-water)"></span>The Plan <span class="n">4</span></div>
+      <div class="card idea">
+        <div class="top"><div class="cat c-food"><svg class="ico"><use href="#i-fork"/></svg></div>
+          <div><div class="title">The Three Chimneys</div><div class="where"><svg class="ico"><use href="#i-pin"/></svg>Colbost, Isle of Skye</div></div></div>
+        <div class="meta"><span class="badge b-need">Needs reservation</span></div>
+      </div>
+      <div class="card idea">
+        <div class="top"><div class="cat c-move"><svg class="ico"><use href="#i-ferry"/></svg></div>
+          <div><div class="title">Mallaig → Armadale</div><div class="where"><svg class="ico"><use href="#i-pin"/></svg>CalMac ferry · 45 min</div></div></div>
+        <div class="meta"><span class="badge b-urgent">Urgent</span><span class="badge b-need">Needs reservation</span></div>
+      </div>
+      <div class="card idea">
+        <div class="top"><div class="cat c-see"><svg class="ico"><use href="#i-eye"/></svg></div>
+          <div><div class="title">Glenfinnan Viaduct</div><div class="where"><svg class="ico"><use href="#i-pin"/></svg>Lochaber · steam train 10:45</div></div></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-h"><span class="stage" style="background:var(--c-land)"></span>The Itinerary <span class="n">6</span></div>
+      <div class="card idea">
+        <div class="top"><div class="cat c-fly"><svg class="ico"><use href="#i-plane"/></svg></div>
+          <div><div class="title">PHL → EDI</div><div class="where num">Tue 6 Jul · 21:10 → 09:25 +1</div></div></div>
+        <div class="meta"><span class="badge b-ok">Reserved</span></div>
+      </div>
+      <div class="card idea">
+        <div class="top"><div class="cat c-stay"><svg class="ico"><use href="#i-bed"/></svg></div>
+          <div><div class="title">The Balmoral</div><div class="where"><svg class="ico"><use href="#i-pin"/></svg>Edinburgh · 3 nights</div></div></div>
+        <div class="meta"><span class="badge b-ok">Reserved</span></div>
+      </div>
+      <div class="card idea">
+        <div class="top"><div class="cat c-move"><svg class="ico"><use href="#i-car"/></svg></div>
+          <div><div class="title">Rental car pickup</div><div class="where num">Fri 9 Jul · Edinburgh Waverley</div></div></div>
+        <div class="meta"><span class="badge b-ok">Reserved</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== CALENDAR ============================== -->
+  <div class="screen-label">3 · Building calendar</div>
+  <div class="card cal">
+    <div class="cal-head"><h2>Week 2</h2><span class="muted num">11 – 17 July</span>
+      <span class="warnflag" style="margin-left:auto"><svg class="ico"><use href="#i-alert"/></svg>How do you get from Fort William to Skye?</span></div>
+    <div class="grid">
+      <!-- day headers: row 1 -->
+      <div style="grid-row:1;grid-column:1"></div>
+      <div class="g-day" style="grid-row:1;grid-column:2"><div class="dn">Sun</div><div class="dd num">11</div></div>
+      <div class="g-day" style="grid-row:1;grid-column:3"><div class="dn">Mon</div><div class="dd num">12</div></div>
+      <div class="g-day today" style="grid-row:1;grid-column:4"><div class="dn">Tue</div><div class="dd num">13</div></div>
+      <div class="g-day" style="grid-row:1;grid-column:5"><div class="dn">Wed</div><div class="dd num">14</div></div>
+      <div class="g-day" style="grid-row:1;grid-column:6"><div class="dn">Thu</div><div class="dd num">15</div></div>
+      <div class="g-day" style="grid-row:1;grid-column:7"><div class="dn">Fri</div><div class="dd num">16</div></div>
+      <div class="g-day" style="grid-row:1;grid-column:8"><div class="dn">Sat</div><div class="dd num">17</div></div>
+      <!-- row labels -->
+      <div class="g-lab" style="grid-row:2;grid-column:1">Location</div>
+      <div class="g-lab" style="grid-row:3;grid-column:1">All day</div>
+      <div class="g-lab" style="grid-row:4;grid-column:1">Morning</div>
+      <div class="g-lab" style="grid-row:5;grid-column:1">Midday</div>
+      <div class="g-lab" style="grid-row:6;grid-column:1">Afternoon</div>
+      <div class="g-lab" style="grid-row:7;grid-column:1">Evening</div>
+      <div class="g-lab" style="grid-row:8;grid-column:1">Lodging</div>
+      <!-- empty cells, rows 3-7, every day (explicit coordinates) -->
+      <div class="g-cell" style="grid-row:3;grid-column:2"></div><div class="g-cell" style="grid-row:3;grid-column:3"></div><div class="g-cell" style="grid-row:3;grid-column:6"></div><div class="g-cell" style="grid-row:3;grid-column:7"></div><div class="g-cell" style="grid-row:3;grid-column:8"></div>
+      <div class="g-cell" style="grid-row:4;grid-column:3"></div><div class="g-cell" style="grid-row:4;grid-column:5"></div><div class="g-cell" style="grid-row:4;grid-column:7"></div><div class="g-cell" style="grid-row:4;grid-column:8"></div>
+      <div class="g-cell" style="grid-row:5;grid-column:2"></div><div class="g-cell" style="grid-row:5;grid-column:4"></div><div class="g-cell" style="grid-row:5;grid-column:6"></div><div class="g-cell" style="grid-row:5;grid-column:7"></div><div class="g-cell" style="grid-row:5;grid-column:8"></div>
+      <div class="g-cell" style="grid-row:6;grid-column:2"></div><div class="g-cell" style="grid-row:6;grid-column:3"></div><div class="g-cell" style="grid-row:6;grid-column:5"></div><div class="g-cell" style="grid-row:6;grid-column:6"></div><div class="g-cell" style="grid-row:6;grid-column:8"></div>
+      <div class="g-cell" style="grid-row:7;grid-column:2"></div><div class="g-cell" style="grid-row:7;grid-column:3"></div><div class="g-cell" style="grid-row:7;grid-column:4"></div><div class="g-cell" style="grid-row:7;grid-column:6"></div><div class="g-cell" style="grid-row:7;grid-column:7"></div><div class="g-cell" style="grid-row:7;grid-column:8"></div>
+      <!-- location bars -->
+      <div class="loc" style="grid-row:2;grid-column:2 / span 2"><svg class="ico" style="width:14px;height:14px"><use href="#i-pin"/></svg>Fort William</div>
+      <div class="loc" style="grid-row:2;grid-column:4 / span 4"><svg class="ico" style="width:14px;height:14px"><use href="#i-pin"/></svg>Isle of Skye</div>
+      <div class="loc" style="grid-row:2;grid-column:8"><svg class="ico" style="width:14px;height:14px"><use href="#i-pin"/></svg>Inverness</div>
+      <!-- placed items -->
+      <div class="placed" style="grid-row:3;grid-column:4 / span 2"><div class="cat c-move"><svg class="ico"><use href="#i-ferry"/></svg></div><div>Mallaig → Armadale<span class="when num">Ferry 09:10</span></div></div>
+      <div class="placed" style="grid-row:4;grid-column:2"><div class="cat c-see"><svg class="ico"><use href="#i-eye"/></svg></div><div>Glenfinnan<span class="when num">10:45</span></div></div>
+      <div class="placed" style="grid-row:4;grid-column:4"><div class="cat c-hist"><svg class="ico"><use href="#i-castle"/></svg></div><div>Eilean Donan</div></div>
+      <div class="placed" style="grid-row:4;grid-column:6 / span 2"><div class="cat c-land"><svg class="ico"><use href="#i-mtn"/></svg></div><div>Old Man of Storr</div></div>
+      <div class="placed" style="grid-row:5;grid-column:3"><div class="cat c-land"><svg class="ico"><use href="#i-mtn"/></svg></div><div>Ben Nevis path</div></div>
+      <div class="placed" style="grid-row:5;grid-column:5"><div class="cat c-water"><svg class="ico"><use href="#i-wave"/></svg></div><div>Fairy Pools</div></div>
+      <div class="placed" style="grid-row:6;grid-column:4"><div class="cat c-land"><svg class="ico"><use href="#i-mtn"/></svg></div><div>Quiraing</div></div>
+      <div class="placed" style="grid-row:6;grid-column:7"><div class="cat c-see"><svg class="ico"><use href="#i-eye"/></svg></div><div>Neist Point</div></div>
+      <div class="placed" style="grid-row:7;grid-column:5"><div class="cat c-food"><svg class="ico"><use href="#i-fork"/></svg></div><div>Three Chimneys<span class="when num">19:30</span></div></div>
+      <!-- lodging row -->
+      <div class="lodge" style="grid-row:8;grid-column:2 / span 2"><svg class="ico"><use href="#i-bed"/></svg>Glen Nevis Lodge</div>
+      <div class="gapflag" style="grid-row:8;grid-column:4 / span 3"><svg class="ico"><use href="#i-alert"/></svg>No lodging · 3 nights</div>
+      <div class="lodge" style="grid-row:8;grid-column:7 / span 2"><svg class="ico"><use href="#i-bed"/></svg>Rocpool Reserve</div>
+    </div>
+  </div>
+
+  <!-- ============================== PHONE ============================== -->
+  <div class="screen-label">4 · Phone · a day on the trip</div>
+  <div class="phone-wrap">
+    <div class="phone"><div class="scr">
+      <div class="island"></div>
+      <div class="status"><span class="num">8:42</span><span>●●● 4G</span></div>
+      <div class="in">
+        <div class="ph-eyebrow">Day 8 · Tuesday 13 July</div>
+        <div class="ph-title">Isle of Skye</div>
+        <div class="days">
+          <span>Sun<b class="num">11</b></span><span>Mon<b class="num">12</b></span><span class="on">Tue<b class="num">13</b></span><span>Wed<b class="num">14</b></span><span>Thu<b class="num">15</b></span><span>Fri<b class="num">16</b></span>
+        </div>
+        <div class="next">
+          <div class="lab">Up next · in 28 min</div>
+          <div class="t">Mallaig → Armadale ferry</div>
+          <div class="facts">
+            <div><b class="num">09:10</b>Departs</div>
+            <div><b class="num">45m</b>Crossing</div>
+            <div><b>Pier 2</b>Car lane B</div>
+          </div>
+        </div>
+        <div class="card conf">
+          <div class="cat c-move"><svg class="ico"><use href="#i-ticket"/></svg></div>
+          <div><div class="tiny muted">Booking reference</div><div class="code">CMAL-4471-XZ</div></div>
+          <span class="badge b-ok" style="margin-left:auto">Reserved</span>
+        </div>
+        <div class="card tl">
+          <div class="row"><span class="time num">11:00</span><div class="cat c-hist"><svg class="ico"><use href="#i-castle"/></svg></div><div><div class="t">Eilean Donan</div><div class="s">40 min drive</div></div></div>
+          <div class="row"><span class="time num">15:00</span><div class="cat c-land"><svg class="ico"><use href="#i-mtn"/></svg></div><div><div class="t">Quiraing loop</div><div class="s">Self-guided · 4 hrs</div></div></div>
+          <div class="row"><span class="time num">Night</span><div class="cat c-stay"><svg class="ico"><use href="#i-bed"/></svg></div><div><div class="t">No lodging yet</div><div class="s" style="color:var(--urgent-ink)">Book a place in Portree</div></div></div>
+        </div>
+      </div>
+    </div></div>
+
+    <div class="annot">
+      <div class="note note-a"><div class="card"><h3>A · Golden Hour</h3>
+        <ul>
+          <li><b>Feel:</b> warm, emotional, "vacation already started." The closest to your Apple Music reference.</li>
+          <li><b>Depth:</b> frosted-glass panels floating over a gradient wash, with warm colored shadows and light grain.</li>
+          <li><b>Color:</b> pale peach and lavender at the edges, saturated coral and magenta only in the middle and on the hero.</li>
+          <li><b>Watch:</b> glass over a busy gradient can soften contrast on dense screens like the calendar. Small text needs care.</li>
+        </ul></div></div>
+      <div class="note note-b"><div class="card"><h3>B · Departure Board</h3>
+        <ul>
+          <li><b>Feel:</b> crisp, confident, data-first. The closest to Flighty.</li>
+          <li><b>Depth:</b> white cards with stacked, physical shadows on a near-white canvas. Lifted cards tilt in 3D.</li>
+          <li><b>Color:</b> reserved for meaning (status, category, today). One twilight-gradient hero per screen carries the drama.</li>
+          <li><b>Watch:</b> the most legible and calm, but the furthest from "bright and colorful." It risks feeling corporate if the hero cards go away.</li>
+        </ul></div></div>
+      <div class="note note-c"><div class="card"><h3>C · Layered Daylight</h3>
+        <ul>
+          <li><b>Feel:</b> airy, playful, illustrated. A sky-to-blush canvas, lighter than A.</li>
+          <li><b>Depth:</b> cards built as stacked sheets you can see the edges of, plus a layered 3D landscape on the hero.</li>
+          <li><b>Color:</b> gradient-filled category tiles do most of the color work; surfaces stay white.</li>
+          <li><b>Watch:</b> the stacked-sheet effect costs space and can look busy on a full board. It may belong on hero moments only.</li>
+        </ul></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Review chrome only: switch directions with the buttons or keys 1/2/3,
+  // and remember the choice in the URL (#a / #b / #c) so a link opens
+  // straight to one direction.
+  function setDir(d) {
+    document.body.dataset.dir = d;
+    document.querySelectorAll(".switcher button").forEach((b) => b.classList.toggle("on", b.dataset.dir === d));
+    history.replaceState(null, "", "#" + d);
+  }
+  document.querySelectorAll(".switcher button").forEach((b) => b.addEventListener("click", () => setDir(b.dataset.dir)));
+  document.addEventListener("keydown", (e) => { const d = { "1": "a", "2": "b", "3": "c" }[e.key]; if (d) setDir(d); });
+  const start = location.hash.slice(1);
+  if (["a", "b", "c"].includes(start)) setDir(start);
+</script>
+</body>
+</html>
