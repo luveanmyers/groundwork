@@ -194,6 +194,14 @@ body {
 .tip .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tip .tag { position: absolute; top: 10px; left: 10px; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.88); color: #2A1E5C; }
 .tip .body { padding: 12px 14px 14px; } .tip .t { font-weight: 700; font-size: 14.5px; line-height: 1.3; } .tip .s { font-size: 12px; color: var(--ink-soft); margin-top: 5px; }
+/* Unbuilt sections show with a "Coming soon" label (Luvean, 2026-12-13:
+   she wants them visible so she can talk about the ideas). They're
+   shown in full colour but don't react to taps until they're built. */
+.soon { margin-left: auto; font-size: 11px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: #1A1420; color: #fff; white-space: nowrap; }
+.unbuilt, .unbuilt * { cursor: default !important; }
+.unbuilt .tap:hover, .unbuilt.tap:hover { transform: none; box-shadow: var(--shadow); }
+.sec-h .soon { margin-left: 4px; }
+.kpi .k.dash { color: #C9C2CC; }
 .scr .hub2 { grid-template-columns: 1fr; gap: 14px; }
 .scr .expert, .scr .stats { padding: 16px; border-radius: 18px; }
 .scr .kpis { grid-template-columns: repeat(2, 1fr); }
@@ -384,20 +392,23 @@ function expert() {
   const ctx = st === "during" ? ["Ask about today on Skye…", ["Rain plan for this afternoon?", "Dinner near Portree tonight", "How long to the Quiraing?"]]
     : st === "none" ? ["Ask where to go next…", ["Where's good in October?", "A week in Europe on a budget", "Help me pick a first trip"]]
     : ["Ask anything about Scotland…", ["Is 3 nights on Skye enough?", "Driving on the left: tips?", "Best time for the Fairy Pools"]];
-  return `<div class="card expert"><h3><span class="spark">${ico("i-spark",17)}</span>Ask an expert</h3>
+  return `<div class="card expert unbuilt"><h3><span class="spark">${ico("i-spark",17)}</span>Ask an expert<span class="soon">Coming soon</span></h3>
     <div class="sub">${st === "none" ? "Not sure where to go? Start here." : "Knows your trip, so you don't have to explain it."}</div>
-    <div class="ask" onclick="toast('Opens the expert chat')"><span class="ph">${ctx[0]}</span><span class="go">${ico("i-arrow",16)}</span></div>
-    <div class="sugg">${ctx[1].map((q) => `<span onclick="toast('Opens the chat with: ${q.replace(/'/g,"")}')">${q}</span>`).join("")}</div></div>`;
+    <div class="ask" onclick="toast('Coming soon: opens the expert chat (LUV-17)')"><span class="ph">${ctx[0]}</span><span class="go">${ico("i-arrow",16)}</span></div>
+    <div class="sugg">${ctx[1].map((q) => `<span onclick="toast('Coming soon: opens the chat with this question')">${q}</span>`).join("")}</div></div>`;
 }
 function stats() {
   if (st === "none") return "";
+  /* Miles count only trips you've taken; everything else counts trips
+     planned and taken (Luvean, 2026-12-13). Before Scotland ends,
+     nothing has been taken yet, so miles show a dash. */
   const cats = [["Landscapes", 9, "var(--c-land)"], ["Food", 6, "var(--c-food)"], ["History", 4, "var(--c-hist)"], ["Water", 3, "var(--c-water)"]];
   const max = 9;
-  return `<div class="card stats tap" onclick="toast('Opens your full stats')"><h3>Your travel stats</h3><div class="sub">Across your 3 trips, planned and taken</div>
-    <div class="kpis"><div class="kpi"><div class="k num">13</div><div class="l">days away</div></div><div class="kpi"><div class="k num">9</div><div class="l">places</div></div>
-      <div class="kpi"><div class="k num">3</div><div class="l">countries</div></div><div class="kpi"><div class="k num">610</div><div class="l">miles<sup>*</sup></div></div></div>
+  return `<div class="card stats unbuilt" onclick="toast('Coming soon: opens your full stats (LUV-12)')"><h3>Your travel stats<span class="soon">Coming soon</span></h3><div class="sub">Plans and trips, all in one place</div>
+    <div class="kpis"><div class="kpi"><div class="k num">3</div><div class="l">trips planned</div></div><div class="kpi"><div class="k num">0</div><div class="l">trips taken</div></div>
+      <div class="kpi"><div class="k num">3</div><div class="l">countries</div></div><div class="kpi"><div class="k num dash">—</div><div class="l">miles traveled</div></div></div>
     <div class="cats">${cats.map(([l,n,c]) => `<div class="cbar"><span>${l}</span><span class="tr"><i style="width:${n/max*100}%;background:${c}"></i></span><span class="n num">${n}</span></div>`).join("")}</div>
-    <div class="foot">* Driving between stops. Flights aren't counted yet.</div></div>`;
+    <div class="foot">Categories you plan most. Miles start counting once a trip is over, from the drives between stops (flights not yet).</div></div>`;
 }
 const ART = (a, b) => `<svg viewBox="0 0 220 96" preserveAspectRatio="none"><defs><linearGradient id="g${a.slice(1)}${b.slice(1)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
   <rect width="220" height="96" fill="url(#g${a.slice(1)}${b.slice(1)})"/><path d="M0 62 C40 50 70 58 110 46 C150 36 180 46 220 40 L220 96 L0 96Z" fill="rgba(255,255,255,.18)"/><path d="M0 80 C50 70 90 78 130 68 C170 60 200 66 220 64 L220 96 L0 96Z" fill="rgba(255,255,255,.26)"/></svg>`;
@@ -408,8 +419,8 @@ function tips() {
     .concat([["General", "Packing for a trip with four seasons in a day", "5 min read", "#F2736A", "#FFB25E"],
              ["General", "Phone set-up before you fly: offline maps, eSIMs, backups", "6 min read", "#26306F", "#9A5F86"],
              ["General", "How to read a ferry or train timetable abroad", "4 min read", "#3A8FC4", "#4FC6D8"]]).slice(0, 4);
-  return `<div class="sec-h"><h2>Tips &amp; articles</h2><span class="muted">${st === "none" ? "Travel basics" : `For ${place}, then general`}</span></div>
-    <div class="tips">${list.map(([tag,t,m,a,b]) => `<div class="card tip tap" onclick="toast('Opens the article')"><div class="art">${ART(a,b)}<span class="tag">${tag === "General" ? "General" : "For " + tag}</span></div>
+  return `<div class="sec-h"><h2>Tips &amp; articles</h2><span class="soon">Coming soon</span><span class="muted">${st === "none" ? "Travel basics" : `For ${place}, then general`}</span></div>
+    <div class="tips unbuilt">${list.map(([tag,t,m,a,b]) => `<div class="card tip" onclick="toast('Coming soon: opens the article (LUV-74)')"><div class="art">${ART(a,b)}<span class="tag">${tag === "General" ? "General" : "For " + tag}</span></div>
       <div class="body"><div class="t">${t}</div><div class="s">${m}</div></div></div>`).join("")}</div>`;
 }
 
@@ -454,7 +465,7 @@ const OPT = {
 };
 
 OPT["4"] = {
-  brief: `<b>★ 3 + sections.</b> Your pick: the trip gallery, with the three sections you asked for, designed now and built later. <b>Ask an expert</b> knows which trip you're on and suggests questions to match. <b>Your travel stats</b> count trips in the app (no logging of past trips), so they start small and grow. <b>Tips &amp; articles</b> show tips for where you're going first, then general ones. Switch the state to see each section adapt.`,
+  brief: `<b>★ 3 + sections.</b> Your pick: the trip gallery, with the three sections you asked for, designed now and built later. <b>Ask an expert</b> knows which trip you're on and suggests questions to match. <b>Your travel stats</b> count trips in the app (no logging of past trips): trips planned and taken, and miles only once a trip is over. <b>Tips &amp; articles</b> show tips for where you're going first, then general ones. All three say <b>Coming soon</b> and don't react to taps until they're built. Switch the state to see each section adapt.`,
   pnote: `<b>Phone:</b> trips first, then the expert (where a quick question happens on the go), then stats, then tips as a sideways-scrolling row. With no trips, stats hide and the expert helps you pick a place.`,
   desk() {
     if (st === "none") return `${appbar()}${hero()}<div style="margin-top:18px">${expert()}</div>${tips()}`;
