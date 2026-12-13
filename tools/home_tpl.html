@@ -165,6 +165,42 @@ body {
 .gbig .hero .route { right: 30px; }
 .trips.three { grid-template-columns: repeat(3, 1fr); }
 
+/* ★ Option 3 + sections (Luvean, 2026-12-13): stats, an expert, tips */
+.hub2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px; }
+.expert { padding: 20px; overflow: hidden; }
+.expert::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(260px 160px at 100% 0%, rgba(236,93,140,.12), transparent 70%), radial-gradient(260px 180px at 0% 100%, rgba(154,91,224,.12), transparent 70%); }
+.expert h3, .stats h3 { font-size: 17px; font-weight: 800; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; position: relative; }
+.expert .sub, .stats .sub { font-size: 13px; color: var(--ink-soft); margin-top: 4px; position: relative; }
+.spark { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); flex: none; }
+.ask { position: relative; margin-top: 14px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 999px; background: #fff; border: 1px solid rgba(80,30,60,.12); cursor: text; }
+.ask .ph { flex: 1; color: #A69DAA; font-size: 14px; }
+.ask .go { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--brand-grad); }
+.sugg { position: relative; display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.sugg span { font-size: 12.5px; font-weight: 600; padding: 7px 11px; border-radius: 999px; background: rgba(154,91,224,.09); color: #5A3596; cursor: pointer; }
+.sugg span:hover { background: rgba(154,91,224,.17); }
+.stats { padding: 20px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+.kpi .k { font-size: 26px; font-weight: 800; letter-spacing: -.03em; } .kpi .l { font-size: 12px; color: var(--ink-soft); }
+.kpi .l sup { color: #A85A06; font-weight: 800; }
+.cats { margin-top: 14px; display: grid; gap: 7px; }
+.cbar { display: grid; grid-template-columns: 92px 1fr 26px; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 600; }
+.cbar .tr { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; } .cbar .tr i { display: block; height: 100%; border-radius: 99px; }
+.cbar .n { color: var(--ink-soft); text-align: right; }
+.foot { font-size: 11.5px; color: var(--ink-soft); margin-top: 10px; }
+.tips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.tip { overflow: hidden; }
+.tip .art { height: 96px; position: relative; overflow: hidden; }
+.tip .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tip .tag { position: absolute; top: 10px; left: 10px; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.88); color: #2A1E5C; }
+.tip .body { padding: 12px 14px 14px; } .tip .t { font-weight: 700; font-size: 14.5px; line-height: 1.3; } .tip .s { font-size: 12px; color: var(--ink-soft); margin-top: 5px; }
+.scr .hub2 { grid-template-columns: 1fr; gap: 14px; }
+.scr .expert, .scr .stats { padding: 16px; border-radius: 18px; }
+.scr .kpis { grid-template-columns: repeat(2, 1fr); }
+.scr .tips { display: flex; overflow-x: auto; gap: 12px; margin: 0 -16px; padding: 2px 16px 10px; scroll-snap-type: x mandatory; scroll-padding-left: 16px; scrollbar-width: none; }
+.scr .tips::-webkit-scrollbar { display: none; }
+.scr .tip { flex: 0 0 220px; scroll-snap-align: start; border-radius: 16px; }
+
 /* Phone frame: B's clean tokens with the midnight-weighted accent (locked) */
 .phones { display: flex; gap: 34px; flex-wrap: wrap; align-items: flex-start; }
 .phone { width: 390px; height: 800px; border-radius: 52px; padding: 12px; background: #0C0E14; box-shadow: 0 40px 70px -30px rgba(40,20,60,.55); flex: none; }
@@ -213,7 +249,7 @@ body {
 <body>
 <div class="page">
   <div class="switcher">
-    <b>Option</b><button data-opt="1" class="on">1 · Next trip + shelf</button><button data-opt="2">2 · The trip is Home</button><button data-opt="3">3 · Trip gallery</button>
+    <b>Option</b><button data-opt="1">1 · Next trip + shelf</button><button data-opt="2">2 · The trip is Home</button><button data-opt="3">3 · Trip gallery</button><button data-opt="4">★ 3 + sections</button>
     <span class="sep"></span>
     <b>State</b><button data-state="before" class="on">Before the trip</button><button data-state="during">During the trip</button><button data-state="none">No trips</button>
   </div>
@@ -235,6 +271,8 @@ body {
   <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
   <symbol id="i-bag" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
 </svg>
 
@@ -250,11 +288,13 @@ const SCOT = { name: "Scotland", dates: "Tue 6 – Sun 18 July 2027", len: "13 d
   book: [["c-move","i-ferry","Mallaig → Armadale ferry","Car spaces sell out in spring","b-urgent","Urgent"],
          ["c-food","i-fork","The Three Chimneys","Isle of Skye · dinner","b-need","Reserve"],
          ["c-stay","i-bed","Portree, 3 nights","No lodging chosen yet","b-need","Reserve"]] };
-const OTHERS = [{ name: "South Africa", d: "Oct 2026 · 11 days", kind: "past", pill: "Past" },
+/* No pre-app past trips (Luvean: past trips aren't logged). Once
+   Scotland ends it shows here with the muted "Past" card. */
+const OTHERS = [{ name: "Japan", d: "Apr 2028 · planning", kind: "", pill: "Upcoming" },
                 { name: "Lisbon", d: "No dates yet · 7 ideas", kind: "nodate", pill: "Someday" }];
 const NOW = { day: 8, of: 13, here: "Isle of Skye", next: ["Up next · 10:30", "Fairy Pools", "Glenbrittle · 35 min drive"], tonight: ["Tonight", "Cuillin Hills Hotel", "Portree · check-in from 15:00"] };
 
-let opt = "1", st = "before", menuOpen = false;
+let opt = "4", st = "before", menuOpen = false;
 const $ = (s) => document.querySelector(s);
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("show"), 1700); }
 const ico = (id, sz) => `<svg class="ico" ${sz ? `style="width:${sz}px;height:${sz}px"` : ""}><use href="#${id}"/></svg>`;
@@ -339,6 +379,40 @@ function jump() {
   return `<div class="jump">${items.map(([i,t,s]) => `<div class="card tap" onclick="toast('Opens ${t}')"><div class="cat" style="background:var(--brand-grad)">${ico(i)}</div><div><div class="t">${t}</div><div class="s">${s}</div></div></div>`).join("")}</div>`;
 }
 
+/* ---- ★ Sections for option 3 ---- */
+function expert() {
+  const ctx = st === "during" ? ["Ask about today on Skye…", ["Rain plan for this afternoon?", "Dinner near Portree tonight", "How long to the Quiraing?"]]
+    : st === "none" ? ["Ask where to go next…", ["Where's good in October?", "A week in Europe on a budget", "Help me pick a first trip"]]
+    : ["Ask anything about Scotland…", ["Is 3 nights on Skye enough?", "Driving on the left: tips?", "Best time for the Fairy Pools"]];
+  return `<div class="card expert"><h3><span class="spark">${ico("i-spark",17)}</span>Ask an expert</h3>
+    <div class="sub">${st === "none" ? "Not sure where to go? Start here." : "Knows your trip, so you don't have to explain it."}</div>
+    <div class="ask" onclick="toast('Opens the expert chat')"><span class="ph">${ctx[0]}</span><span class="go">${ico("i-arrow",16)}</span></div>
+    <div class="sugg">${ctx[1].map((q) => `<span onclick="toast('Opens the chat with: ${q.replace(/'/g,"")}')">${q}</span>`).join("")}</div></div>`;
+}
+function stats() {
+  if (st === "none") return "";
+  const cats = [["Landscapes", 9, "var(--c-land)"], ["Food", 6, "var(--c-food)"], ["History", 4, "var(--c-hist)"], ["Water", 3, "var(--c-water)"]];
+  const max = 9;
+  return `<div class="card stats tap" onclick="toast('Opens your full stats')"><h3>Your travel stats</h3><div class="sub">Across your 3 trips, planned and taken</div>
+    <div class="kpis"><div class="kpi"><div class="k num">13</div><div class="l">days away</div></div><div class="kpi"><div class="k num">9</div><div class="l">places</div></div>
+      <div class="kpi"><div class="k num">3</div><div class="l">countries</div></div><div class="kpi"><div class="k num">610</div><div class="l">miles<sup>*</sup></div></div></div>
+    <div class="cats">${cats.map(([l,n,c]) => `<div class="cbar"><span>${l}</span><span class="tr"><i style="width:${n/max*100}%;background:${c}"></i></span><span class="n num">${n}</span></div>`).join("")}</div>
+    <div class="foot">* Driving between stops. Flights aren't counted yet.</div></div>`;
+}
+const ART = (a, b) => `<svg viewBox="0 0 220 96" preserveAspectRatio="none"><defs><linearGradient id="g${a.slice(1)}${b.slice(1)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+  <rect width="220" height="96" fill="url(#g${a.slice(1)}${b.slice(1)})"/><path d="M0 62 C40 50 70 58 110 46 C150 36 180 46 220 40 L220 96 L0 96Z" fill="rgba(255,255,255,.18)"/><path d="M0 80 C50 70 90 78 130 68 C170 60 200 66 220 64 L220 96 L0 96Z" fill="rgba(255,255,255,.26)"/></svg>`;
+function tips() {
+  const place = st === "during" ? "Isle of Skye" : "Scotland";
+  const list = (st === "none" ? [] : [[place, "Midges: when they bite and what actually works", "4 min read", "#2E9C8A", "#4A7BF0"],
+     [place, "Single-track roads and passing places", "3 min read", "#7D5CE8", "#E5508D"]])
+    .concat([["General", "Packing for a trip with four seasons in a day", "5 min read", "#F2736A", "#FFB25E"],
+             ["General", "Phone set-up before you fly: offline maps, eSIMs, backups", "6 min read", "#26306F", "#9A5F86"],
+             ["General", "How to read a ferry or train timetable abroad", "4 min read", "#3A8FC4", "#4FC6D8"]]).slice(0, 4);
+  return `<div class="sec-h"><h2>Tips &amp; articles</h2><span class="muted">${st === "none" ? "Travel basics" : `For ${place}, then general`}</span></div>
+    <div class="tips">${list.map(([tag,t,m,a,b]) => `<div class="card tip tap" onclick="toast('Opens the article')"><div class="art">${ART(a,b)}<span class="tag">${tag === "General" ? "General" : "For " + tag}</span></div>
+      <div class="body"><div class="t">${t}</div><div class="s">${m}</div></div></div>`).join("")}</div>`;
+}
+
 /* ---- Options ---- */
 const OPT = {
   "1": {
@@ -378,6 +452,21 @@ const OPT = {
       return `${pbar()}<div class="pbody"><div class="gal-h"><h2>Your trips</h2></div>${hero({ tag: true })}${plist(false)}</div>`;
     } }
 };
+
+OPT["4"] = {
+  brief: `<b>★ 3 + sections.</b> Your pick: the trip gallery, with the three sections you asked for, designed now and built later. <b>Ask an expert</b> knows which trip you're on and suggests questions to match. <b>Your travel stats</b> count trips in the app (no logging of past trips), so they start small and grow. <b>Tips &amp; articles</b> show tips for where you're going first, then general ones. Switch the state to see each section adapt.`,
+  pnote: `<b>Phone:</b> trips first, then the expert (where a quick question happens on the go), then stats, then tips as a sideways-scrolling row. With no trips, stats hide and the expert helps you pick a place.`,
+  desk() {
+    if (st === "none") return `${appbar()}${hero()}<div style="margin-top:18px">${expert()}</div>${tips()}`;
+    return `${appbar()}<div class="gal-h"><h2>Your trips</h2><button class="btn" onclick="toast('Opens New trip')">${ico("i-plus",16)}New trip</button></div>
+      <div class="gbig">${hero({ tag: true })}</div>
+      <div class="trips three" style="margin-top:16px">${OTHERS.map(tripCard).join("")}</div>
+      <div class="hub2" style="margin-top:26px">${expert()}${stats()}</div>${tips()}`;
+  },
+  phone() {
+    if (st === "none") return `${pbar()}<div class="pbody">${hero()}${expert()}${tips()}</div>`;
+    return `${pbar()}<div class="pbody"><div class="gal-h"><h2>Your trips</h2></div>${hero({ tag: true })}${plist(false)}${expert()}${stats()}${tips()}</div>`;
+  } };
 
 function draw() {
   const o = OPT[opt];
