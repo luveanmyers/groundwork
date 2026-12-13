@@ -153,10 +153,15 @@ body[data-opt="2"] .block-list .chipcard { flex: none; width: 210px; }
 .handle.h { top: 0; bottom: 0; right: 0; width: 12px; cursor: ew-resize; }
 .handle.h::after { top: 50%; right: 3px; width: 4px; height: 22px; transform: translateY(-50%); }
 body.resizing, body.resizing * { cursor: grabbing !important; }
+/* While stretching, cards ignore the pointer so the cells under them
+   can be found. Without this, a stretched card covered the very cells
+   you'd drag back into, so it could grow but never shrink. */
+body.resizing .placed { pointer-events: none; }
 
 /* Option 2: trip strip */
 .strip { display: none; padding: 14px 16px; margin-bottom: 16px; }
-body[data-opt="2"] .strip { display: block; }
+body[data-opt="2"] .strip, body[data-opt="4"] .strip { display: block; }
+.sd.visible { background: #fff; box-shadow: var(--shadow-sm); }
 .strip-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; font-weight: 750; }
 .strip-h .muted { color: var(--ink-soft); font-weight: 500; font-size: 13px; }
 .strip-days { display: grid; gap: 6px; }
@@ -179,6 +184,16 @@ body[data-opt="2"] .strip { display: block; }
 /* Option 3: continuous timeline */
 .scroller { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; scroll-snap-type: x proximity; scroll-padding-left: 104px; }
 .scroller .g-day { scroll-snap-align: start; }
+/* The grid must be as wide as all its days, or the sticky labels run out
+   of room partway through the scroll and slide away with the days. */
+.scroller .grid { width: max-content; }
+/* A bar's name rides along the visible edge when the bar starts
+   off-screen, so "Isle of Skye" stays readable mid-scroll. */
+.bar-in { display: inline-flex; align-items: center; gap: 6px; }
+.scroller .bar-in { position: sticky; left: 112px; }
+/* overflow: clip (not hidden) still trims long names at the bar's end,
+   but doesn't trap the sticky name inside the bar. */
+.scroller .loc, .scroller .lodge, .scroller .gap { overflow: clip; }
 .sticky-lab { position: sticky; left: 0; z-index: 6; background: #FFF6F9; margin-right: -8px; padding-right: 8px; box-shadow: 10px 0 14px -10px rgba(120,50,90,.25); }
 .g-lab.sticky-lab { border-radius: 0; }
 
@@ -252,7 +267,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .annot h3 { font-size: 16px; margin-bottom: 6px; }
 .annot ul { padding-left: 16px; }
 .annot li { margin: 4px 0; }
-.note-opt { display: none; } body[data-opt="1"] .n1, body[data-opt="2"] .n2, body[data-opt="3"] .n3 { display: block; }
+.note-opt { display: none; } body[data-opt="1"] .n1, body[data-opt="2"] .n2, body[data-opt="3"] .n3, body[data-opt="4"] .n4 { display: block; }
 </style>
 </head>
 <body data-opt="1">
@@ -278,7 +293,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     <button data-opt="1" class="on">1 · Stacked weeks</button>
     <button data-opt="2">2 · Trip strip + one week</button>
     <button data-opt="3">3 · Continuous timeline</button>
-    <span class="hint">Keys 1 / 2 / 3 · Direction D · nothing is saved</span>
+    <button data-opt="4">★ 3 + 2's strip (suggested)</button>
+    <span class="hint">Keys 1 – 4 · Direction D · nothing is saved</span>
   </div>
   <div class="brief" id="brief"></div>
 
@@ -306,7 +322,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
         <div class="ph-slot"><div class="sl">Midday</div><div class="ph-card"><div class="cat" style="background:var(--c-hist)"><svg class="ico"><use href="#i-castle"/></svg></div><div>Eilean Donan Castle<small>40 min drive</small></div></div></div>
         <div class="ph-slot"><div class="sl">Afternoon</div><div class="ph-empty">+ Add</div></div>
         <div class="ph-slot"><div class="sl">Evening</div><div class="ph-empty">+ Add</div></div>
-        <div class="ph-night"><svg class="ico"><use href="#i-alert"/></svg>No lodging tonight · 3 nights on Skye</div>
+        <div class="ph-night"><svg class="ico"><use href="#i-alert"/></svg>No lodging tonight · 4 nights on Skye</div>
       </div>
       <div class="ph-fab">Building blocks <span>4 to place</span></div>
     </div></div>
@@ -323,6 +339,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
         <li>A whole-trip strip on top shows every day's place, a dot per plan, and each night's lodging (red = none). Click a day to jump to its week.</li>
         <li>One big week below. Building blocks sit in a dock along the bottom.</li>
         <li><b>Good:</b> overview plus focus. <b>Watch:</b> dragging into a different week means jumping first.</li></ul></div>
+      <div class="card note-opt n4"><h3>Suggested · timeline + strip</h3><ul>
+        <li>Option 3's wide, unbroken timeline, with option 2's whole-trip strip above it as a minimap.</li>
+        <li>The strip highlights the days currently in view, and clicking a day scrolls the timeline there.</li>
+        <li><b>Why:</b> no week splits, titles fit, laptop and phone share one model, and you never lose the overview.</li></ul></div>
       <div class="card note-opt n3"><h3>3 · Continuous timeline</h3><ul>
         <li>All 13 days in one row with wide columns. Scroll sideways (trackpad or shift-scroll). Row labels stick.</li>
         <li><b>Good:</b> no week breaks, so multi-day bars never split, and titles fit. It's the same model as the phone's one-day view, just wider.</li>
@@ -353,7 +373,7 @@ const WEEKS = [[4, 5, 6, 7, 8, 9, 10], [11, 12, 13, 14, 15, 16, 17], [18, 19, 20
 const inTrip = (d) => d >= 6 && d <= 18;
 
 const LOCS = [[6, 8, "Edinburgh"], [9, 10, "Glencoe"], [11, 12, "Fort William"], [13, 16, "Isle of Skye"], [17, 18, "Inverness"]];
-const STAYS = [[6, 3, "The Balmoral"], [9, 2, "Clachaig Inn"], [11, 2, "Glen Nevis Lodge"], [16, 2, "Rocpool Reserve"]];
+const STAYS = [[6, 3, "The Balmoral"], [9, 2, "Clachaig Inn"], [11, 2, "Glen Nevis Lodge"], [17, 1, "Rocpool Reserve"]];
 let nextId = 50;
 const items = [
   { id: 1, t: "PHL → EDI", cat: "fly", day: 6, slot: "allday", span: 2, when: "21:10 → 09:25 +1", auto: true },
@@ -380,6 +400,7 @@ const items = [
 const $ = (s, el = document) => el.querySelector(s);
 const tile = (cat) => `<div class="cat" style="background:var(--${CATS[cat][1]})"><svg class="ico"><use href="#${CATS[cat][0]}"/></svg></div>`;
 const opt = () => document.body.dataset.opt;
+const isTimeline = () => opt() === "3" || opt() === "4";
 let focusWeek = 1, openId = null;
 
 /* Nights with no Lodging card: computed, never stored (as in the app). */
@@ -395,9 +416,9 @@ function gridHtml(days, colW) {
   const colOf = (d) => days.indexOf(d) + 2;
   const has = (d) => days.includes(d);
   // Days outside the trip get a narrow column, so trip days get the room.
-  const widths = days.map((d) => (opt() !== "3" && !inTrip(d)) ? "minmax(0,.3fr)" : colW).join(" ");
-  let h = `<div class="grid" style="grid-template-columns:${opt() === "3" ? "96px" : "82px"} ${widths}">`;
-  const labStyle = opt() === "3" ? "sticky-lab" : "";
+  const widths = days.map((d) => (!isTimeline() && !inTrip(d)) ? "minmax(0,.3fr)" : colW).join(" ");
+  let h = `<div class="grid" style="grid-template-columns:${isTimeline() ? "96px" : "82px"} ${widths}">`;
+  const labStyle = isTimeline() ? "sticky-lab" : "";
   h += `<div style="grid-row:1;grid-column:1" class="${labStyle}"></div>`;
   ["location", "allday", "morning", "midday", "afternoon", "evening", "lodging"].forEach((r) =>
     h += `<div class="g-lab ${labStyle}" style="grid-row:${ROW[r]};grid-column:1">${r === "location" ? "Location" : r === "lodging" ? "Lodging" : SLOT_LABEL[r]}</div>`);
@@ -409,17 +430,17 @@ function gridHtml(days, colW) {
   LOCS.forEach(([a, b, name]) => {
     const seg = days.filter((d) => d >= a && d <= b); if (!seg.length) return;
     const cls = `${seg[0] > a ? "cont" : ""} ${seg[seg.length - 1] < b ? "cut" : ""}`;
-    h += `<div class="loc ${cls}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><svg class="ico"><use href="#i-pin"/></svg>${name}${seg[0] > a ? " (cont.)" : ""}</div>`;
+    h += `<div class="loc ${cls}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in"><svg class="ico"><use href="#i-pin"/></svg>${name}${seg[0] > a ? " (cont.)" : ""}</span></div>`;
   });
   // Lodging bars + no-lodging runs
   STAYS.forEach(([s, n, name]) => {
     const seg = days.filter((d) => d >= s && d < s + n); if (!seg.length) return;
-    h += `<div class="lodge" style="grid-row:8;grid-column:${colOf(seg[0])} / span ${seg.length}"><svg class="ico"><use href="#i-bed"/></svg>${name}</div>`;
+    h += `<div class="lodge" style="grid-row:8;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in"><svg class="ico"><use href="#i-bed"/></svg>${name}</span></div>`;
   });
   const gapNights = NIGHTS.filter((d) => !nightHasStay(d) && has(d));
   if (gapNights.length) {
     const all = NIGHTS.filter((d) => !nightHasStay(d));
-    h += `<div class="gap" style="grid-row:8;grid-column:${colOf(gapNights[0])} / span ${gapNights.length}"><svg class="ico"><use href="#i-alert"/></svg>No lodging · ${all.length} nights</div>`;
+    h += `<div class="gap" style="grid-row:8;grid-column:${colOf(gapNights[0])} / span ${gapNights.length}"><span class="bar-in"><svg class="ico"><use href="#i-alert"/></svg>No lodging · ${all.length} nights</span></div>`;
   }
   // Placed cards
   items.filter((i) => i.day && has(i.day)).forEach((i) => {
@@ -451,6 +472,17 @@ function addWarn(container) {
   cells[0].parentElement.appendChild(w);
 }
 
+// Option 4: the strip highlights whichever days the timeline is showing,
+// like the viewport box on a minimap.
+function markVisibleDays() {
+  const sc = $("#scroller"); if (!sc) return;
+  const first = sc.scrollLeft / 184, count = (sc.clientWidth - 104) / 184;
+  document.querySelectorAll(".sd").forEach((el) => {
+    const i = Number(el.dataset.jump) - 6;
+    el.classList.toggle("visible", i + 0.5 >= first && i + 0.5 <= first + count);
+  });
+}
+
 function render() {
   const o = opt();
   const blocks = items.filter((i) => !i.day);
@@ -465,9 +497,11 @@ function render() {
       <div class="weeknav"><button data-wk="-1" ${focusWeek === 0 ? "disabled" : ""}>‹ Prev</button><button data-wk="1" ${focusWeek === 2 ? "disabled" : ""}>Next ›</button></div></div>${gridHtml(w, "minmax(0,1fr)")}</div>`;
     renderStrip();
   } else {
+    if (o === "4") renderStrip();
     $("#cal").innerHTML = `<div class="week-h"><h2>Whole trip</h2><span class="muted num">6 – 18 July · scroll sideways →</span></div><div class="scroller" id="scroller">${gridHtml(TRIP, "176px")}</div>`;
   }
   addWarn($("#cal"));
+  const sc = $("#scroller"); if (sc && opt() === "4") sc.addEventListener("scroll", markVisibleDays, { passive: true });
   wire();
 }
 
@@ -475,14 +509,21 @@ function renderStrip() {
   const cols = `grid-template-columns: repeat(${TRIP.length}, minmax(0,1fr))`;
   const dots = (d) => items.filter((i) => i.day === d || (i.slot === "allday" && i.day && d > i.day && d < i.day + i.span))
     .map((i) => `<i style="background:var(--${CATS[i.cat][1]})"></i>`).join("");
-  $("#strip").innerHTML = `<div class="strip-h">Whole trip <span class="muted">Click a day to jump to its week</span></div>
-    <div class="strip-days" style="${cols}">${TRIP.map((d) => `<div class="sd ${WEEKS[focusWeek].includes(d) ? "inweek" : ""}" data-jump="${d}">
+  const nav = opt() === "4" ? "Click a day to scroll the timeline to it" : "Click a day to jump to its week";
+  $("#strip").innerHTML = `<div class="strip-h">Whole trip <span class="muted">${nav}</span></div>
+    <div class="strip-days" style="${cols}">${TRIP.map((d) => `<div class="sd ${opt() === "2" && WEEKS[focusWeek].includes(d) ? "inweek" : ""}" data-jump="${d}">
       <div class="dn">${dow(d)}</div><div class="dd num">${d}</div><div class="dots">${dots(d)}</div>
       ${d < 18 ? `<div class="night ${nightHasStay(d) ? "" : "none"}" title="${nightHasStay(d) ? "Lodging booked" : "No lodging"}"></div>` : `<div class="night" style="background:transparent"></div>`}</div>`).join("")}</div>
     <div class="strip-locs" style="${cols}">${LOCS.map(([a, b, n]) => `<div class="loc" style="grid-column:${a - 5} / span ${b - a + 1}"><svg class="ico"><use href="#i-pin"/></svg>${n}</div>`).join("")}</div>`;
   document.querySelectorAll("[data-jump]").forEach((el) => el.onclick = () => {
-    const d = Number(el.dataset.jump); focusWeek = WEEKS.findIndex((w) => w.includes(d)); render();
+    const d = Number(el.dataset.jump);
+    if (opt() === "4") {
+      // Smooth-scroll so the clicked day lands first in view.
+      const sc = $("#scroller"), cell = sc.querySelector(`.g-day:nth-of-type(1)`);
+      sc.scrollTo({ left: (d - 6) * (176 + 8), behavior: "smooth" });
+    } else { focusWeek = WEEKS.findIndex((w) => w.includes(d)); render(); }
   });
+  if (opt() === "4") requestAnimationFrame(markVisibleDays);
 }
 
 /* ---------------- Edit panel (same as the Ideas board's) ---------------- */
@@ -627,6 +668,7 @@ function moveResize(e) {
 const BRIEFS = {
   1: `<h2>Option 1 · Stacked weeks</h2>Today's structure in the new look. Try it: drag a Building block onto any slot, drag a placed card to another day or back to the rail, stretch a card by its bottom edge (or its right edge for All day), and click a card to edit it in the same panel as the Ideas board.`,
   2: `<h2>Option 2 · Trip strip + one week</h2>A whole-trip overview on top: every day's place, a dot per plan, and each night's lodging (red = no bed). Click any day to jump to its week. Building blocks sit in a dock at the bottom. Same drag, stretch and edit as option 1.`,
+  4: `<h2>Suggested · timeline + trip strip</h2>Option 3's continuous timeline with option 2's whole-trip strip on top as a navigator. The days you're looking at stay highlighted in the strip as you scroll, and clicking any day scrolls the timeline to it. Red bars under a day mean no lodging that night.`,
   3: `<h2>Option 3 · Continuous timeline</h2>All 13 days in one row with wide columns, so nothing splits at a week boundary and titles fit. Scroll sideways with a trackpad, or shift + scroll. Same drag, stretch and edit as option 1.`,
 };
 function setOpt(o) {
@@ -634,12 +676,12 @@ function setOpt(o) {
   document.querySelectorAll(".switcher button").forEach((b) => b.classList.toggle("on", b.dataset.opt === o));
   $("#brief").innerHTML = BRIEFS[o]; history.replaceState(null, "", "#" + o);
   closePanel();
-  if (o === "3") { const sc = $("#scroller"); if (sc) sc.scrollLeft = 0; }
+  if (o === "3" || o === "4") { const sc = $("#scroller"); if (sc) sc.scrollLeft = 0; markVisibleDays(); }
 }
 document.querySelectorAll(".switcher button").forEach((b) => b.onclick = () => setOpt(b.dataset.opt));
-document.addEventListener("keydown", (e) => { if (e.target.matches("input, select")) return; if (["1", "2", "3"].includes(e.key)) setOpt(e.key); if (e.key === "Escape") closePanel(); });
+document.addEventListener("keydown", (e) => { if (e.target.matches("input, select")) return; if (["1", "2", "3", "4"].includes(e.key)) setOpt(e.key); if (e.key === "Escape") closePanel(); });
 window.addEventListener("resize", () => render());
-setOpt(["1", "2", "3"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "1");
+setOpt(["1", "2", "3", "4"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "4");
 </script>
 </body>
 </html>
