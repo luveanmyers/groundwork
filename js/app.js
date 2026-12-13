@@ -1164,6 +1164,10 @@ function renderTripScreen(trip) {
     ${isEditTripOpen ? editTripPanelHtml(trip) : ""}
   `;
   panelJustOpened = false;
+  // The header's height, for things that stick just under it (the
+  // calendar's week tabs and Building blocks).
+  const header = appRoot().querySelector(".app-header");
+  if (header) document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
   renderTabContent(trip);
 }
 
@@ -1440,6 +1444,7 @@ function renderTabContent(trip) {
   // no-op on every other tab / whenever nothing's open (see the early
   // return in positionCalendarPopover()).
   if (currentTab === "itinerary" && isCalendarPopoverOpen()) positionCalendarPopover();
+  if (currentTab === "itinerary") watchCalendarWeeks();
 
   // A fresh render replaces the Location row's text box with a new one,
   // so put the cursor back in it (at the end of anything already typed).
@@ -1960,7 +1965,9 @@ function refreshIdeaPanel() {
 
 function ideaPanelHtml(trip) {
   const idea = openIdeaId && getIdeas(trip.id).find((i) => i.id === openIdeaId);
-  if (!idea || currentTab !== "ideas") return "";
+  if (!idea) return "";
+  if (currentTab === "itinerary") return calendarPanelHtml(trip, idea);
+  if (currentTab !== "ideas") return "";
   const col = columnKeyForIdea(idea);
   const f = (field) => `data-field="${field}" oninput="panelInput(this)" onchange="panelCommit(this)"`;
   const catChips = ACTIVITY_TYPES.map((t) => `
@@ -2195,98 +2202,6 @@ function handleDragStart(event, ideaId) {
 function handleDragEnd(event) {
   event.currentTarget.classList.remove("dragging");
   draggedIdeaId = null;
-}
-
-
-/* ---- Kept for the calendar's edit popover ---- */
-// The calendar's click-to-edit popover still edits inline with these
-// (it's redesigned in step 4); the board uses its side panel instead.
-
-// Type-specific logistics fields, editable inline like every other
-// field in the card - shown only when Category is Flight/Transport
-// (shared From/To + departure/arrival date+time) or Lodging
-// (check-in/check-out date only, no time). Field labels match the
-// confirmed calendar-mockup.html edit popover exactly, so the same
-// fields look the same wherever they're edited. Every other category
-// renders nothing here - storage.js already keeps these fields as
-// empty strings for non-logistics cards, so there's nothing to show.
-function logisticsFieldsHtml(trip, idea) {
-  if (idea.activityType === "flight" || idea.activityType === "transport") {
-    return `
-      <div class="idea-edit-row">
-        <label class="idea-edit-field">
-          <span>From</span>
-          <input type="text" placeholder="e.g. JFK or Cape Town" value="${escapeHtml(idea.from)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'from', this.value.trim())" />
-        </label>
-        <label class="idea-edit-field">
-          <span>To</span>
-          <input type="text" placeholder="e.g. CPT or Kruger" value="${escapeHtml(idea.to)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'to', this.value.trim())" />
-        </label>
-      </div>
-      <div class="idea-edit-row">
-        <label class="idea-edit-field">
-          <span>Departure date</span>
-          <input type="date" value="${escapeHtml(idea.departureDate)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'departureDate', this.value)" />
-        </label>
-        <label class="idea-edit-field">
-          <span>Departure time</span>
-          <input type="time" value="${escapeHtml(idea.departureTime)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'departureTime', this.value)" />
-        </label>
-      </div>
-      ${dateRangeNoteHtml(trip, idea)}
-      <div class="idea-edit-row">
-        <label class="idea-edit-field">
-          <span>Arrival date</span>
-          <input type="date" value="${escapeHtml(idea.arrivalDate)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'arrivalDate', this.value)" />
-        </label>
-        <label class="idea-edit-field">
-          <span>Arrival time</span>
-          <input type="time" value="${escapeHtml(idea.arrivalTime)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'arrivalTime', this.value)" />
-        </label>
-      </div>
-    `;
-  }
-  if (idea.activityType === "lodging") {
-    return `
-      <div class="idea-edit-row">
-        <label class="idea-edit-field">
-          <span>Check-in date</span>
-          <input type="date" value="${escapeHtml(idea.checkInDate)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'checkInDate', this.value)" />
-        </label>
-        <label class="idea-edit-field">
-          <span>Check-out date</span>
-          <input type="date" value="${escapeHtml(idea.checkOutDate)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'checkOutDate', this.value)" />
-        </label>
-      </div>
-      ${dateRangeNoteHtml(trip, idea)}
-      <div class="idea-edit-row">
-        <label class="idea-edit-field">
-          <span>Check-in time <span class="muted small">(optional)</span></span>
-          <input type="time" value="${escapeHtml(idea.checkInTime)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'checkInTime', this.value)" />
-        </label>
-        <label class="idea-edit-field">
-          <span>Check-out time <span class="muted small">(optional)</span></span>
-          <input type="time" value="${escapeHtml(idea.checkOutTime)}" onchange="handleUpdateIdeaField('${trip.id}', '${idea.id}', 'checkOutTime', this.value)" />
-        </label>
-      </div>
-    `;
-  }
-  return "";
-}
-
-// Generic inline-edit setter for the plain fields on a card (title,
-// description, link, region, category, style, urgency notes) - all
-// wired the same way Confirmation details already was: change the
-// field, save, re-render. One function instead of one per field since
-// they're all a single top-level property update.
-function handleUpdateIdeaField(tripId, ideaId, field, value) {
-  updateIdea(tripId, ideaId, { [field]: value });
-  renderTabContent(getActiveTrip());
-}
-
-function handleUpdateConfirmationInfo(tripId, ideaId, value) {
-  updateIdea(tripId, ideaId, { confirmationInfo: value.trim() });
-  renderTabContent(getActiveTrip());
 }
 
 
@@ -3245,10 +3160,6 @@ function itineraryTabHtml(trip) {
   // rather than floating freely. Its position on screen is computed
   // separately, in JS, after this HTML lands in the DOM (see
   // positionCalendarPopover(), called from renderTabContent()).
-  const openPopoverIdea = openCalendarPopoverIdeaId
-    ? itineraryIdeas.find((i) => i.id === openCalendarPopoverIdeaId)
-    : null;
-
   const openTransportGap = openTransportGapKey
     ? gaps.transport.find((g) => g.key === openTransportGapKey)
     : null;
@@ -3270,8 +3181,8 @@ function itineraryTabHtml(trip) {
            ondragover="handleSidebarDragOver(event)"
            ondragleave="handleSidebarDragLeave(event)"
            ondrop="handleSidebarDrop(event, '${trip.id}')">
-        <h2>Itinerary Building Blocks</h2>
-        <div class="muted small">Cards in The Itinerary column without a day yet. Drag one onto the calendar, or drag a placed card back here to unschedule it.</div>
+        <h2>Building blocks</h2>
+        <div class="muted small">Cards in The Itinerary without a day yet. Drag one onto the calendar, or drag a placed card back here to take it off. Click any card for its details.</div>
         ${unscheduledIdeas.length
           ? unscheduledIdeas.map(calendarSidebarCardHtml).join("")
           : emptyStateHtml("Nothing waiting to be scheduled.")}
@@ -3280,10 +3191,12 @@ function itineraryTabHtml(trip) {
           <div class="muted small">Still saved on their day. Drag one onto the calendar, or change the trip's dates.</div>
           ${outsideIdeas.map(calendarOutsideCardHtml).join("")}` : ""}
       </div>
-      <div class="calendar-grid-wrap">
-        ${weeks.map((week) => calendarWeekBlockHtml(week, trip, scheduledIdeas, itineraryIdeas, gaps, locations)).join("")}
+      <div class="calendar-main">
+        ${calendarWeekTabsHtml(weeks, trip, gaps)}
+        <div class="calendar-grid-wrap">
+          ${weeks.map((week, w) => calendarWeekBlockHtml(week, trip, scheduledIdeas, itineraryIdeas, gaps, locations, w)).join("")}
+        </div>
       </div>
-      ${openPopoverIdea ? calendarEditPopoverHtml(trip, openPopoverIdea) : ""}
       ${openTransportGap ? transportGapPopoverHtml(trip, openTransportGap) : ""}
       ${openGapRun ? lodgingGapPopoverHtml(trip, openGapRun, gaps) : ""}
       ${openStayGroup ? stayGroupPopoverHtml(trip, openStayGroup) : ""}
@@ -3295,57 +3208,6 @@ function itineraryTabHtml(trip) {
   `;
 }
 
-// Fields shown: the address / meeting point first (where to go is the
-// most-needed on-trip lookup - LUV-36, from the South Africa debrief),
-// then type-specific logistics (flight/transport/lodging,
-// reusing the exact same fields/labels as the kanban card's expanded
-// body via logisticsFieldsHtml()), then confirmationInfo (find booking
-// details fast). Deliberately does NOT include reservationNeeded/
-// reserved/urgent - those are ideation-stage decisions already made
-// by the time something's on the calendar, and editing them from a
-// second place risks them drifting from the kanban card's own state.
-//
-// Title is shown read-only (titles aren't editable after creation -
-// see product-decisions.md's "Idea cards - inline editing").
-//
-// Deliberately does NOT show an "auto-scheduled" badge/hint yet -
-// that only becomes true once Phase 4's auto-scheduling step ships;
-// every card on the calendar today got there by manual drag.
-function calendarEditPopoverHtml(trip, idea) {
-  const logisticsHtml = logisticsFieldsHtml(trip, idea);
-  return `
-    <div class="cal-edit-popover" id="cal-edit-popover">
-      <div class="cal-edit-popover-head">
-        <span class="cal-edit-popover-title">
-          ${activityTypeIconHtml(idea.activityType)}
-          ${escapeHtml(idea.title)}
-        </span>
-        <button type="button" class="cal-edit-popover-close" title="Close" onclick="handleCloseCalendarPopover()">&times;</button>
-      </div>
-      <div class="idea-edit-fields">
-        <label class="idea-edit-field">
-          <span>Address or meeting point</span>
-          <input type="text" placeholder="e.g. ferry pier, hotel street address" value="${escapeHtml(idea.location.placeName)}" onchange="handleUpdateIdeaLocation('${trip.id}', '${idea.id}', this.value.trim())" />
-        </label>
-        ${logisticsHtml}
-        <label class="confirmation-info-field">
-          <span>Confirmation details</span>
-          <textarea placeholder="Confirmation #, phone number, pickup instructions..." onchange="handleUpdateConfirmationInfo('${trip.id}', '${idea.id}', this.value)">${escapeHtml(idea.confirmationInfo)}</textarea>
-        </label>
-      </div>
-    </div>
-  `;
-}
-
-function handleOpenCalendarPopover(event, tripId, ideaId, anchorKey) {
-  event.stopPropagation();
-  openCalendarPopoverIdeaId = ideaId;
-  openCalendarPopoverAnchorKey = anchorKey;
-  openTransportGapKey = null;
-  openLocationRunDay = null;
-  openFlagKey = null;
-  renderTabContent(getActiveTrip());
-}
 
 function handleCloseCalendarPopover() {
   openCalendarPopoverIdeaId = null;
@@ -3420,13 +3282,249 @@ function positionCalendarPopover() {
   });
 }
 
+/* ---- Week tabs (LUV-22 redesign, step 4a) ---- */
+// A sticky strip of tabs, one per week, above the stacked weeks: click
+// to jump to a week, the week in view is highlighted, and a red dot
+// marks weeks with nights that have nowhere to sleep yet. One of the
+// familiar fixes for stacked weeks agreed in round 2. (Holding a
+// dragged card over a tab to jump there comes with the new drag in 4b.)
+function calendarWeekTabsHtml(weeks, trip, gaps) {
+  if (weeks.length < 2) return "";
+  const tabs = weeks.map((week, w) => {
+    const keys = week.map(isoDateKey);
+    const inTripKeys = keys.filter((k) => k >= trip.startDate && k <= trip.endDate);
+    const unbooked = gaps.lodgingRuns.some((run) => keys.some((k) => k >= run.start && k < run.end));
+    const first = parseLocalDate(inTripKeys[0] || keys[0]);
+    const last = parseLocalDate(inTripKeys[inTripKeys.length - 1] || keys[6]);
+    const firstLabel = first.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const range = first.getTime() === last.getTime()
+      ? firstLabel
+      : `${firstLabel} – ${last.toLocaleDateString(undefined, first.getMonth() === last.getMonth() ? { day: "numeric" } : { month: "short", day: "numeric" })}`;
+    return `
+      <button type="button" class="cal-week-tab${w === calendarActiveWeek ? " is-active" : ""}" data-week-tab="${w}"
+              onclick="jumpToCalendarWeek(${w})" title="${unbooked ? "Has nights with no lodging" : ""}">
+        <span class="wk">Week ${w + 1}</span><span class="rng">${range}</span>${unbooked ? `<span class="wk-dot" aria-label="Has nights with no lodging"></span>` : ""}
+      </button>`;
+  }).join("");
+  return `<nav class="cal-week-tabs" aria-label="Weeks">${tabs}</nav>`;
+}
+
+let calendarActiveWeek = 0;
+
+function jumpToCalendarWeek(w) {
+  const block = document.getElementById(`cal-week-${w}`);
+  if (!block) return;
+  const tabs = document.querySelector(".cal-week-tabs");
+  const offset = (tabs ? tabs.getBoundingClientRect().bottom : 0) + 8;
+  calendarJumpTarget = w;
+  window.scrollTo({ top: window.scrollY + block.getBoundingClientRect().top - offset, behavior: "smooth" });
+  setActiveCalendarWeek(w);
+}
+
+function setActiveCalendarWeek(w) {
+  if (w === calendarActiveWeek && document.querySelector(".cal-week-tab.is-active")) return;
+  calendarActiveWeek = w;
+  document.querySelectorAll(".cal-week-tab").forEach((t) => t.classList.toggle("is-active", Number(t.dataset.weekTab) === w));
+}
+
+// The highlighted tab is the last week whose top has scrolled up under
+// the tabs. While a tab's own jump is still scrolling, the tab you
+// clicked stays highlighted.
+let calendarJumpTarget = null;
+let calendarScrollQueued = false;
+function updateActiveCalendarWeek() {
+  calendarScrollQueued = false;
+  if (currentScreen !== "trip" || currentTab !== "itinerary") return;
+  const tabs = document.querySelector(".cal-week-tabs");
+  if (!tabs) return;
+  const line = tabs.getBoundingClientRect().bottom + 40;
+  const blocks = [...document.querySelectorAll(".cal-week-block")];
+  let active = 0;
+  blocks.forEach((b, i) => { if (b.getBoundingClientRect().top <= line) active = i; });
+  // Near the bottom of the page the last week may never reach the line.
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) active = blocks.length - 1;
+  if (calendarJumpTarget !== null) {
+    if (active !== calendarJumpTarget) return;
+    calendarJumpTarget = null;
+  }
+  setActiveCalendarWeek(active);
+}
+window.addEventListener("scroll", () => {
+  if (!calendarScrollQueued) { calendarScrollQueued = true; requestAnimationFrame(updateActiveCalendarWeek); }
+}, { passive: true });
+// A wheel or touch scroll by you ends a tab's jump early.
+["wheel", "touchstart"].forEach((type) => window.addEventListener(type, () => { calendarJumpTarget = null; }, { passive: true }));
+
+function watchCalendarWeeks() {
+  updateActiveCalendarWeek();
+}
+
+/* ---- The side panel, calendar version (LUV-22 redesign, step 4a) ---- */
+// Clicking a card on the calendar (or in Building blocks) opens the same
+// side panel as the Ideas board, with the calendar's own controls on
+// top: which day, which part of the day, how long, and Back to Building
+// blocks. Confirmed in round 2 (interaction 8). It replaces the small
+// popover that used to open under the card.
+function openCalendarCard(event, ideaId) {
+  if (event) event.stopPropagation();
+  openTransportGapKey = null;
+  openLocationRunDay = null;
+  openFlagKey = null;
+  openIdeaPanel(ideaId);
+}
+
+const CALENDAR_PANEL_SLOTS = ["allday", "morning", "midday", "afternoon", "evening"];
+
+function calendarPanelPlacementHtml(trip, idea) {
+  const slotLabel = (key) => (CALENDAR_SLOTS.find((x) => x.key === key) || {}).label || "";
+  // Flights and timed transport sit where their booked date and time
+  // say, and stays sit on their check-in/out dates: those move by
+  // changing the dates below (confirmed, interaction 6).
+  const auto = AUTO_SCHEDULE_TYPES.includes(idea.activityType) && computeAutoSchedule(idea);
+  if (auto) {
+    const where = idea.activityType === "lodging"
+      ? "its check-in and check-out dates"
+      : "its departure date and time";
+    return `<div class="cal-panel-locked">${boardIconSvg("i-pin")}<span>Placed on the calendar by ${where}. Change them below to move it.</span></div>`;
+  }
+  const placed = !!(idea.scheduled && idea.scheduled.date);
+  const days = scheduledDateRange(trip.startDate, daysBetweenDates(trip.startDate, trip.endDate) + 1);
+  const dayOptions = days.map((d) => `<option value="${d}" ${placed && idea.scheduled.date === d ? "selected" : ""}>${parseLocalDate(d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</option>`).join("");
+  const slot = placed ? idea.scheduled.slot : null;
+  const slotButtons = CALENDAR_PANEL_SLOTS.map((k) => `
+    <button type="button" class="${k === slot ? "on" : ""}" ${placed ? `onclick="handleCalendarPanelSlot('${k}')"` : "disabled"}>${slotLabel(k)}</button>`).join("");
+  let length = "";
+  if (placed) {
+    const span = idea.scheduled.span || 1;
+    const unit = slot === "allday" ? ["day", "days"] : ["part of the day", "parts of the day"];
+    const canGrow = slot === "allday" ? canExtendAllDay(idea, parseLocalDate(trip.endDate)) : canExtendSlot(idea);
+    length = `
+      <div class="pf"><span>Length</span>
+        <div class="stepper">
+          <button type="button" aria-label="Shorter" ${span > 1 ? `onclick="handleCalendarPanelLength(-1)"` : "disabled"}>&minus;</button>
+          <span>${span} ${span === 1 ? unit[0] : unit[1]}</span>
+          <button type="button" aria-label="Longer" ${canGrow ? `onclick="handleCalendarPanelLength(1)"` : "disabled"}>+</button>
+        </div>
+      </div>`;
+  }
+  return `
+    <div class="pf"><span>Day</span>
+      <select onchange="handleCalendarPanelDay(this.value)">
+        ${placed ? "" : `<option value="" selected disabled>Not on the calendar yet: choose a day</option>`}
+        ${dayOptions}
+      </select></div>
+    <div class="pf"><span>Time of day</span><div class="stage-pick slot-pick">${slotButtons}</div></div>
+    ${length}
+    ${placed ? `<button type="button" class="panel-secondary" onclick="handleCalendarPanelUnplace()">${boardIconSvg("i-x")}Back to Building blocks</button>` : ""}`;
+}
+
+function calendarPanelHtml(trip, idea) {
+  const placed = !!(idea.scheduled && idea.scheduled.date);
+  const dayPill = placed
+    ? `${parseLocalDate(idea.scheduled.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}${idea.scheduled.slot !== "lodging" ? ` · ${(CALENDAR_SLOTS.find((x) => x.key === idea.scheduled.slot) || {}).label || ""}` : ""}`
+    : "In Building blocks";
+  const f = (field) => `data-field="${field}" oninput="panelInput(this)" onchange="panelCommit(this)"`;
+  return `
+    <aside id="idea-panel" class="idea-panel ${panelJustOpened ? "is-entering" : ""}" role="dialog" aria-label="Calendar card details">
+      <div class="idea-panel-head">
+        ${HOME_WAVES_SVG}
+        <div class="idea-panel-row">
+          ${categoryTileHtml(idea.activityType, "is-big")}
+          <input class="idea-panel-title" type="text" maxlength="25" placeholder="Name this idea" value="${escapeHtml(idea.title)}" ${f("title")} aria-label="Title" />
+          <button type="button" class="close-x" aria-label="Close" onclick="closeIdeaPanel()">${boardIconSvg("i-x")}</button>
+        </div>
+        <div class="idea-panel-pills">
+          <span class="pill-sky">${dayPill}</span>
+          ${idea.region ? `<span class="pill-sky">${escapeHtml(idea.region)}</span>` : ""}
+        </div>
+      </div>
+      <div class="idea-panel-body">
+        <section class="pf-section is-first"><h4>On the calendar</h4>${calendarPanelPlacementHtml(trip, idea)}</section>
+        ${panelLogisticsHtml(trip, idea)}
+        <section class="pf-section"><h4>Details</h4>
+          <label class="pf">Address or meeting point
+            <input type="text" placeholder="Where you physically go: the pier, not the island" value="${escapeHtml(idea.location.placeName)}" data-field="placeName" onchange="panelCommit(this)" /></label>
+          <div class="pf-row">
+            <label class="pf">Time <small class="muted">(optional)</small><input type="time" value="${escapeHtml(idea.reservationTime)}" data-field="reservationTime" onchange="panelCommit(this)" /></label>
+            <span></span>
+          </div>
+          <label class="pf">Confirmation details<textarea placeholder="Confirmation #, phone number, pickup instructions…" ${f("confirmationInfo")}>${escapeHtml(idea.confirmationInfo)}</textarea></label>
+        </section>
+      </div>
+      <div class="idea-panel-foot">
+        <span class="muted small">Saves as you type</span>
+        <button type="button" class="panel-link" onclick="handleOpenIdeaOnBoard('${idea.id}')">Open full idea ${boardIconSvg("i-chevron")}</button>
+      </div>
+    </aside>`;
+}
+
+// Puts a card on a day and part of the day, by the calendar's usual
+// rules: a card that partly overlaps a different one bumps that one
+// back to Building blocks, while identical spots stack. Switching
+// between All day and a time slot resets the length to 1 (confirmed,
+// interaction 3). Returns false when it can't fit (a multi-day All day
+// bar moved too close to the end of the trip).
+function placeIdeaOnCalendar(tripId, ideaId, dayKey, slotKey) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(tripId).find((i) => i.id === ideaId);
+  if (!idea || !trip) return false;
+  const wasAllDay = idea.scheduled && idea.scheduled.date && idea.scheduled.slot === "allday";
+  let span = 1;
+  if (wasAllDay && slotKey === "allday") {
+    span = idea.scheduled.span || 1;
+    const range = scheduledDateRange(dayKey, span);
+    if (range[range.length - 1] > trip.endDate) span = 1;
+  }
+  if (slotKey === "allday") {
+    evictOverlappingAllDayIdeas(tripId, ideaId, scheduledDateRange(dayKey, span));
+  } else {
+    evictOverlappingRegularSlotIdeas(tripId, ideaId, dayKey, [REGULAR_SLOT_KEYS.indexOf(slotKey)]);
+  }
+  scheduleIdea(tripId, ideaId, { date: dayKey, slot: slotKey, span });
+  return true;
+}
+
+function handleCalendarPanelDay(dayKey) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === openIdeaId);
+  if (!idea || !dayKey) return;
+  const slot = idea.scheduled && idea.scheduled.date ? idea.scheduled.slot : "morning";
+  placeIdeaOnCalendar(trip.id, idea.id, dayKey, slot);
+  refreshIdeaPanel();
+  renderTabContent(trip);
+}
+
+function handleCalendarPanelSlot(slotKey) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === openIdeaId);
+  if (!idea || !idea.scheduled.date || idea.scheduled.slot === slotKey) return;
+  placeIdeaOnCalendar(trip.id, idea.id, idea.scheduled.date, slotKey);
+  refreshIdeaPanel();
+  renderTabContent(trip);
+}
+
+function handleCalendarPanelLength(change) {
+  const trip = getActiveTrip();
+  if (change > 0) handleExtendScheduled(trip.id, openIdeaId);
+  else handleShrinkScheduled(trip.id, openIdeaId);
+  refreshIdeaPanel();
+}
+
+function handleCalendarPanelUnplace() {
+  const trip = getActiveTrip();
+  unscheduleIdea(trip.id, openIdeaId);
+  refreshIdeaPanel();
+  renderTabContent(trip);
+}
+
 function calendarSidebarCardHtml(idea) {
   return `
-    <div class="calendar-sidebar-card"
-         draggable="true"
+    <div class="calendar-sidebar-card${openIdeaId === idea.id ? " is-open" : ""}"
+         draggable="true" title="${escapeHtml(idea.title)}"
          ondragstart="handleDragStart(event, '${idea.id}')"
-         ondragend="handleDragEnd(event)">
-      <span class="pill pill-activity">${activityTypeIconHtml(idea.activityType)}${escapeHtml(activityTypeLabel(idea.activityType))}</span>
+         ondragend="handleDragEnd(event)"
+         onclick="openCalendarCard(event, '${idea.id}')">
+      ${categoryTileHtml(idea.activityType, "is-small")}
       <div class="row-title">${escapeHtml(idea.title)}</div>
     </div>
   `;
@@ -3539,7 +3637,7 @@ function scheduledDateRange(startDateKey, spanDays) {
   return days;
 }
 
-function calendarWeekBlockHtml(week, trip, scheduledIdeas, itineraryIdeas, gaps, locations) {
+function calendarWeekBlockHtml(week, trip, scheduledIdeas, itineraryIdeas, gaps, locations, weekIndex) {
   const tripStart = parseLocalDate(trip.startDate);
   const tripEnd = parseLocalDate(trip.endDate);
   const inTrip = (date) => date >= tripStart && date <= tripEnd;
@@ -3589,7 +3687,7 @@ function calendarWeekBlockHtml(week, trip, scheduledIdeas, itineraryIdeas, gaps,
     + calendarNightTrackHtml(weekDayKeys, trip, gaps);
 
   return `
-    <div class="cal-week-block">
+    <div class="cal-week-block" id="cal-week-${weekIndex}" data-week="${weekIndex}">
       <div class="cal-grid">
         <div class="cal-corner" style="grid-row:1; grid-column:1;"></div>
         ${headerCells}
@@ -3753,7 +3851,7 @@ function calendarLocationRowHtml(week, trip, inTrip, locations) {
            onclick="handleOpenLocationRun(event, '${firstDay}', '${anchorKey}')"
            onkeydown="if (event.key === 'Enter' && event.target === this) handleOpenLocationRun(event, '${firstDay}', '${anchorKey}')">
         <span class="loc-left">
-          <span class="loc-name">${escapeHtml(run.name)}</span>
+          ${startsEarlier ? `<span class="seg-arrow" aria-hidden="true">‹</span>` : ""}<span class="loc-name">${escapeHtml(run.name)}${startsEarlier ? ` <span class="seg-cont">(continued)</span>` : ""}</span>
           <svg class="loc-edit-hint" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-edit"/></svg>
         </span>
         ${controls}
@@ -4180,13 +4278,13 @@ function calendarLodgingBarHtml(stay, trip, place, clipClasses, chipHtml) {
   // deal. See isStayBooked() for what counts.
   const booked = isStayBooked(idea);
   return `
-    <div class="cal-placed-card allday-bar lodging-bar${clipClasses}${booked ? "" : " not-booked"}"
+    <div class="cal-placed-card allday-bar lodging-bar${clipClasses}${booked ? "" : " not-booked"}${openIdeaId === idea.id ? " is-open" : ""}"
          style="grid-row:1; grid-column:${place.column};"
-         data-popover-anchor="${idea.id}"
+         data-popover-anchor="${idea.id}" title="${escapeHtml(idea.title)}"
          draggable="false"
-         onclick="handleOpenCalendarPopover(event, '${trip.id}', '${idea.id}', '${idea.id}')">
+         onclick="openCalendarCard(event, '${idea.id}')">
       <div class="placed-top-row">
-        <span class="placed-label"><span class="placed-title">${escapeHtml(idea.title)}</span></span>
+        <span class="placed-label">${place.startsEarlier ? `<span class="seg-arrow" aria-hidden="true">‹</span>` : ""}<span class="placed-title">${escapeHtml(idea.title)}${place.startsEarlier ? ` <span class="seg-cont">(continued)</span>` : ""}</span></span>
       </div>
       ${times.length ? `<div class="placed-time-row">${times.join(" &middot; ")}</div>` : ""}
       ${booked ? "" : `<span class="not-booked-tag">Not booked</span>`}
@@ -4535,42 +4633,27 @@ function calendarPlacedCardHtml(idea, trip, span, isLastSegment, isFirstSegment,
   const isInteractive = interactive === undefined ? true : interactive;
   const timeLabel = placedCardTimeLabel(idea, firstSegment, lastSegment);
 
-  const controlsVisible = isInteractive && lastSegment;
-  const canExtend = controlsVisible
-    ? (slotKey === "allday" ? canExtendAllDay(idea, parseLocalDate(trip.endDate)) : canExtendSlot(idea))
-    : false;
-  const canShrink = controlsVisible && span > 1;
-
-  const controls = controlsVisible
-    ? `
-      <div class="placed-controls">
-        <button type="button" draggable="false" class="shrink-btn" title="Shrink" ${canShrink ? "" : "disabled"}
-          onclick="event.stopPropagation(); handleShrinkScheduled('${trip.id}', '${idea.id}')">&minus;</button>
-        <button type="button" draggable="false" class="extend-btn" title="Extend" ${canExtend ? "" : "disabled"}
-          onclick="event.stopPropagation(); handleExtendScheduled('${trip.id}', '${idea.id}')">+</button>
-        <button type="button" draggable="false" class="remove-btn" title="Remove from calendar"
-          onclick="event.stopPropagation(); handleUnscheduleIdea('${trip.id}', '${idea.id}')">&times;</button>
-      </div>
-    `
-    : isMultiDayBar && !lastSegment
-      ? `<span class="allday-continues">&rarr;</span>`
-      : "";
-
+  // The redesign moved the old - / + / x buttons into the side panel
+  // (Length, and Back to Building blocks); step 4b adds stretching by
+  // the card's edge. A bar cut by the end of a week gets a squared-off
+  // end, and its next-week piece says so (round 2: "Rental car
+  // (continued)"), like Google, Apple and Outlook calendars.
   const dragAttrs = isInteractive
     ? `draggable="true" ondragstart="handleDragStart(event, '${idea.id}')" ondragend="handleDragEnd(event)"`
     : `draggable="false"`;
+  const segClasses = `${firstSegment ? "" : " seg-continued-start"}${lastSegment ? "" : " seg-continued-end"}`;
+  const fullTitle = `${idea.title}${timeLabel ? ` · ${formatTimeShort(timeLabel)}` : ""}`;
 
   return `
-    <div class="cal-placed-card${isMultiDayBar ? " allday-bar" : ""}${slotKey === "lodging" ? " lodging-bar" : ""}"
-         data-popover-anchor="${idea.id}"
+    <div class="cal-placed-card${isMultiDayBar ? " allday-bar" : ""}${slotKey === "lodging" ? " lodging-bar" : ""}${segClasses}${openIdeaId === idea.id ? " is-open" : ""}"
+         data-popover-anchor="${idea.id}" title="${escapeHtml(fullTitle)}"
          ${dragAttrs}
-         onclick="handleOpenCalendarPopover(event, '${trip.id}', '${idea.id}', '${idea.id}')">
+         onclick="openCalendarCard(event, '${idea.id}')">
       <div class="placed-top-row">
         <span class="placed-label">
-          ${activityTypeIconHtml(idea.activityType)}
-          <span class="placed-title">${escapeHtml(idea.title)}</span>
+          ${firstSegment ? categoryTileHtml(idea.activityType, "is-tiny") : `<span class="seg-arrow" aria-hidden="true">‹</span>`}
+          <span class="placed-title">${escapeHtml(idea.title)}${firstSegment ? "" : ` <span class="seg-cont">(continued)</span>`}</span>
         </span>
-        ${controls}
       </div>
       ${timeLabel ? `<div class="placed-time-row">${escapeHtml(formatTimeShort(timeLabel))}</div>` : ""}
     </div>
@@ -4590,10 +4673,10 @@ function calendarArrivalEchoHtml(idea, trip) {
   const anchorKey = `${idea.id}-echo`;
   return `
     <div class="cal-placed-card cal-arrival-echo" data-popover-anchor="${anchorKey}"
-         onclick="handleOpenCalendarPopover(event, '${trip.id}', '${idea.id}', '${anchorKey}')">
+         onclick="openCalendarCard(event, '${idea.id}')">
       <div class="placed-top-row">
         <span class="placed-label">
-          ${activityTypeIconHtml(idea.activityType)}
+          ${categoryTileHtml(idea.activityType, "is-tiny")}
           <span class="placed-title">Arrives: ${escapeHtml(idea.title)}</span>
         </span>
       </div>
@@ -4743,7 +4826,6 @@ function handleCalendarDrop(event, tripId, dayKey, slotKey) {
   // ignored outright, matching the confirmed mockup.
   if (wasPlaced && wasAllDay && !droppingOnAllDay) return;
 
-  let span = 1;
   if (wasPlaced && wasAllDay && droppingOnAllDay) {
     // Moving an existing All Day bar to a new start day keeps its
     // length, as long as the trip has enough days left from that point
@@ -4753,25 +4835,15 @@ function handleCalendarDrop(event, tripId, dayKey, slotKey) {
     const existingSpan = idea.scheduled.span || 1;
     const range = scheduledDateRange(dayKey, existingSpan);
     if (parseLocalDate(range[range.length - 1]) > parseLocalDate(trip.endDate)) return;
-    span = existingSpan;
   }
   // Any other case - a fresh sidebar card, a regular-slot placed card
   // being moved to a new slot/day, or a placed card being moved onto
-  // All Day - always starts fresh at span 1. Re-extend afterward if
-  // needed, matching the confirmed mockup.
-
-  // Landing on a slot that's already (partly) covered by a DIFFERENT
-  // idea evicts that idea back to the sidebar, unless its footprint is
-  // an exact match (two activities sharing one block on purpose). See
-  // the 2026-09-12 "evict on overlap" decision.
-  if (droppingOnAllDay) {
-    evictOverlappingAllDayIdeas(tripId, draggedIdeaId, scheduledDateRange(dayKey, span));
-  } else {
-    evictOverlappingRegularSlotIdeas(tripId, draggedIdeaId, dayKey, [REGULAR_SLOT_KEYS.indexOf(slotKey)]);
-  }
-
-  scheduleIdea(tripId, draggedIdeaId, { date: dayKey, slot: slotKey, span });
+  // All Day - always starts fresh at span 1. The overlap rules live in
+  // placeIdeaOnCalendar(), shared with the side panel's Day and Time
+  // of day controls.
+  placeIdeaOnCalendar(tripId, draggedIdeaId, dayKey, slotKey);
   renderTabContent(getActiveTrip());
+  if (openIdeaId === draggedIdeaId) refreshIdeaPanel();
 }
 
 function handleSidebarDragOver(event) {
