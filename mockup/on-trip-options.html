@@ -253,7 +253,7 @@ button, input, select { font: inherit; color: inherit; }
       <ol>
         <li><b>Day strip:</b> tap a day to switch. Today is outlined and past days are faded. It opens on today during the trip.</li>
         <li><b>Up next card</b> (today only): the next item that hasn't started yet. Shows the countdown, time, Directions, booking code and the key detail (Pier 2). Tap the card for the full sheet.</li>
-        <li><b>Directions</b> <span class="q">❓</span> opens Apple Maps on iPhone, or Google Maps where Apple Maps isn't available.</li>
+        <li><b>Directions</b> <span class="q">❓</span> opens Google Maps.</li>
         <li><b>Timeline items:</b> tap one for its sheet. Items whose time has passed fade, with no checkboxes.</li>
         <li><b>"Earlier today" fold:</b> on today, finished items tuck into a small "Earlier today · 1" row that expands on tap.</li>
         <li><b>Item sheet:</b> Directions, Call (only if the booking has a number), Copy code, the booking code in large type, then Change plans: time of day, exact time, move to another day.</li>
@@ -262,7 +262,7 @@ button, input, select { font: inherit; color: inherit; }
         <li><b>Tonight:</b> tap for the stay's sheet (Directions, Call, Copy code, check-in and check-out times). If nothing is booked, a red "No lodging tonight" row opens Add a stay.</li>
         <li><b>Next-day peek:</b> the first plan and "+ N more." Tap to jump to that day.</li>
         <li><b>Day map:</b> a button that opens the day's stops in order on a map (LUV-9). Never an always-on map.</li>
-        <li><b>Offline</b> <span class="q">❓</span>: everything above works with no signal, and edits sync when you're back online (already true of the data layer). Directions needs the Maps app, which can use offline maps.</li>
+        <li><b>Offline</b> <span class="q">❓</span>: everything above works with no signal, and edits sync when you're back online (already true of the data layer). Directions needs Google Maps, which can save offline maps ahead of time.</li>
       </ol></div>
   </div>
   <div class="divider">The three original options</div>
@@ -285,7 +285,7 @@ button, input, select { font: inherit; color: inherit; }
   <div class="shared"><h4>The same in all three</h4><ul>
     <li><b>Day strip</b> across the top. Today is outlined, past days are faded, and tapping a day jumps to it.</li>
     <li><b>Icon + text</b> for every item, with a time or time-of-day.</li>
-    <li><b>Tap an item</b> to open a sheet with Directions (opens Apple or Google Maps), Call, Copy code, the booking code in large type, and Edit: change the time of day, move it to another day, or remove it from the day.</li>
+    <li><b>Tap an item</b> to open a sheet with Directions (opens Google Maps), Call, Copy code, the booking code in large type, and Edit: change the time of day, move it to another day, or remove it from the day.</li>
     <li><b>+</b> adds to the day: type a quick title, or pick from Ideas not yet placed.</li>
     <li><b>Day map on demand:</b> a button, never an always-on map.</li>
     <li><b>Tonight's lodging</b>, or the No-lodging warning, at the bottom of the day.</li>
@@ -435,7 +435,7 @@ function Phone(scr) {
       if (a === "mapclose") q(".mapview").classList.remove("on");
       if (a === "earlier") { P.earlierOpen = !P.earlierOpen; P.scrollTo = q(".body").scrollTop; render(); }
       if (a === "fold") { P.foldOpen = !P.foldOpen; P.scrollTo = q(".body").scrollTop; render(); }
-      if (a === "nav") toast("Opens Apple Maps with directions");
+      if (a === "nav") toast("Opens Google Maps with directions");
       if (a === "night") openItem("night");
     });
     q(".sheet-bg").onclick = closeSheet;
@@ -484,7 +484,7 @@ function Phone(scr) {
     sh.querySelectorAll("[data-slot]").forEach((b) => b.onclick = () => { sh.querySelectorAll("[data-slot]").forEach((x) => x.classList.toggle("on", x === b)); });
     sh.querySelectorAll("[data-sa]").forEach((b) => b.onclick = () => {
       const a = b.dataset.sa;
-      if (a === "nav") toast("Opens Apple Maps with directions");
+      if (a === "nav") toast("Opens Google Maps with directions");
       if (a === "call") toast("Calls the number on the booking");
       if (a === "copy") toast("Booking code copied");
       if (a === "email") toast("Opens the email in Gmail or Mail");
