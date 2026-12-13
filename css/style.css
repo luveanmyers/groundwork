@@ -217,6 +217,23 @@ body {
 .app-header .header-left .brand-lockup svg {
   height: 18px;
 }
+/* Home's logo is the big one (Luvean, 2026-12-13: at 26px it got lost
+   on the page). Home is the only screen where the logo is an <h1>. */
+.app-header h1.brand-lockup svg {
+  height: 46px;
+}
+.app-header:has(h1.brand-lockup) {
+  align-items: center;
+  padding-top: 22px;
+  padding-bottom: 14px;
+  /* Line the logo up with Home's centered content (max 1180px wide)
+     instead of the window's edge. */
+  padding-left: max(16px, calc((100% - 1180px) / 2 + 16px));
+  padding-right: max(16px, calc((100% - 1180px) / 2 + 16px));
+}
+@media (max-width: 640px) {
+  .app-header h1.brand-lockup svg { height: 36px; }
+}
 
 .screen {
   flex: 1;
