@@ -160,7 +160,7 @@ body::before { /* film grain, used by direction A */
 .g-day { text-align: center; padding: 6px 0 4px; }
 .g-day .dn { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
 .g-day .dd { font-size: 20px; font-weight: 750; letter-spacing: -.02em; }
-.g-day.today .dd { color: #fff; background: var(--brand-grad); width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 17px; }
+.g-day.today .dd { color: #fff; background: var(--accent-mark, var(--brand-grad)); width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 17px; }
 .g-lab { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); display: flex; align-items: center; letter-spacing: .02em; }
 .g-cell { border-radius: 12px; background: var(--cell); border: 1px dashed var(--cell-border); }
 .loc { border-radius: 999px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12.5px; font-weight: 700; color: var(--loc-ink); background: var(--loc-bg); }
@@ -193,7 +193,7 @@ body::before { /* film grain, used by direction A */
 .days { display: flex; gap: 8px; margin: 16px -18px 0; padding: 0 18px 4px; overflow: hidden; }
 .days span { flex: none; width: 46px; padding: 8px 0; text-align: center; border-radius: 16px; font-size: 11px; font-weight: 700; color: var(--ink-soft); background: var(--chip-bg); border: 1px solid var(--chip-border); }
 .days span b { display: block; font-size: 17px; color: var(--ink); }
-.days span.on { background: var(--brand-grad); color: rgba(255,255,255,.85); border-color: transparent; box-shadow: var(--btn-shadow); }
+.days span.on { background: var(--accent-mark, var(--brand-grad)); color: rgba(255,255,255,.85); border-color: transparent; box-shadow: var(--btn-shadow); }
 .days span.on b { color: #fff; }
 .next { margin-top: 18px; padding: 18px; color: var(--hero-ink); background: var(--hero-bg); border: var(--hero-border); border-radius: calc(var(--radius) + 4px); box-shadow: var(--shadow-lift); overflow: hidden; position: relative; }
 .next .lab { font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
@@ -375,7 +375,12 @@ body[data-dir="d"] {
   /* Night to dawn (Luvean, 2026-12-13): B's midnight blue rising
      through violet and magenta into A's coral. One gradient ties the
      laptop's warm mood to the phone's darker, more readable blue. */
-  --brand-grad: linear-gradient(120deg, #1E2A6B 0%, #4B3A9C 32%, #B2407F 68%, #FF8E6E 100%);
+  /* Small elements (buttons, bars) get a plain two-color fade, not the
+     hero's full spectrum: too many hues crammed into a small shape reads
+     as busy (Luvean). Tiny marks like "today" use --accent-mark: mostly
+     midnight with just a hint of dawn. */
+  --brand-grad: linear-gradient(110deg, #26306F 0%, #E27E78 100%);
+  --accent-mark: linear-gradient(135deg, #26306F 55%, #6A4A8A 100%);
   --btn-shadow: 0 10px 22px -10px rgba(60,40,130,.6);
   --label-bg: #1A1420; --label-ink: #fff;
   --seg-bg: rgba(255,255,255,.55); --seg-on: #FFFFFF; --seg-shadow: 0 1px 4px rgba(120,50,90,.16);
@@ -456,7 +461,7 @@ body[data-dir="d"] .phone .scr::before { opacity: 0; }
 /* The phone keeps B's clean tokens but shares the night-to-dawn
    accent, weighted toward midnight so it stays easy to read. */
 body[data-dir="d"] .phone .scr {
-  --brand-grad: linear-gradient(135deg, #1E2A6B 0%, #4B3A9C 60%, #B2407F 100%);
+  --brand-grad: linear-gradient(110deg, #26306F 0%, #9A5F86 100%);
   --btn-shadow: 0 8px 18px -8px rgba(40,40,120,.6);
   --hero-bg:
     radial-gradient(320px 200px at 100% 100%, rgba(255,150,120,.5), transparent 70%),
@@ -798,7 +803,7 @@ body[data-dir="a"] .note-a, body[data-dir="b"] .note-b, body[data-dir="c"] .note
           <li><b>From B:</b> the structure, crisp white cards with stacked shadows, and bold tabular numbers. Dense screens stay fully legible.</li>
           <li><b>From C:</b> working surfaces (board columns, the calendar) are mostly-white glass, not pure white, and location bars are gradients, warmed to this palette.</li>
           <li><b>From A:</b> a softer version of the warm wash on the canvas, the night-to-dawn hero with layered 3D Highland ridges under B's route map, and gradient category icons.</li>
-          <li><b>Accent:</b> one night-to-dawn gradient, from B's midnight blue through violet and magenta into A's coral. Buttons, today, progress and the Home hero all use it.</li>
+          <li><b>Accent:</b> the full night-to-dawn spectrum lives only on the Home hero. Buttons and bars use a simple midnight-to-coral fade, and small marks like "today" are mostly midnight with a hint of dawn.</li>
           <li><b>Phone:</b> B's clean white style, with the same gradient weighted toward midnight so it stays readable. Dawn only touches a corner of the "up next" card.</li>
           <li><b>Motion:</b> cards lift on hover, then tilt and float with a warm shadow while you drag. They settle back flat when dropped.</li>
           <li><b>Still open:</b> canvas brightness, icon style beyond these stand-ins, and any layout changes.</li>
