@@ -137,10 +137,17 @@ h1, h2, h3 {
 }
 
 /* The warm wash sits behind the whole page and stays put while the
-   content scrolls over it. */
-body {
-  background: var(--canvas);
+   content scrolls over it. It's painted on <html>, not <body>: the body
+   is only one window tall, so a wash painted there ran out partway down
+   a long page and left a flat band below it. (iPhone Safari ignores
+   "fixed" and lets the wash scroll with the page, which looks fine.) */
+html {
+  background-color: var(--bg);
+  background-image: var(--canvas);
   background-attachment: fixed;
+}
+body {
+  background: transparent;
 }
 
 #app {
