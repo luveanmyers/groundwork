@@ -120,6 +120,10 @@ body[data-opt="2"] .block-list .chipcard { flex: none; width: 210px; }
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.85); overflow: hidden; white-space: nowrap; cursor: pointer; transition: transform .25s var(--spring); }
 .loc:hover { transform: translateY(-1px); }
 .loc .ico { width: 14px; height: 14px; }
+.loc.is-open { box-shadow: 0 0 0 2px rgba(200,95,160,.55), inset 0 0 0 1px rgba(255,255,255,.85); }
+.loc-empty { border-radius: 999px; border: 1.5px dashed rgba(200,95,160,.35); display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #B24C86; cursor: pointer; opacity: .65; transition: opacity .2s, background .2s, transform .25s var(--spring); }
+.loc-empty:hover { opacity: 1; background: rgba(255,255,255,.7); transform: translateY(-1px); }
 .loc.cont { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
 .loc.cut { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
 .lodge { border-radius: 10px; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; font-weight: 700; color: #fff; background: var(--lodge);
@@ -280,6 +284,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .stepper b { font-size: 15px; min-width: 110px; }
 .p-foot { padding: 14px 22px; border-top: 1px solid var(--hair); display: flex; gap: 8px; align-items: center; }
 .btn-soft { border: 0; background: #F4EEF2; border-radius: 999px; padding: 9px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+.btn-primary-sm { margin-left: auto; border: 0; cursor: pointer; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 999px; color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); }
+.stepper button:disabled { opacity: .35; cursor: default; }
 .btn-link { border: 0; background: none; color: #B24C86; font-weight: 700; font-size: 13px; cursor: pointer; margin-left: auto; }
 .auto-note { font-size: 12.5px; color: var(--ink-soft); background: #F7F2F6; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
 
@@ -420,7 +426,20 @@ const dow = (d) => DOW[new Date(2027, 6, d).getDay()];
 const WEEKS = [[4, 5, 6, 7, 8, 9, 10], [11, 12, 13, 14, 15, 16, 17], [18, 19, 20, 21, 22, 23, 24]];
 const inTrip = (d) => d >= 6 && d <= 18;
 
-const LOCS = [[6, 8, "Edinburgh"], [9, 10, "Glencoe"], [11, 12, "Fort William"], [13, 16, "Isle of Skye"], [17, 18, "Inverness"]];
+// One place name per day, exactly like the real trip.dayLocations map.
+// Bars are worked out from runs of the same name; they're never stored.
+const dayLoc = {};
+[[6, 8, "Edinburgh"], [9, 10, "Glencoe"], [11, 12, "Fort William"], [13, 16, "Isle of Skye"], [17, 18, "Inverness"]]
+  .forEach(([a, b, n]) => { for (let d = a; d <= b; d++) dayLoc[d] = n; });
+function locRuns() {
+  const runs = [];
+  TRIP.forEach((d) => {
+    const n = dayLoc[d]; if (!n) return;
+    const r = runs[runs.length - 1];
+    if (r && r[2] === n && r[1] === d - 1) r[1] = d; else runs.push([d, d, n]);
+  });
+  return runs;
+}
 
 let nextId = 50;
 const items = [
@@ -489,12 +508,15 @@ function gridHtml(days, colW) {
     h += `<div class="cell lodge-cell ${inTrip(d) && d < 18 ? "" : "off"}" data-day="${d}" data-slot="lodging" style="grid-row:8;grid-column:${colOf(d)}"></div>`;
   });
   // Location bars
-  LOCS.forEach(([a, b, name]) => {
+  // Empty Location cells: click to say where you'll be that day.
+  days.filter((d) => inTrip(d) && !dayLoc[d]).forEach((d) =>
+    h += `<div class="loc-empty" data-locday="${d}" style="grid-row:2;grid-column:${colOf(d)}">+ Place</div>`);
+  locRuns().forEach(([a, b, name]) => {
     const seg = days.filter((d) => d >= a && d <= b); if (!seg.length) return;
     const cls = `${seg[0] > a ? "cont" : ""} ${seg[seg.length - 1] < b ? "cut" : ""}`;
     // Notch where the Skye -> Inverness transport warning sits.
-    const notch = `${b === 16 && has(17) ? "notch-end" : ""} ${a === 17 && has(16) ? "notch-start" : ""}`;
-    h += `<div class="loc ${cls} ${notch}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in" title="${name}">${seg[0] > a ? `<span class="contarrow">‹</span>` : `<svg class="ico"><use href="#i-pin"/></svg>`}<span class="nm">${name}${seg[0] > a ? " (continued)" : ""}</span></span></div>`;
+    const notch = `${name === "Isle of Skye" && dayLoc[b + 1] === "Inverness" && has(b + 1) ? "notch-end" : ""} ${name === "Inverness" && dayLoc[a - 1] === "Isle of Skye" && has(a - 1) ? "notch-start" : ""}`;
+    h += `<div class="loc ${cls} ${notch}" data-locrun="${a}" style="grid-row:2;grid-column:${colOf(seg[0])} / span ${seg.length}"><span class="bar-in" title="${name}">${seg[0] > a ? `<span class="contarrow">‹</span>` : `<svg class="ico"><use href="#i-pin"/></svg>`}<span class="nm">${name}${seg[0] > a ? " (continued)" : ""}</span></span></div>`;
   });
   // No-lodging runs (computed live from the stays, never stored)
   // Each unbroken run of unbooked nights gets its own flag.
@@ -540,8 +562,12 @@ function gridHtml(days, colW) {
 function addWarn(container) {
   // Sits on the Location row, where one place ends and the next begins,
   // because the question is how you get from one to the other.
-  const cells = [...container.querySelectorAll('.cell[data-day="16"][data-slot="allday"], .cell[data-day="17"][data-slot="allday"]')];
+  const skyeEnd = locRuns().find((r) => r[2] === "Isle of Skye");
+  if (!skyeEnd) return;
+  const e1 = skyeEnd[1], e2 = e1 + 1;
+  const cells = [...container.querySelectorAll(`.cell[data-day="${e1}"][data-slot="allday"], .cell[data-day="${e2}"][data-slot="allday"]`)];
   const locRow = [...container.querySelectorAll(".loc.notch-end")][0];
+  if (!locRow) return;
   if (cells.length < 2) return;
   const g = cells[0].parentElement.getBoundingClientRect(), a = cells[0].getBoundingClientRect(), b = cells[1].getBoundingClientRect();
   const w = document.createElement("div"); w.className = "warn";
@@ -614,7 +640,7 @@ function renderStrip() {
     <div class="strip-days" style="${cols}">${TRIP.map((d) => `<div class="sd ${opt() === "2" && WEEKS[focusWeek].includes(d) ? "inweek" : ""}" data-jump="${d}">
       <div class="dn">${dow(d)}</div><div class="dd num">${d}</div><div class="dots">${dots(d)}</div>
       ${d < 18 ? `<div class="night ${nightHasStay(d) ? "" : "none"}" title="${nightHasStay(d) ? "Lodging booked" : "No lodging"}"></div>` : `<div class="night" style="background:transparent"></div>`}</div>`).join("")}</div>
-    <div class="strip-locs" style="${cols}">${LOCS.map(([a, b, n]) => `<div class="loc" style="grid-column:${a - 5} / span ${b - a + 1}"><svg class="ico"><use href="#i-pin"/></svg>${n}</div>`).join("")}</div>`;
+    <div class="strip-locs" style="${cols}">${locRuns().map(([a, b, n]) => `<div class="loc" style="grid-column:${a - 5} / span ${b - a + 1}"><svg class="ico"><use href="#i-pin"/></svg>${n}</div>`).join("")}</div>`;
   document.querySelectorAll("[data-jump]").forEach((el) => el.onclick = () => {
     const d = Number(el.dataset.jump);
     if (opt() === "4") {
@@ -693,7 +719,52 @@ function openStayPanel(i) {
   $("#pUnplace").onclick = () => { i.day = null; i.slot = null; i.span = 1; closePanel(); render(); };
   render();
 }
-function closePanel() { openId = null; $("#panel").classList.remove("on"); render(); }
+// Places: edit the name and which days it covers. Days are plain dates,
+// so giving a place a day takes that day from whatever was there.
+let openLoc = null;
+function openLocPanel(start, isNew) {
+  closePanelOnly();
+  const run = locRuns().find((r) => r[0] === start) || [start, start, ""];
+  let [a, b, name] = run;
+  openLoc = a;
+  const apply = (na, nb, nn) => {
+    for (let d = a; d <= b; d++) if (dayLoc[d] === name) delete dayLoc[d];
+    if (nn) for (let d = na; d <= nb; d++) dayLoc[d] = nn;
+    render(); if (nn) openLocPanel(na); else closePanel();
+  };
+  const days = b - a + 1;
+  $("#panel").innerHTML = `
+    <div class="p-head"><svg class="waves" viewBox="0 0 420 110" preserveAspectRatio="none"><path d="M0 62 C70 46 130 58 185 40 C240 24 295 47 350 35 C385 28 405 30 420 28 L420 110 L0 110Z" fill="rgba(255,255,255,.12)"/><path d="M0 82 C85 64 150 76 210 62 C265 49 320 66 370 57 C395 53 410 55 420 54 L420 110 L0 110Z" fill="rgba(255,255,255,.17)"/><path d="M0 99 C90 88 165 93 235 84 C290 78 350 84 420 80 L420 110 L0 110Z" fill="rgba(255,255,255,.24)"/></svg>
+      <div class="p-row"><div class="cat" style="background:var(--loc);color:#5A3596"><svg class="ico"><use href="#i-pin"/></svg></div>
+        <div class="p-title">${name || "Where will you be?"}</div><button class="close-x" id="pClose"><svg class="ico"><use href="#i-x"/></svg></button></div>
+      <div class="p-pills"><span>Location</span><span class="num">${fmtDay(a)}${b > a ? " – " + fmtDay(b) : ""}</span><span class="num">${days} day${days > 1 ? "s" : ""}</span></div></div>
+    <div class="p-body">
+      <label class="f">Place<input id="lName" value="${name}" placeholder="e.g. Isle of Skye"></label>
+      <h4>Days</h4>
+      <div class="f-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="f">First day<select id="lFrom">${TRIP.map((d) => `<option value="${d}" ${d === a ? "selected" : ""}>${fmtDay(d)} · Day ${tripDay(d)}</option>`).join("")}</select></label>
+        <label class="f">Last day<select id="lTo">${TRIP.filter((d) => d >= a).map((d) => `<option value="${d}" ${d === b ? "selected" : ""}>${fmtDay(d)} · Day ${tripDay(d)}</option>`).join("")}</select></label>
+      </div>
+      <div class="f"><span>Length</span><div class="stepper"><button id="lMinus" ${days < 2 ? "disabled" : ""}>−</button><b class="num">${days} day${days > 1 ? "s" : ""}</b><button id="lPlus" ${b >= 18 ? "disabled" : ""}>+</button></div></div>
+      <div class="auto-note" id="lNote">${dayLoc[b + 1] && b < 18 ? `Adding a day takes ${fmtDay(b + 1)} from ${dayLoc[b + 1]}.` : "Adding a day extends this place to the next day."}</div>
+    </div>
+    <div class="p-foot">${name ? `<button class="btn-soft" id="lClear" style="color:#C8243F">Clear this place</button>` : ""}<button class="btn-primary-sm" id="lSave">${isNew ? "Add place" : "Done"}</button></div>`;
+  $("#panel").classList.add("on");
+  $("#pClose").onclick = closePanel;
+  const nameNow = () => $("#lName").value.trim();
+  $("#lName").onchange = () => { if (!isNew && nameNow()) apply(a, b, nameNow()); };
+  $("#lFrom").onchange = (e) => { const na = Number(e.target.value); if (name || nameNow()) apply(na, Math.max(na, b), nameNow() || name); };
+  $("#lTo").onchange = (e) => { if (name || nameNow()) apply(a, Number(e.target.value), nameNow() || name); };
+  $("#lPlus").onclick = () => { if (name || nameNow()) apply(a, Math.min(18, b + 1), nameNow() || name); };
+  $("#lMinus").onclick = () => { if (days > 1) apply(a, b - 1, nameNow() || name); };
+  if ($("#lClear")) $("#lClear").onclick = () => apply(a, b, "");
+  $("#lSave").onclick = () => { if (nameNow()) apply(a, b, nameNow()); closePanel(); };
+  if (isNew) setTimeout(() => $("#lName").focus(), 350);
+  document.querySelectorAll(".loc").forEach((el) => el.classList.toggle("is-open", Number(el.dataset.locrun) === a));
+}
+function closePanelOnly() { openId = null; openLoc = null; $("#panel").classList.remove("on"); }
+function closePanel() {
+  openLoc = null; openId = null; $("#panel").classList.remove("on"); render(); }
 
 /* ---------------- Drag, drop, stretch ----------------
    Same feel as the Ideas board: a press becomes a drag after 6px, the
@@ -708,6 +779,11 @@ function wire() {
   }));
   document.querySelectorAll("[data-wk]").forEach((b) => b.onclick = () => { focusWeek += Number(b.dataset.wk); render(); });
   document.querySelectorAll("[data-wtab]").forEach((b) => b.onclick = () => jumpToWeek(Number(b.dataset.wtab)));
+  document.querySelectorAll("[data-locrun]").forEach((el) => el.onclick = () => {
+    const run = locRuns().find((r) => r[0] <= Number(el.dataset.locrun) && Number(el.dataset.locrun) <= r[1]); openLocPanel(run[0]);
+  });
+  document.querySelectorAll("[data-locday]").forEach((el) => el.onclick = () => openLocPanel(Number(el.dataset.locday), true));
+  if (openLoc) document.querySelectorAll(".loc").forEach((el) => el.classList.toggle("is-open", Number(el.dataset.locrun) === openLoc));
   markWeekTab();
 }
 function hitCell(x, y) {
