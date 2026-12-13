@@ -636,6 +636,16 @@ function deleteIdea(tripId, ideaId) {
   remote("deleteItem", tripId, "ideas", ideaId);
 }
 
+// Puts back a card that was just deleted (the Undo in the board's
+// toast), exactly as it was: same id, fields and calendar spot.
+function restoreIdea(tripId, idea) {
+  const state = loadState();
+  if (!state.ideas[tripId]) state.ideas[tripId] = [];
+  if (state.ideas[tripId].some((i) => i.id === idea.id)) return;
+  state.ideas[tripId].push(idea);
+  remote("setItem", tripId, "ideas", idea);
+}
+
 // Dedicated setter for the scheduled sub-object - same reasoning as
 // setIdeaLocation() above: always pass the full { date, slot, span }
 // triple rather than a partial update through updateIdea(), so dragging
