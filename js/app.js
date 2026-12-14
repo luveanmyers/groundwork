@@ -1125,6 +1125,9 @@ function openTrip(tripId, tab) {
   openIdeaId = null;
   openPlaceDay = null;
   placeDraft = null;
+  phoneDay = null;
+  phonePlacingId = null;
+  phoneSheet = null;
   isFilterOpen = false;
   isAddSheetOpen = false;
   isMenuOpen = false;
@@ -1424,6 +1427,8 @@ function showTab(tab) {
     openIdeaId = null;
     openPlaceDay = null;
     placeDraft = null;
+    phonePlacingId = null;
+    phoneSheet = null;
     isFilterOpen = false;
     isAddSheetOpen = false;
   }
@@ -2355,6 +2360,8 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || currentScreen !== "trip") return;
   if (currentTab === "itinerary") {
     if (isCalendarPopoverOpen()) handleCloseCalendarPopover();
+    else if (phoneSheet) closePhoneBlocks();
+    else if (phonePlacingId) cancelPhonePlacing();
     else if (openIdeaId || openPlaceDay) closeIdeaPanel();
     return;
   }
@@ -3173,6 +3180,19 @@ function itineraryTabHtml(trip) {
     ? gaps.lodgingItems.find((item) => item.kind === "group" && item.key === openFlagKey)
     : null;
 
+  const popovers = `
+      ${openTransportGap ? transportGapPopoverHtml(trip, openTransportGap) : ""}
+      ${openGapRun ? lodgingGapPopoverHtml(trip, openGapRun, gaps) : ""}
+      ${openStayGroup ? stayGroupPopoverHtml(trip, openStayGroup) : ""}
+      <datalist id="location-suggestions">
+        ${locationSuggestions(trip.id, dayLocations).map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
+      </datalist>`;
+
+  // At phone width, one day at a time (LUV-55).
+  if (isPhoneCalendar()) {
+    return phoneDayHtml(trip, { scheduledIdeas, outsideIdeas, unscheduledIdeas, itineraryIdeas, gaps, dayLocations, popovers });
+  }
+
   return `
     <div class="calendar-layout">
       <div class="calendar-sidebar">
@@ -3192,12 +3212,7 @@ function itineraryTabHtml(trip) {
           ${weeks.map((week, w) => calendarWeekBlockHtml(week, trip, scheduledIdeas, itineraryIdeas, gaps, locations, w)).join("")}
         </div>
       </div>
-      ${openTransportGap ? transportGapPopoverHtml(trip, openTransportGap) : ""}
-      ${openGapRun ? lodgingGapPopoverHtml(trip, openGapRun, gaps) : ""}
-      ${openStayGroup ? stayGroupPopoverHtml(trip, openStayGroup) : ""}
-      <datalist id="location-suggestions">
-        ${locationSuggestions(trip.id, dayLocations).map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
-      </datalist>
+      ${popovers}
     </div>
   `;
 }
@@ -3273,6 +3288,375 @@ function positionCalendarPopover() {
     pop.style.top = top + "px";
     pop.style.left = left + "px";
   });
+}
+
+/* ---- The phone calendar: one day at a time (LUV-55) ---- */
+// At phone width (640px and under, the width the app already uses for
+// phone layouts), seven columns can't fit, so the Itinerary tab shows
+// one day: a day strip, the day's place, All day, the parts of the day
+// stacked down the screen, and tonight's stay at the bottom. Building
+// blocks live in a bar you tap, and you place a card by tapping where
+// it goes, because a drag fights scrolling on a phone. Moving and
+// resizing happen in the side panel, which is already full screen on
+// a phone. Confirmed with Luvean 2026-12-13 (mockup/phone-calendar-
+// mockup.html). Nothing about how trips are saved changes: it's the
+// same data, drawn a day at a time.
+const PHONE_CALENDAR_QUERY = window.matchMedia("(max-width: 640px)");
+function isPhoneCalendar() {
+  return PHONE_CALENDAR_QUERY.matches;
+}
+// Turning a phone sideways (or resizing a window) across 640px swaps
+// between the week calendar and the day view.
+PHONE_CALENDAR_QUERY.addEventListener("change", () => {
+  phonePlacingId = null;
+  phoneSheet = null;
+  if (currentScreen === "trip" && currentTab === "itinerary") renderTabContent(getActiveTrip());
+});
+
+// Which day the phone shows. Kept while the app is open, so coming back
+// to the tab returns to the day you were on (Luvean's call); a fresh
+// visit starts on Day 1. Cleared when another trip opens.
+let phoneDay = null;
+// The card being placed (the banner is showing), and the Building
+// blocks sheet: null, or { slot } when it was opened from an empty
+// spot ("+ Add"), so a tapped card goes straight there.
+let phonePlacingId = null;
+let phoneSheet = null;
+
+function phoneDayKey(trip) {
+  if (!phoneDay || phoneDay < trip.startDate || phoneDay > trip.endDate) phoneDay = trip.startDate;
+  return phoneDay;
+}
+
+function phoneDayHtml(trip, cal) {
+  const day = phoneDayKey(trip);
+  const days = scheduledDateRange(trip.startDate, daysBetweenDates(trip.startDate, trip.endDate) + 1);
+  const index = days.indexOf(day);
+  const placing = phonePlacingId && cal.itineraryIdeas.find((i) => i.id === phonePlacingId);
+  if (phonePlacingId && !placing) phonePlacingId = null; // placed or removed meanwhile
+  const placingStay = placing && placing.activityType === "lodging";
+  const noBed = (night) => cal.gaps.lodgingRuns.some((run) => run.start <= night && night < run.end);
+
+  const strip = days.map((d) => `
+    <button type="button" class="pd-day${d === day ? " on" : ""}" onclick="phoneGoToDay('${d}')"
+            aria-label="${escapeHtml(parseLocalDate(d).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}${d < trip.endDate && noBed(d) ? ", no lodging" : ""}">
+      ${parseLocalDate(d).toLocaleDateString(undefined, { weekday: "short" })}<b>${parseLocalDate(d).getDate()}</b>
+      ${d < trip.endDate && noBed(d) ? `<span class="dot" aria-hidden="true"></span>` : ""}
+    </button>`).join("");
+
+  // Where you'll be. On a day the place changes, where you wake up and
+  // where you sleep both show, with any transport warning beside them.
+  const here = cal.dayLocations[day];
+  const prevDay = index > 0 ? days[index - 1] : null;
+  const prev = prevDay ? cal.dayLocations[prevDay] : null;
+  const pill = (name, d) => name
+    ? `<button type="button" class="pd-pill" onclick="openPlacePanel(event, '${d}', false)">${boardIconSvg("i-pin")}${escapeHtml(name)}</button>`
+    : `<button type="button" class="pd-pill add" onclick="openPlacePanel(event, '${d}', true)">+ Place</button>`;
+  const changes = here && prev && locationKey(prev) !== locationKey(here);
+  const warnings = cal.gaps.transport.filter((g) => g.day === day).map((g) => transportChipHtml(trip, g)).join("");
+  const placeLine = `${changes ? `${pill(prev, prevDay)}<span class="pd-arrow" aria-hidden="true">→</span>` : ""}${pill(here, day)}${warnings}`;
+
+  // All day: every All day bar covering this day.
+  const allDay = cal.scheduledIdeas.filter((i) => i.scheduled.slot === "allday" &&
+    placedDayKeys(i).includes(day));
+  const allDayHtml = allDay.length
+    ? allDay.map((i) => {
+        const span = i.scheduled.span || 1;
+        const n = daysBetweenDates(i.scheduled.date, day) + 1;
+        return phoneCardHtml(i, span > 1 ? `Day ${n} of ${span}` : "All day", "allday", placing);
+      }).join("")
+    : phoneSlotHtml("allday", "+ Add an all-day plan", placing);
+
+  // The parts of the day: one grid row each. Cards in exactly the same
+  // spot share a cell (they stack), and a card lasting more than one
+  // part of the day spans those rows, like on the laptop.
+  const slotLabel = (key) => (CALENDAR_SLOTS.find((s) => s.key === key) || {}).label || "";
+  const groups = {};
+  cal.scheduledIdeas
+    .filter((i) => i.scheduled.date === day && REGULAR_SLOT_KEYS.includes(i.scheduled.slot))
+    .forEach((i) => {
+      const key = `${i.scheduled.slot}|${i.scheduled.span || 1}`;
+      (groups[key] = groups[key] || []).push(i);
+    });
+  const covered = new Set();
+  const cells = REGULAR_SLOT_KEYS.map((key, r) => `<div class="pd-label" style="grid-row:${r + 1}; grid-column:1;">${slotLabel(key)}</div>`);
+  Object.keys(groups).forEach((key) => {
+    const [slot, spanStr] = key.split("|");
+    const r = REGULAR_SLOT_KEYS.indexOf(slot);
+    const span = Math.min(parseInt(spanStr, 10), REGULAR_SLOT_KEYS.length - r);
+    for (let x = r; x < r + span; x++) covered.add(x);
+    const range = span > 1 ? `${slotLabel(slot)} – ${slotLabel(REGULAR_SLOT_KEYS[r + span - 1])}` : "";
+    cells.push(`
+      <div class="pd-cell" style="grid-row:${r + 1} / span ${span}; grid-column:2;">
+        ${groups[key].map((i) => {
+          const time = placedCardTimeLabel(i);
+          return phoneCardHtml(i, [time ? formatTimeShort(time) : "", range].filter(Boolean).join(" · "), span > 1 ? "span" : "", placing, slot);
+        }).join("")}
+      </div>`);
+  });
+  // Arrivals of flights and transport that left on an earlier day:
+  // shown in their part of the day, read-only, like the laptop's echo.
+  crossDayArrivalEchoes(cal.itineraryIdeas).filter((e) => e.date === day).forEach((e) => {
+    const r = REGULAR_SLOT_KEYS.indexOf(e.slot);
+    if (r === -1 || covered.has(r)) return;
+    covered.add(r);
+    cells.push(`
+      <div class="pd-cell" style="grid-row:${r + 1}; grid-column:2;">
+        <button type="button" class="pd-card" onclick="openCalendarCard(event, '${e.idea.id}')">
+          ${categoryTileHtml(e.idea.activityType)}
+          <span class="pd-text"><span class="t">Arrives: ${escapeHtml(e.idea.title)}</span><span class="s">${escapeHtml(formatTimeShort(e.idea.arrivalTime))}</span></span>
+        </button>
+      </div>`);
+  });
+  REGULAR_SLOT_KEYS.forEach((key, r) => {
+    if (!covered.has(r)) cells.push(`<div class="pd-cell" style="grid-row:${r + 1}; grid-column:2;">${phoneSlotHtml(key, "+ Add", placing)}</div>`);
+  });
+
+  // Tonight. The last day of the trip has no night.
+  let night;
+  if (day === trip.endDate) {
+    night = `<div class="pd-lastday">Last day of the trip: no night here.</div>`;
+  } else {
+    const item = cal.gaps.lodgingItems.find((it) => {
+      const [inDay, outDay] = it.kind === "group" ? [it.checkIn, it.checkOut] : [it.stay.checkIn, it.stay.checkOut];
+      return inDay <= day && day < outDay;
+    });
+    const gap = cal.gaps.lodgingRuns.find((run) => run.start <= day && day < run.end);
+    if (item && item.kind === "stay") {
+      const s = item.stay;
+      const nights = daysBetweenDates(s.checkIn, s.checkOut);
+      const n = daysBetweenDates(s.checkIn, day) + 1;
+      const booked = isStayBooked(s.idea);
+      night = `
+        <button type="button" class="pd-night${openIdeaId === s.idea.id ? " is-open" : ""}" onclick="${placing ? "" : `openCalendarCard(event, '${s.idea.id}')`}">
+          ${categoryTileHtml("lodging")}
+          <span class="pd-text"><span class="t">${escapeHtml(s.idea.title)}</span><span class="s">Night ${n} of ${nights} · out ${shortDateLabel(s.checkOut)}</span></span>
+          ${booked ? "" : `<span class="not-booked-tag">Not booked</span>`}
+        </button>`;
+    } else if (item) {
+      const anchor = `${item.key}-phone`;
+      night = `
+        <button type="button" class="pd-night pick" data-popover-anchor="${anchor}" onclick="handleOpenFlag(event, '${item.key}', '${anchor}')">
+          ${flagIconHtml("i-stop")}
+          <span class="pd-text"><span class="t">Pick one</span><span class="s">${item.stays.length} stays ${item.bookedCount > 1 ? "booked" : "chosen"} for this night</span></span>
+        </button>`;
+    } else if (gap) {
+      const options = lodgingGapOptions(gap, cal.gaps);
+      const anchor = `gap-${gap.start}-phone`;
+      const action = placingStay
+        ? `handlePhonePlaceStay('${day}')`
+        : placing ? "" : `handleOpenFlag(event, 'gap-${gap.start}', '${anchor}')`;
+      night = `
+        <button type="button" class="pd-night none${placingStay ? " can" : ""}" data-popover-anchor="${anchor}" onclick="${action}">
+          ${flagIconHtml("i-stop")}
+          <span class="pd-text"><span class="t">${options.length ? "Pick one" : "No lodging tonight"}</span>
+            <span class="s">${placingStay ? `Tap to stay at ${escapeHtml(placing.title)} tonight` : options.length ? `${options.length} ${options.length === 1 ? "option" : "options"} in The Plan` : "Tap for options"}</span></span>
+        </button>`;
+    } else {
+      night = "";
+    }
+  }
+
+  const waiting = cal.unscheduledIdeas.length + cal.outsideIdeas.length;
+  return `
+    <div class="pd-view">
+      <div class="pd-strip" role="tablist" aria-label="Days">${strip}</div>
+      ${placing ? `
+        <div class="pd-placing" role="status">
+          ${categoryTileHtml(placing.activityType)}
+          <span>Tap where <b>${escapeHtml(placing.title)}</b> goes</span>
+          <button type="button" onclick="cancelPhonePlacing()">Cancel</button>
+        </div>` : ""}
+      <div class="pd-head">
+        <div>
+          <h2>Day ${index + 1}</h2>
+          <div class="sub">${parseLocalDate(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div>
+        </div>
+        <div class="step">
+          <button type="button" aria-label="Previous day" ${index > 0 ? `onclick="phoneGoToDay('${days[index - 1]}')"` : "disabled"}>‹</button>
+          <button type="button" aria-label="Next day" ${index < days.length - 1 ? `onclick="phoneGoToDay('${days[index + 1]}')"` : "disabled"}>›</button>
+        </div>
+      </div>
+      <div class="pd-place">${placeLine}</div>
+      <div class="pd-sec">All day</div>
+      <div class="pd-cell">${allDayHtml}</div>
+      <div class="pd-sec">Through the day</div>
+      <div class="pd-grid">${cells.join("")}</div>
+      ${night ? `<div class="pd-sec">Tonight</div>${night}` : ""}
+    </div>
+    ${placing ? "" : `<button type="button" class="pd-bar" onclick="openPhoneBlocks(null)">Building blocks <span>${waiting ? `${waiting} to place` : "None waiting"}</span></button>`}
+    ${phoneSheet ? phoneBlocksSheetHtml(trip, day, cal) : ""}
+    ${cal.popovers}
+  `;
+}
+
+// One card on the phone day. While another card is being placed, a
+// card in a part of the day lights up as a spot too (placing there
+// follows the usual overlap rules); otherwise a tap opens its panel.
+function phoneCardHtml(idea, sub, cls, placing, slot) {
+  const canTake = placing && placing.activityType !== "lodging" && slot && !isLockedOnCalendar(idea);
+  const action = canTake ? `handlePhonePlace('${slot}')` : placing ? "" : `openCalendarCard(event, '${idea.id}')`;
+  const locked = isLockedOnCalendar(idea);
+  return `
+    <button type="button" class="pd-card ${cls || ""}${canTake ? " can-over" : ""}${openIdeaId === idea.id ? " is-open" : ""}"
+            data-popover-anchor="${idea.id}" onclick="${action}"
+            title="${escapeHtml(idea.title)}${locked ? " · placed by its booked dates" : ""}">
+      ${categoryTileHtml(idea.activityType)}
+      <span class="pd-text"><span class="t">${escapeHtml(idea.title)}</span>${sub ? `<span class="s">${escapeHtml(sub)}</span>` : ""}</span>
+      ${locked ? boardIconSvg("i-pin", "pd-lock") : ""}
+    </button>`;
+}
+
+// An empty part of the day: "+ Add" opens Building blocks for this
+// spot, or, while placing, "Place here".
+function phoneSlotHtml(slot, text, placing) {
+  if (placing && placing.activityType === "lodging") return `<div class="pd-slot is-off">${text}</div>`;
+  return `<button type="button" class="pd-slot${placing ? " can" : ""}" onclick="${placing ? `handlePhonePlace('${slot}')` : `openPhoneBlocks('${slot}')`}">${placing ? "Place here" : text}</button>`;
+}
+
+function phoneBlocksSheetHtml(trip, day, cal) {
+  const slot = phoneSheet.slot;
+  const slotLabel = slot === "allday" ? "All day" : (CALENDAR_SLOTS.find((s) => s.key === slot) || {}).label;
+  const when = `${parseLocalDate(day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${slotLabel}`;
+  // From an empty spot, only cards that can go in a part of the day.
+  const fits = (i) => !slot || !AUTO_SCHEDULE_TYPES.includes(i.activityType);
+  const sub = (i) => i.activityType === "lodging" ? "Goes on a night"
+    : AUTO_SCHEDULE_TYPES.includes(i.activityType) ? "Placed by its departure date" : "";
+  const row = (i, extra) => `
+    <div class="pd-row">
+      <button type="button" class="pd-card" onclick="handlePhoneSheetCard('${i.id}')">
+        ${categoryTileHtml(i.activityType)}
+        <span class="pd-text"><span class="t">${escapeHtml(i.title)}</span>${extra || sub(i) ? `<span class="s">${escapeHtml(extra || sub(i))}</span>` : ""}</span>
+      </button>
+      ${slot ? "" : `<button type="button" class="pd-details" onclick="handlePhoneDetails(event, '${i.id}')">Details</button>`}
+    </div>`;
+  const waiting = cal.unscheduledIdeas.filter(fits);
+  const outside = cal.outsideIdeas.filter(fits);
+  return `
+    <div class="pd-sheet-back" onclick="closePhoneBlocks()"></div>
+    <div class="pd-sheet" role="dialog" aria-label="Building blocks">
+      <div class="pd-grab" aria-hidden="true"></div>
+      <h3>${slot ? `Add to ${escapeHtml(when)}` : "Building blocks"}</h3>
+      <p class="pd-hint">${slot ? "Tap a card to put it here." : "Cards in The Itinerary without a day yet. Tap one, then tap where it goes."}</p>
+      ${waiting.map((i) => row(i)).join("") || `<p class="pd-hint">Nothing waiting to be placed.</p>`}
+      ${outside.length ? `<div class="pd-group">Outside the trip dates</div>${outside.map((i) => row(i, `Saved on ${outsidePlacementLabel(i).replace("&middot;", "·")}`)).join("")}` : ""}
+    </div>`;
+}
+
+function phoneGoToDay(day) {
+  phoneDay = day;
+  closeOpenCalendarPopovers();
+  renderTabContent(getActiveTrip());
+  window.scrollTo(0, 0);
+  const on = document.querySelector(".pd-day.on");
+  if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+}
+
+function closeOpenCalendarPopovers() {
+  openCalendarPopoverIdeaId = null;
+  openCalendarPopoverAnchorKey = null;
+  openTransportGapKey = null;
+  openFlagKey = null;
+}
+
+function openPhoneBlocks(slot) {
+  closeOpenCalendarPopovers();
+  phoneSheet = { slot };
+  renderTabContent(getActiveTrip());
+}
+
+function closePhoneBlocks() {
+  phoneSheet = null;
+  renderTabContent(getActiveTrip());
+}
+
+function handlePhoneDetails(event, ideaId) {
+  phoneSheet = null;
+  openCalendarCard(event, ideaId);
+}
+
+// A card tapped in the Building blocks sheet: straight into the spot
+// the sheet was opened from, or start placing it. Flights and timed
+// transport place themselves from their own dates, so they open their
+// panel instead (same rule as dropping one on the laptop).
+function handlePhoneSheetCard(ideaId) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea) return;
+  const slot = phoneSheet && phoneSheet.slot;
+  phoneSheet = null;
+  if (idea.activityType !== "lodging" && AUTO_SCHEDULE_TYPES.includes(idea.activityType)) {
+    showToast("Flights and transport go on the calendar from their departure date and time. Add them here.");
+    openCalendarCard(null, ideaId);
+    return;
+  }
+  if (slot) {
+    phonePlace(trip, idea, slot);
+    return;
+  }
+  phonePlacingId = ideaId;
+  renderTabContent(trip);
+  window.scrollTo(0, 0);
+}
+
+function cancelPhonePlacing() {
+  phonePlacingId = null;
+  renderTabContent(getActiveTrip());
+}
+
+function handlePhonePlace(slot) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === phonePlacingId);
+  phonePlacingId = null;
+  if (idea) phonePlace(trip, idea, slot);
+  else renderTabContent(trip);
+}
+
+// Places a card on the day shown, by the calendar's usual rules
+// (placeIdeaOnCalendar: a partial overlap bumps the other card back to
+// Building blocks, an identical spot stacks). The toast says where it
+// went, names anything bumped, and offers Undo.
+function phonePlace(trip, idea, slot) {
+  const day = phoneDayKey(trip);
+  const before = getIdeas(trip.id)
+    .filter((i) => columnKeyForIdea(i) === "itinerary")
+    .map((i) => ({ id: i.id, title: i.title, scheduled: i.scheduled && i.scheduled.date ? { ...i.scheduled } : null }));
+  if (!placeIdeaOnCalendar(trip.id, idea.id, day, slot)) {
+    showToast("That doesn't fit before the trip ends.");
+    renderTabContent(trip);
+    return;
+  }
+  const after = getIdeas(trip.id);
+  const bumped = before.filter((b) => b.scheduled && b.id !== idea.id && !(after.find((i) => i.id === b.id) || {}).scheduled?.date);
+  const slotLabel = slot === "allday" ? "All day" : (CALENDAR_SLOTS.find((s) => s.key === slot) || {}).label;
+  const msg = `Placed on ${shortDateLabel(day)} · ${slotLabel}.${bumped.length ? ` ${bumped.map((b) => b.title).join(", ")} went back to Building blocks.` : ""}`;
+  renderTabContent(trip);
+  showToast(msg, {
+    label: "Undo",
+    run: () => {
+      // Put every card that moved back where it was.
+      [{ id: idea.id, scheduled: before.find((b) => b.id === idea.id).scheduled }, ...bumped].forEach((b) => {
+        if (b.scheduled) scheduleIdea(trip.id, b.id, b.scheduled);
+        else unscheduleIdea(trip.id, b.id);
+      });
+      renderTabContent(getActiveTrip());
+    }
+  });
+}
+
+// A Lodging card placed on a night with no bed: one night, like
+// dropping an undated Lodging card on the laptop.
+function handlePhonePlaceStay(day) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === phonePlacingId);
+  phonePlacingId = null;
+  if (!idea) { renderTabContent(trip); return; }
+  const checkOut = addDays(day, 1);
+  const problem = stayEditProblem(trip, idea.id, day, checkOut);
+  if (problem) { showToast(problem); renderTabContent(trip); return; }
+  saveStayDates(trip, idea.id, day, checkOut);
+  renderTabContent(trip);
+  showToast(`${idea.title} is tonight's stay (1 night). Change its nights in its panel.`);
 }
 
 /* ---- Week tabs (LUV-22 redesign, step 4a) ---- */
@@ -3479,6 +3863,8 @@ function handleCalendarPanelDay(dayKey) {
   if (!idea || !dayKey) return;
   const slot = idea.scheduled && idea.scheduled.date ? idea.scheduled.slot : "morning";
   placeIdeaOnCalendar(trip.id, idea.id, dayKey, slot);
+  // On the phone's one-day view, follow the card to its new day.
+  if (isPhoneCalendar()) phoneDay = dayKey;
   refreshIdeaPanel();
   renderTabContent(trip);
 }
