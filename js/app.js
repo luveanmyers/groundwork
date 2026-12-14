@@ -366,7 +366,7 @@ function handleRemoteChange() {
   }
   // Don't redraw under a card that's being dragged or stretched (on the
   // board or the calendar); try again shortly.
-  if (boardDrag || calDrag || calStretch) {
+  if (boardDrag || calDrag || calStretch || stayStretch) {
     setTimeout(handleRemoteChange, 300);
     return;
   }
@@ -3367,15 +3367,12 @@ const CALENDAR_PANEL_SLOTS = ["allday", "morning", "midday", "afternoon", "eveni
 
 function calendarPanelPlacementHtml(trip, idea) {
   const slotLabel = (key) => (CALENDAR_SLOTS.find((x) => x.key === key) || {}).label || "";
-  // Flights and timed transport sit where their booked date and time
-  // say, and stays sit on their check-in/out dates: those move by
+  // Stays have their own controls (step 4b-2). Flights and timed
+  // transport sit where their booked date and time say: those move by
   // changing the dates below (confirmed, interaction 6).
-  const auto = AUTO_SCHEDULE_TYPES.includes(idea.activityType) && computeAutoSchedule(idea);
-  if (auto) {
-    const where = idea.activityType === "lodging"
-      ? "its check-in and check-out dates"
-      : "its departure date and time";
-    return `<div class="cal-panel-locked">${boardIconSvg("i-pin")}<span>Placed on the calendar by ${where}. Change them below to move it.</span></div>`;
+  if (idea.activityType === "lodging") return stayPanelHtml(trip, idea);
+  if (isLockedOnCalendar(idea)) {
+    return `<div class="cal-panel-locked">${boardIconSvg("i-pin")}<span>Placed on the calendar by its departure date and time. Change them below to move it.</span></div>`;
   }
   const placed = !!(idea.scheduled && idea.scheduled.date);
   const days = scheduledDateRange(trip.startDate, daysBetweenDates(trip.startDate, trip.endDate) + 1);
@@ -4259,8 +4256,10 @@ function calendarLodgingBarHtml(stay, trip, place, clipClasses, chipHtml) {
     <div class="cal-placed-card allday-bar lodging-bar${clipClasses}${booked ? "" : " not-booked"}${openIdeaId === idea.id ? " is-open" : ""}"
          style="grid-row:1; grid-column:${place.column};"
          data-popover-anchor="${idea.id}" title="${escapeHtml(idea.title)}"
-         draggable="false"
-         onclick="openCalendarCard(event, '${idea.id}')">
+         tabindex="0" role="button" onkeydown="calCardKey(event, '${idea.id}')"
+         onpointerdown="calPointerDown(event, '${idea.id}')">
+      ${place.startsEarlier ? "" : `<span class="stretch-handle stretch-left" title="Drag to change check-in" onpointerdown="calStayStretchDown(event, '${idea.id}', 'in')"></span>`}
+      ${place.continues ? "" : `<span class="stretch-handle stretch-right" title="Drag to change check-out" onpointerdown="calStayStretchDown(event, '${idea.id}', 'out')"></span>`}
       <div class="placed-top-row">
         <span class="placed-label">${place.startsEarlier ? `<span class="seg-arrow" aria-hidden="true">‹</span>` : ""}<span class="placed-title">${escapeHtml(idea.title)}${place.startsEarlier ? ` <span class="seg-cont">(continued)</span>` : ""}</span></span>
       </div>
@@ -4818,14 +4817,18 @@ function calendarTargetAt(x, y) {
   return null;
 }
 
+// Flights and timed transport sit where their booked date and time
+// say. Stays used to be the same, but they're edited on the calendar
+// since step 4b-2 (by rewriting their dates).
 function isLockedOnCalendar(idea) {
-  return AUTO_SCHEDULE_TYPES.includes(idea.activityType) && !!computeAutoSchedule(idea);
+  return (idea.activityType === "flight" || idea.activityType === "transport") && !!computeAutoSchedule(idea);
 }
 
 function calPointerDown(event, ideaId) {
   if (event.button > 0 || calDrag || calStretch) return;
   if (event.target.closest(".stretch-handle, button, a, input")) return;
-  calPress = { card: event.currentTarget, id: ideaId, x: event.clientX, y: event.clientY, touch: event.pointerType === "touch", holdTimer: null };
+  const under = calendarTargetAt(event.clientX, event.clientY);
+  calPress = { card: event.currentTarget, id: ideaId, x: event.clientX, y: event.clientY, touch: event.pointerType === "touch", holdTimer: null, day: under && under.kind === "cell" ? under.day : null };
   if (calPress.touch) {
     const press = calPress;
     press.holdTimer = setTimeout(() => { if (calPress === press) startCalDrag(); }, TOUCH_HOLD_MS);
@@ -4853,6 +4856,16 @@ function startCalDrag() {
     card, id: press.id, grabX: press.x - rect.left, grabY: press.y - rect.top, x: rect.left, y: rect.top,
     lastX: press.x, vx: 0, rot: 0, rotV: 0, scale: 1, scaleV: 0, dropping: false, target: null, home: rect
   };
+  // A stay keeps its number of nights, and the night you grabbed stays
+  // under the pointer. A Lodging card with no dates yet lands as one night.
+  if (idea.activityType === "lodging") {
+    document.body.classList.add("is-dragging-stay");
+    const dated = idea.checkInDate && idea.checkOutDate && idea.checkOutDate > idea.checkInDate;
+    calDrag.stay = {
+      nights: dated ? daysBetweenDates(idea.checkInDate, idea.checkOutDate) : 1,
+      offset: dated && press.day ? Math.max(0, daysBetweenDates(idea.checkInDate, press.day)) : 0
+    };
+  }
   requestAnimationFrame(calDragTick);
   startCalAutoScroll();
 }
@@ -4872,6 +4885,23 @@ function updateCalDragTarget() {
   const t = calendarTargetAt(calPointer.x, calPointer.y);
   document.querySelectorAll(".drop-hot").forEach((el) => el.classList.remove("drop-hot"));
   d.target = null;
+  if (d.stay) {
+    // Stays only go on the Lodging row (activities and stays don't land
+    // on each other's rows). The outline shows the nights it'd cover,
+    // in red when it can't go there.
+    document.querySelectorAll(".stretch-preview, .stretch-preview-bad").forEach((el) => el.classList.remove("stretch-preview", "stretch-preview-bad"));
+    if (t && t.kind === "cell" && t.slot === "lodging") {
+      const trip = getActiveTrip();
+      const checkIn = addDays(t.day, -d.stay.offset);
+      const checkOut = addDays(checkIn, d.stay.nights);
+      const problem = stayEditProblem(trip, d.id, checkIn, checkOut);
+      showStayPreview(checkIn, checkOut, !problem);
+      const first = document.querySelector(`.cal-cell[data-slot="lodging"][data-day="${checkIn}"]`) || t.el;
+      d.target = { kind: "stay", el: first, checkIn, checkOut, problem };
+    }
+    springWeekTab(t && t.kind === "tab" ? t : null);
+    return;
+  }
   if (t && t.kind === "cell" && t.slot !== "lodging") { t.el.classList.add("drop-hot"); d.target = t; }
   if (t && t.kind === "sidebar") { t.el.classList.add("drop-hot"); d.target = t; }
   springWeekTab(t && t.kind === "tab" ? t : null);
@@ -4896,7 +4926,12 @@ function springWeekTab(t) {
 function endCalDrag() {
   const d = calDrag;
   springWeekTab(null);
-  // Settle into the cell it's dropping into, or float back home.
+  // Settle into the cell it's dropping into, or float back home (a stay
+  // that can't go where it was dropped floats back too).
+  if (d.target && d.target.kind === "stay" && d.target.problem) {
+    showToast(d.target.problem);
+    d.target = null;
+  }
   const r = d.target ? d.target.el.getBoundingClientRect() : d.home;
   d.toX = r.left + (d.target && d.target.kind === "cell" ? 2 : 0);
   d.toY = r.top + (d.target && d.target.kind === "cell" ? 2 : 0);
@@ -4907,8 +4942,8 @@ function finishCalDrag() {
   const d = calDrag;
   calDrag = null;
   stopCalAutoScroll();
-  document.body.classList.remove("is-dragging-card");
-  document.querySelectorAll(".drop-hot").forEach((el) => el.classList.remove("drop-hot"));
+  document.body.classList.remove("is-dragging-card", "is-dragging-stay");
+  document.querySelectorAll(".drop-hot, .stretch-preview, .stretch-preview-bad").forEach((el) => el.classList.remove("drop-hot", "stretch-preview", "stretch-preview-bad"));
   d.card.remove();
   const trip = getActiveTrip();
   if (d.target) calendarDrop(trip, d.id, d.target);
@@ -4920,6 +4955,10 @@ function finishCalDrag() {
 function calendarDrop(trip, ideaId, target) {
   const idea = getIdeas(trip.id).find((i) => i.id === ideaId);
   if (!idea) return;
+  if (target.kind === "stay") {
+    saveStayDates(trip, ideaId, target.checkIn, target.checkOut);
+    return;
+  }
   if (target.kind === "sidebar") {
     if (idea.scheduled && idea.scheduled.date) unscheduleIdea(trip.id, ideaId);
     return;
@@ -4927,9 +4966,7 @@ function calendarDrop(trip, ideaId, target) {
   // Flights, transport and stays go where their dates say, so a drop
   // can't place them; say what will.
   if (AUTO_SCHEDULE_TYPES.includes(idea.activityType)) {
-    showToast(idea.activityType === "lodging"
-      ? "Stays go on the calendar from their check-in and check-out dates. Click the card to add them."
-      : "Flights and transport go on the calendar from their departure date and time. Click the card to add them.");
+    showToast("Flights and transport go on the calendar from their departure date and time. Click the card to add them.");
     return;
   }
   placeIdeaOnCalendar(trip.id, ideaId, target.day, target.slot);
@@ -5038,9 +5075,10 @@ function calAutoScrollTick() {
     if (calPointer.x < b.left + 40) dx = -12; else if (calPointer.x > b.right - 40) dx = 12;
     if (dx) wrap.scrollLeft += dx;
   }
-  if (dy || calDrag || calStretch) {
+  if (dy || calDrag || calStretch || stayStretch) {
     if (calDrag && !calDrag.dropping) updateCalDragTarget();
     else if (calStretch) updateCalStretch();
+    else if (stayStretch) updateStayStretch();
   }
   requestAnimationFrame(calAutoScrollTick);
 }
@@ -5060,10 +5098,12 @@ document.addEventListener("pointermove", (event) => {
     updateCalDragTarget();
   }
   if (calStretch) updateCalStretch();
+  if (stayStretch) updateStayStretch();
 });
 
 document.addEventListener("pointerup", () => {
   if (calStretch) return endCalStretch();
+  if (stayStretch) return endStayStretch();
   if (calDrag) { if (!calDrag.dropping) endCalDrag(); return; }
   if (calPress) {
     clearTimeout(calPress.holdTimer);
@@ -5076,12 +5116,150 @@ document.addEventListener("pointerup", () => {
 document.addEventListener("pointercancel", () => {
   if (calPress) { clearTimeout(calPress.holdTimer); calPress = null; }
   if (calStretch) endCalStretch();
+  if (stayStretch) endStayStretch();
   if (calDrag && !calDrag.dropping) endCalDrag();
 });
 
 document.addEventListener("touchmove", (event) => {
-  if (calDrag || calStretch) event.preventDefault();
+  if (calDrag || calStretch || stayStretch) event.preventDefault();
 }, { passive: false });
+
+/* ---- Editable stays (LUV-22 redesign, step 4b-2) ----
+   Reverses the old "the Lodging row is hands-off" rule (Luvean, round 2:
+   stays should work "like the activities so I can edit the cards and
+   days as necessary"). The dates stay the only thing saved: every edit
+   here rewrites the stay's checkInDate / checkOutDate, and the calendar
+   draws it from those, as before.
+   - drag a stay along the Lodging row: it keeps its number of nights.
+   - stretch either end: the left edge moves check-in, the right edge
+     moves check-out.
+   - drop an undated Lodging card from Building blocks onto a night.
+   - a drag or stretch can't run past the trip's dates or land on
+     another stay (or "Pick one" box). Choosing between overlapping
+     stays still works as before: that's done with their dates. */
+
+// Why a stay can't go on these dates, or null when it can. `ideaId` is
+// the stay being moved (it doesn't clash with itself).
+function stayEditProblem(trip, ideaId, checkIn, checkOut) {
+  if (checkOut <= checkIn) return "A stay needs at least one night.";
+  if (checkIn < trip.startDate) return "That's before the trip starts.";
+  if (checkOut > trip.endDate) return "That runs past the end of the trip.";
+  const itinerary = getIdeas(trip.id).filter((i) => columnKeyForIdea(i) === "itinerary" && i.scheduled && i.scheduled.date);
+  const { items } = lodgingRowItems(calendarStays(itinerary));
+  for (const item of items) {
+    if (item.kind === "stay") {
+      if (item.stay.idea.id === ideaId) continue;
+      if (checkIn < item.stay.checkOut && item.stay.checkIn < checkOut) return `That overlaps ${item.stay.idea.title}.`;
+    } else {
+      if (item.stays.some((s) => s.idea.id === ideaId)) continue;
+      if (checkIn < item.checkOut && item.checkIn < checkOut) return "That overlaps stays you're choosing between.";
+    }
+  }
+  return null;
+}
+
+// "2027-07-12" plus n days (n can be negative), as a "YYYY-MM-DD" key.
+function addDays(dateKey, n) {
+  const d = parseLocalDate(dateKey);
+  d.setDate(d.getDate() + n);
+  return isoDateKey(d);
+}
+
+// Outlines the Lodging cells a stay would cover, in red when it can't go there.
+function showStayPreview(checkIn, checkOut, ok) {
+  document.querySelectorAll(".stretch-preview, .stretch-preview-bad").forEach((el) => el.classList.remove("stretch-preview", "stretch-preview-bad"));
+  scheduledDateRange(checkIn, daysBetweenDates(checkIn, checkOut) + 1).forEach((day) => {
+    document.querySelectorAll(`.cal-cell[data-slot="lodging"][data-day="${day}"]`).forEach((el) => el.classList.add(ok ? "stretch-preview" : "stretch-preview-bad"));
+  });
+}
+
+function saveStayDates(trip, ideaId, checkIn, checkOut) {
+  updateIdea(trip.id, ideaId, { checkInDate: checkIn, checkOutDate: checkOut });
+}
+
+/* Stretching a stay's ends */
+let stayStretch = null;
+
+function calStayStretchDown(event, ideaId, end) {
+  event.stopPropagation();
+  event.preventDefault();
+  const trip = getActiveTrip();
+  const idea = trip && getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea || !idea.checkInDate || !idea.checkOutDate) return;
+  stayStretch = { id: ideaId, end, checkIn: idea.checkInDate, checkOut: idea.checkOutDate, problem: null, changed: false };
+  calPointer = { x: event.clientX, y: event.clientY };
+  document.body.classList.add("is-stretching-x", "is-dragging-stay");
+  const bar = event.target.closest(".cal-placed-card");
+  if (bar) bar.classList.add("is-stretching");
+  showStayPreview(stayStretch.checkIn, stayStretch.checkOut, true);
+  startCalAutoScroll();
+}
+
+function updateStayStretch() {
+  const s = stayStretch;
+  const trip = getActiveTrip();
+  const t = calendarTargetAt(calPointer.x, calPointer.y);
+  if (t && t.kind === "cell") {
+    const idea = getIdeas(trip.id).find((i) => i.id === s.id);
+    let checkIn = idea.checkInDate;
+    let checkOut = idea.checkOutDate;
+    // The left edge moves check-in (check-out stays put); the right edge
+    // moves check-out. At least one night either way.
+    if (s.end === "in") checkIn = t.day < checkOut ? t.day : addDays(checkOut, -1);
+    else checkOut = t.day > checkIn ? t.day : addDays(checkIn, 1);
+    s.checkIn = checkIn;
+    s.checkOut = checkOut;
+    s.problem = stayEditProblem(trip, s.id, checkIn, checkOut);
+    s.changed = checkIn !== idea.checkInDate || checkOut !== idea.checkOutDate;
+  }
+  showStayPreview(s.checkIn, s.checkOut, !s.problem);
+}
+
+function endStayStretch() {
+  const s = stayStretch;
+  stayStretch = null;
+  stopCalAutoScroll();
+  document.body.classList.remove("is-stretching-x", "is-dragging-stay");
+  document.querySelectorAll(".stretch-preview, .stretch-preview-bad").forEach((el) => el.classList.remove("stretch-preview", "stretch-preview-bad"));
+  const trip = getActiveTrip();
+  if (s.changed) {
+    if (s.problem) showToast(s.problem);
+    else saveStayDates(trip, s.id, s.checkIn, s.checkOut);
+  }
+  renderTabContent(trip);
+  if (openIdeaId === s.id) refreshIdeaPanel();
+}
+
+/* The panel's Nights stepper: one night more or less, by moving
+   check-out (check-in stays put). */
+function handleStayNights(change) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === openIdeaId);
+  if (!idea || !idea.checkInDate || !idea.checkOutDate) return;
+  const checkOut = addDays(idea.checkOutDate, change);
+  const problem = stayEditProblem(trip, idea.id, idea.checkInDate, checkOut);
+  if (problem) { showToast(problem); return; }
+  saveStayDates(trip, idea.id, idea.checkInDate, checkOut);
+  refreshIdeaPanel();
+  renderTabContent(trip);
+}
+
+function stayPanelHtml(trip, idea) {
+  if (!idea.checkInDate || !idea.checkOutDate || idea.checkOutDate <= idea.checkInDate) {
+    return `<div class="cal-panel-locked">${boardIconSvg("i-bed")}<span>Add check-in and check-out dates below, or drag this card from Building blocks onto a night.</span></div>`;
+  }
+  const nights = daysBetweenDates(idea.checkInDate, idea.checkOutDate);
+  const canGrow = !stayEditProblem(trip, idea.id, idea.checkInDate, addDays(idea.checkOutDate, 1));
+  return `
+    <div class="pf"><span>Nights</span>
+      <div class="stepper">
+        <button type="button" aria-label="One night fewer" ${nights > 1 ? `onclick="handleStayNights(-1)"` : "disabled"}>&minus;</button>
+        <span>${nights} ${nights === 1 ? "night" : "nights"}</span>
+        <button type="button" aria-label="One more night" ${canGrow ? `onclick="handleStayNights(1)"` : "disabled"}>+</button>
+      </div>
+    </div>
+    <p class="muted small pf-note">Drag the stay along the Lodging row to move it, or stretch either end. Changing check-in below keeps check-out where it is.</p>`;
+}
 
 /* ---- Length in the side panel ---- */
 // One step longer or shorter, for the panel's Length - and + (the same

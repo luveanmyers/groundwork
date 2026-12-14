@@ -2263,6 +2263,16 @@ body.is-dragging-card, body.is-dragging-card * { cursor: grabbing !important; }
   background: linear-gradient(110deg, rgba(154, 91, 224, .14), rgba(255, 142, 110, .16));
   border: 2px dashed rgba(200, 95, 160, .7);
 }
+/* While a stay is carried or stretched, the other stays and flags on
+   the Lodging row fade, so the outline of where it would go shows
+   through them. */
+body.is-dragging-stay .cal-night-track:not(.cal-location-track) > :not(.is-stretching) { opacity: .3; }
+body.is-dragging-stay .drag-ghost { opacity: .8; }
+/* A stay's nights where it can't go (past the trip, or on another stay). */
+.cal-cell.stretch-preview-bad {
+  background: var(--danger-soft);
+  border: 1.5px dashed var(--danger);
+}
 /* The cells a card will cover while you stretch it. */
 .cal-cell.stretch-preview {
   background: linear-gradient(110deg, rgba(154, 91, 224, .1), rgba(255, 142, 110, .12));
@@ -2328,6 +2338,11 @@ body.is-dragging-card, body.is-dragging-card * { cursor: grabbing !important; }
 .stretch-bottom { left: 25%; right: 25%; bottom: -4px; height: 12px; cursor: ns-resize; }
 .stretch-bottom::after { width: 28px; height: 4px; }
 .stretch-right { top: 15%; bottom: 15%; right: -4px; width: 12px; cursor: ew-resize; }
+.stretch-left { top: 15%; bottom: 15%; left: -4px; width: 12px; cursor: ew-resize; }
+.stretch-left::after { width: 4px; height: 18px; }
+/* On a stay's bold gradient the grips are white. */
+.lodging-bar .stretch-handle::after { background: rgba(255, 255, 255, .85); }
+.lodging-bar.not-booked .stretch-handle::after { background: rgba(120, 60, 0, .45); }
 .stretch-right::after { width: 4px; height: 18px; }
 .cal-placed-card:hover .stretch-handle, .cal-placed-card.is-stretching .stretch-handle { opacity: 1; }
 @media (hover: none) { .stretch-handle { opacity: .7; } }
@@ -2497,14 +2512,11 @@ body.is-stretching-y, body.is-stretching-x { user-select: none; -webkit-user-sel
   gap: 10px;
 }
 
-/* Lodging bars (LUV-7 Step 2) - fully auto-scheduled, never manually
-   dragged (the Lodging row has been locked in as non-interactive
-   since Phase 3). Reuses .allday-bar's tinted treatment since it's
-   visually the same "multi-day bar" idea, but overrides the cursor -
-   "grab" would be misleading on something that can't actually be
-   dragged. */
+/* Lodging bars (LUV-7 Step 2): placed from the stay's check-in and
+   check-out dates. Since the redesign (step 4b-2) they drag and stretch
+   too; every edit rewrites those dates. */
 .cal-placed-card.lodging-bar {
-  cursor: pointer;
+  cursor: grab;
   /* Stays share the app's purple-to-coral family with the place bars:
      a fuller version, since it marks somewhere you're sleeping (round 1
      decision D). */
