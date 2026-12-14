@@ -2414,32 +2414,6 @@ body.is-stretching-y, body.is-stretching-x { user-select: none; -webkit-user-sel
   color: var(--ink-soft);
 }
 
-.placed-controls {
-  display: flex;
-  gap: 2px;
-  flex-shrink: 0;
-}
-.placed-controls button {
-  width: 18px;
-  height: 18px;
-  line-height: 1;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface-2);
-  color: var(--ink);
-  font-size: 0.8rem;
-  padding: 0;
-  cursor: pointer;
-}
-.placed-controls button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-.placed-controls .remove-btn {
-  color: var(--danger);
-  border-color: var(--danger);
-}
-
 /* Click-to-edit popover for a placed calendar card. Position (top/
    left) is set inline via JS (positionCalendarPopover() in app.js) -
    this block only owns appearance, sizing, and layout of what's
@@ -2714,7 +2688,6 @@ button.cal-gap-flag {
   color: var(--warning);
 }
 .transport-popover .popover-hint,
-.location-popover .popover-hint,
 .flag-popover .popover-hint {
   font-size: 0.78rem;
   color: var(--ink-soft);
@@ -2722,7 +2695,6 @@ button.cal-gap-flag {
   line-height: 1.45;
 }
 .transport-popover .popover-actions,
-.location-popover .popover-actions,
 .flag-popover .popover-actions {
   display: flex;
   flex-direction: column;
@@ -2730,7 +2702,6 @@ button.cal-gap-flag {
   margin-top: 12px;
 }
 .transport-popover .popover-actions button,
-.location-popover .popover-actions button,
 .flag-popover .popover-actions button {
   font: inherit;
   font-size: 0.82rem;
@@ -2740,14 +2711,12 @@ button.cal-gap-flag {
   cursor: pointer;
 }
 .transport-popover .btn-primary,
-.location-popover .btn-primary,
 .flag-popover .btn-primary {
   background: var(--accent-vivid);
   color: #fff;
   border: 1px solid var(--accent-vivid);
 }
 .transport-popover .btn-secondary,
-.location-popover .btn-secondary,
 .flag-popover .btn-secondary {
   background: var(--surface);
   color: var(--ink);
@@ -2816,22 +2785,6 @@ button.cal-gap-flag {
   outline-offset: 2px;
 }
 
-/* The rename/clear popover's Clear button (LUV-51). */
-.location-popover .btn-danger {
-  background: var(--surface);
-  color: var(--danger);
-  border: 1px solid var(--danger);
-}
-.location-popover input[type="text"] {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  font-size: 0.82rem;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
 /* The Location row (LUV-51): a short row right under the dates for
    planning which region you'll be in each day. Lighter than the rows
    below it, because it's the plan, not something booked. Empty days
@@ -2872,21 +2825,14 @@ button.cal-gap-flag {
 .cal-location-cell:focus-visible .loc-add {
   color: var(--accent);
 }
-.cal-location-cell.editing {
-  border: none;
-  cursor: default;
+/* The empty days a new place will cover while its panel is open, so
+   you can see where it'll land before "Add place". */
+.cal-location-cell.is-drafting {
+  border: 1.5px dashed rgba(200, 95, 160, .7);
+  background: rgba(236, 93, 140, .06);
 }
-.cal-location-cell input {
-  width: 100%;
-  min-width: 0;
-  font: inherit;
-  font-size: 0.78rem;
-  padding: 4px 8px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink);
-  outline: none;
+.cal-location-cell.is-drafting .loc-add {
+  color: var(--accent);
 }
 
 /* The Location row's bars sit on the same 14-column half-day track as
@@ -2897,8 +2843,31 @@ button.cal-gap-flag {
   padding: 0;
   pointer-events: none;
 }
-.cal-location-track .cal-location-bar {
+.cal-location-track .cal-location-bar,
+.cal-location-track .transport-chip {
   pointer-events: auto;
+}
+
+/* Where a transport warning sits (step 4b-3): the two place bars pull
+   apart at the hand-over, and the warning sits in the gap, so it never
+   covers a name. The notch spans the whole day and centres the chip on
+   the line between that morning and evening. It lets clicks through to
+   the bars around it; only the chip catches them. */
+.cal-location-bar.loc-notch-end { margin-right: 13px; }
+.cal-location-bar.loc-notch-start { margin-left: 13px; }
+.loc-notch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  z-index: 3;
+}
+.loc-notch .transport-chip {
+  position: static;
+  align-self: center;
+  flex: none;
+  /* Wider than its day when it opens on hover, over the bars around it. */
+  max-width: none;
 }
 
 /* One bar per run of days with the same place, like an All Day bar. */
@@ -2932,25 +2901,14 @@ button.cal-gap-flag {
   white-space: nowrap;
   min-width: 0;
 }
-/* Name plus a small pencil, so the bar reads as something you can
-   click (LUV-52). The pencil doesn't shrink: a narrow bar cuts the
-   name short first. */
+/* A pin and the name (step 4b-3; it was a pencil after the name,
+   LUV-52). The pin doesn't shrink: a narrow bar cuts the name short
+   first. */
 .cal-location-bar .loc-left {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
-}
-.loc-edit-hint {
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  color: var(--ink-soft);
 }
 /* Carries on from last week, or into next week: square that end off. */
 .cal-location-bar.loc-starts-earlier {
@@ -2961,20 +2919,35 @@ button.cal-gap-flag {
   border-top-right-radius: 4px;
   border-bottom-right-radius: 4px;
 }
-/* A one-day bar is narrow: show - + x only on hover or keyboard focus,
-   so the place name gets the room. Phones have no hover, so there
-   they always show. */
-.cal-location-bar .placed-controls {
-  display: none;
+/* The bar whose place panel is open. */
+.cal-location-bar.is-open {
+  box-shadow: 0 0 0 2px rgba(200, 95, 160, .55), 0 8px 16px -8px rgba(120, 50, 90, .45);
 }
-.cal-location-bar:hover .placed-controls,
-.cal-location-bar:focus-within .placed-controls {
-  display: flex;
+.cal-location-bar .loc-left > .ico {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
 }
-@media (hover: none) {
-  .cal-location-bar .placed-controls {
-    display: flex;
-  }
+
+/* The place panel (step 4b-3): the calendar side panel's look, with a
+   pin tile, a plain title (the name is edited in the Place field), and
+   Clear / Done at the foot. */
+.cat-tile.place-tile { background: linear-gradient(135deg, #EEE3FF, #FBE1EE 60%, #FFE7DB); color: #5A3596; }
+.place-panel-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-panel .panel-delete { margin-left: 0; }
+.place-taken { color: var(--warning); font-weight: 600; }
+.place-done {
+  margin-left: auto;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 9px 18px;
+  border-radius: var(--radius-pill);
+  color: var(--on-accent);
+  background: var(--brand-grad);
+  box-shadow: var(--btn-shadow);
 }
 
 /* Short confirmation message at the bottom of the screen (showToast()

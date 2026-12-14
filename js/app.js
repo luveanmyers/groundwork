@@ -85,18 +85,17 @@ let openTransportGapKey = null;
 // night. Shares the card popover's slot too.
 let openFlagKey = null;
 
-// The calendar's Location row (LUV-51). editingLocationDay is the day
-// whose cell is showing a text box; locationDraft is what's been typed
-// in it so far, so a re-render (Dave planning another day, say) puts
-// the same text back instead of wiping it. openLocationRunDay is a day
-// inside the bar whose rename/clear popover is open; like the transport
-// popover, it shares the card popover's slot, so only one is ever set.
-let editingLocationDay = null;
-let locationDraft = "";
-let openLocationRunDay = null;
+// The calendar's place panel (LUV-22 step 4b-3), in the side panel's
+// slot: openPlaceDay is the first day of the place it's showing (or the
+// day "+ Place" was clicked on). placeDraft holds a new place that
+// isn't saved yet - { from, to, name } - so picking its days or typing
+// its name survives a re-render (Dave planning another day, say). Only
+// one of openIdeaId / openPlaceDay is ever set.
+let openPlaceDay = null;
+let placeDraft = null;
 
 function isCalendarPopoverOpen() {
-  return !!(openCalendarPopoverIdeaId || openTransportGapKey || openLocationRunDay || openFlagKey);
+  return !!(openCalendarPopoverIdeaId || openTransportGapKey || openFlagKey);
 }
 
 
@@ -1124,6 +1123,8 @@ function openTrip(tripId, tab) {
   isEditTripOpen = false;
   ideaFilters = defaultIdeaFilters();
   openIdeaId = null;
+  openPlaceDay = null;
+  placeDraft = null;
   isFilterOpen = false;
   isAddSheetOpen = false;
   isMenuOpen = false;
@@ -1421,6 +1422,8 @@ function showTab(tab) {
     // The board's panel, filters and add sheet belong to the Ideas tab.
     if (typeof flushPanelSave === "function") flushPanelSave();
     openIdeaId = null;
+    openPlaceDay = null;
+    placeDraft = null;
     isFilterOpen = false;
     isAddSheetOpen = false;
   }
@@ -1446,15 +1449,6 @@ function renderTabContent(trip) {
   if (currentTab === "itinerary" && isCalendarPopoverOpen()) positionCalendarPopover();
   if (currentTab === "itinerary") watchCalendarWeeks();
 
-  // A fresh render replaces the Location row's text box with a new one,
-  // so put the cursor back in it (at the end of anything already typed).
-  if (currentTab === "itinerary" && editingLocationDay) {
-    const input = document.getElementById("location-input");
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
-  }
 }
 
 /* ------------------------------ Ideas tab ------------------------------- */
@@ -1938,7 +1932,9 @@ function ideaCardKey(event, ideaId) {
 // you're in.
 function openIdeaPanel(ideaId) {
   flushPanelSave();
-  const wasOpen = !!openIdeaId;
+  const wasOpen = !!(openIdeaId || openPlaceDay);
+  openPlaceDay = null;
+  placeDraft = null;
   openIdeaId = ideaId;
   panelJustOpened = !wasOpen;
   refreshIdeaPanel();
@@ -1948,6 +1944,8 @@ function openIdeaPanel(ideaId) {
 function closeIdeaPanel() {
   flushPanelSave();
   openIdeaId = null;
+  openPlaceDay = null;
+  placeDraft = null;
   const el = document.getElementById("idea-panel-root");
   if (el) el.innerHTML = "";
   renderTabContent(getActiveTrip());
@@ -1964,6 +1962,7 @@ function refreshIdeaPanel() {
 }
 
 function ideaPanelHtml(trip) {
+  if (currentTab === "itinerary" && openPlaceDay) return placePanelHtml(trip);
   const idea = openIdeaId && getIdeas(trip.id).find((i) => i.id === openIdeaId);
   if (!idea) return "";
   if (currentTab === "itinerary") return calendarPanelHtml(trip, idea);
@@ -3085,6 +3084,9 @@ function transportGaps(stays, itineraryIdeas, notes) {
     const key = `${from.idea.id}__${to.idea.id}`;
     gaps.push({
       key,
+      // The day you travel, where the warning sits on the Location
+      // row: the day you arrive at the next stay.
+      day: to.checkIn,
       fromRegion: from.idea.region.trim(),
       toRegion: to.idea.region.trim(),
       toIdeaId: to.idea.id,
@@ -3143,9 +3145,6 @@ function itineraryTabHtml(trip) {
   // The Location row (LUV-51): the per-day plan, drawn as one bar per
   // run of days in a row with the same place.
   const locations = { byDay: dayLocations, runs: locationRuns(trip, dayLocations) };
-  const openLocationRun = openLocationRunDay
-    ? locations.runs.find((run) => run.days.includes(openLocationRunDay))
-    : null;
 
   // The click-to-edit popover is rendered as a sibling of the grid,
   // not nested inside whichever cell its card sits in - a grid cell
@@ -3190,7 +3189,6 @@ function itineraryTabHtml(trip) {
       ${openTransportGap ? transportGapPopoverHtml(trip, openTransportGap) : ""}
       ${openGapRun ? lodgingGapPopoverHtml(trip, openGapRun, gaps) : ""}
       ${openStayGroup ? stayGroupPopoverHtml(trip, openStayGroup) : ""}
-      ${openLocationRun ? locationPopoverHtml(trip, openLocationRun) : ""}
       <datalist id="location-suggestions">
         ${locationSuggestions(trip.id, dayLocations).map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
       </datalist>
@@ -3203,7 +3201,6 @@ function handleCloseCalendarPopover() {
   openCalendarPopoverIdeaId = null;
   openCalendarPopoverAnchorKey = null;
   openTransportGapKey = null;
-  openLocationRunDay = null;
   openFlagKey = null;
   renderTabContent(getActiveTrip());
 }
@@ -3230,7 +3227,7 @@ function positionCalendarPopover() {
   const anchor = document.querySelector(`[data-popover-anchor="${openCalendarPopoverAnchorKey}"]`);
   // No anchor means whatever it was attached to is gone (e.g. Dave
   // added the Transport card that cleared a warning) - close quietly.
-  if (!anchor) { openCalendarPopoverIdeaId = null; openCalendarPopoverAnchorKey = null; openTransportGapKey = null; openLocationRunDay = null; openFlagKey = null; return; }
+  if (!anchor) { openCalendarPopoverIdeaId = null; openCalendarPopoverAnchorKey = null; openTransportGapKey = null; openFlagKey = null; return; }
 
   const r = anchor.getBoundingClientRect();
   let top = r.bottom + 8;
@@ -3358,7 +3355,6 @@ function watchCalendarWeeks() {
 function openCalendarCard(event, ideaId) {
   if (event) event.stopPropagation();
   openTransportGapKey = null;
-  openLocationRunDay = null;
   openFlagKey = null;
   openIdeaPanel(ideaId);
 }
@@ -3672,7 +3668,7 @@ function calendarWeekBlockHtml(week, trip, scheduledIdeas, itineraryIdeas, gaps,
       <div class="cal-grid">
         <div class="cal-corner" style="grid-row:1; grid-column:1;"></div>
         ${headerCells}
-        ${calendarLocationRowHtml(week, trip, inTrip, locations)}
+        ${calendarLocationRowHtml(week, trip, inTrip, locations, gaps)}
         ${backdropRows}
         ${placedHtml}
       </div>
@@ -3680,13 +3676,19 @@ function calendarWeekBlockHtml(week, trip, scheduledIdeas, itineraryIdeas, gaps,
   `;
 }
 
-/* ---- Location row (LUV-51) ---- */
+/* ---- Location row (LUV-51; place panel LUV-22 step 4b-3) ---- */
 // A row right under the dates for planning which region you'll be in
 // each day, before any lodging is booked: Luvean's ask, so she can map
 // out the trip's overall flow first and book lodging to match. Saved
 // as one place name per date (getDayLocations() in storage.js); days in
-// a row with the same place are drawn as one bar, with the same + / -
-// / x controls All Day bars use.
+// a row with the same place are drawn as one bar.
+//
+// Since step 4b-3, places are edited in the side panel, not with
+// buttons on the bar: click a bar to rename it, change its first or
+// last day, add or remove a day, or clear it. Places don't drag
+// (Luvean's call in round 2): a day can only have one place, so a drag
+// would quietly overwrite whatever it landed on, and the panel can say
+// what's being taken first.
 
 // Place names are typed freely, so "Glasgow" and " glasgow" have to
 // count as the same place wherever two are compared.
@@ -3714,7 +3716,7 @@ function locationRuns(trip, dayLocations) {
   return runs;
 }
 
-// What the text box suggests: every region already on this trip's
+// What the name field suggests: every region already on this trip's
 // cards plus every place already planned, one per spelling-ignoring-
 // case. When the same place is spelled two ways ("Fort William" on
 // one card, "fort william" on another), the spelling used most wins,
@@ -3741,12 +3743,24 @@ function snapLocationSpelling(tripId, typed) {
   return match || typed.trim();
 }
 
-function calendarLocationRowHtml(week, trip, inTrip, locations) {
+// The days the open place panel covers right now, so the row can mark
+// them: a saved place's bar gets the "open" ring, and a new place not
+// saved yet outlines its empty cells.
+function openPlaceRange(trip) {
+  if (!openPlaceDay) return null;
+  if (placeDraft) return { from: placeDraft.from, to: placeDraft.to, isNew: true };
+  const run = locationRunAt(trip, openPlaceDay);
+  return run ? { from: run.days[0], to: run.days[run.days.length - 1], isNew: false } : null;
+}
+
+function calendarLocationRowHtml(week, trip, inTrip, locations, gaps) {
   const weekDayKeys = week.map(isoDateKey);
   const parts = [`<div class="cal-row-label" style="grid-row:${LOCATION_ROW}; grid-column:1;">Location</div>`];
+  const open = openPlaceRange(trip);
 
-  // A cell for each day with no place yet (or the text box, for the one
-  // being typed in). Days that have a place get a bar instead, below.
+  // A cell for each day with no place yet. Days that have a place get a
+  // bar instead, below. Clicking an empty cell opens the place panel
+  // for a new place starting that day.
   week.forEach((date, i) => {
     const col = 2 + i;
     const day = weekDayKeys[i];
@@ -3755,26 +3769,23 @@ function calendarLocationRowHtml(week, trip, inTrip, locations) {
       parts.push(`<div class="cal-cell outside-trip cal-location-outside" style="${pos}"></div>`);
       return;
     }
-    if (editingLocationDay === day) {
-      parts.push(`
-        <div class="cal-cell cal-location-cell editing" style="${pos}">
-          <input type="text" id="location-input" list="location-suggestions" placeholder="e.g. Edinburgh"
-                 aria-label="Where you'll be on ${shortDateLabel(day)}"
-                 value="${escapeHtml(locationDraft)}"
-                 oninput="locationDraft = this.value"
-                 onkeydown="handleLocationInputKey(event, '${trip.id}', '${day}')"
-                 onblur="handleLocationInputBlur(event, '${trip.id}', '${day}')" />
-        </div>`);
-      return;
-    }
     if (locations.byDay[day]) return;
+    const drafting = open && open.isNew && day >= open.from && day <= open.to;
     parts.push(`
-      <button type="button" class="cal-cell cal-location-cell" style="${pos}"
+      <button type="button" class="cal-cell cal-location-cell${drafting ? " is-drafting" : ""}" style="${pos}"
               title="Plan where you'll be on ${shortDateLabel(day)}"
-              onclick="handleStartLocationEdit(event, '${day}')">
-        <span class="loc-add">+ Where?</span>
+              onclick="openPlacePanel(event, '${day}', true)">
+        <span class="loc-add">+ Place</span>
       </button>`);
   });
+
+  // The transport warnings (LUV-29) whose travel day falls in this
+  // week. Each sits in a notch on this row at the middle of that day,
+  // where one place hands over to the next (round 2): on the stay it
+  // used to cover the stay's name.
+  const weekFirst = weekDayKeys[0];
+  const warnings = gaps.transport.filter((g) => weekDayKeys.includes(g.day) && g.day >= trip.startDate && g.day <= trip.endDate);
+  const warningDays = new Set(warnings.map((g) => g.day));
 
   // One bar per run, clipped to this week, drawn on a half-day track
   // so it lines up with the Lodging row below (Luvean's call after
@@ -3789,20 +3800,17 @@ function calendarLocationRowHtml(week, trip, inTrip, locations) {
   //   - it runs to the MORNING after its last day when the day after
   //     has a different place (else to that last evening).
   // What's saved doesn't change: one place per day, meaning where you
-  // sleep that night. The day being typed in counts as empty here.
-  const runs = editingLocationDay
-    ? locationRuns(trip, { ...locations.byDay, [editingLocationDay]: "" })
-    : locations.runs;
-  const weekFirst = weekDayKeys[0];
+  // sleep that night.
+  const runs = locations.runs;
   const half = (day, evening) => 2 * daysBetweenDates(weekFirst, day) + (evening ? 2 : 1);
-  const bars = [];
+  const items = [];
   runs.forEach((run, r) => {
     const firstDay = run.days[0];
     const lastDay = run.days[run.days.length - 1];
     const prev = runs[r - 1];
     const next = runs[r + 1];
-    const nextDay = scheduledDateRange(lastDay, 2)[1];
-    const handoverIn = prev && scheduledDateRange(prev.days[prev.days.length - 1], 2)[1] === firstDay;
+    const nextDay = addDays(lastDay, 1);
+    const handoverIn = prev && addDays(prev.days[prev.days.length - 1], 1) === firstDay;
     const handoverOut = next && next.days[0] === nextDay;
     let from = half(firstDay, handoverIn);
     let to = handoverOut ? half(nextDay, false) : half(lastDay, true);
@@ -3812,36 +3820,44 @@ function calendarLocationRowHtml(week, trip, inTrip, locations) {
     from = Math.max(from, 1);
     to = Math.min(to, 14);
 
-    const canExtend = nextDay <= trip.endDate;
+    // Pull the bar back from a warning's notch: its end when it hands
+    // over on that day, its start when it takes over on it.
+    const notchEnd = !continues && warningDays.has(handoverOut ? nextDay : null);
+    const notchStart = !startsEarlier && warningDays.has(handoverIn ? firstDay : null);
+    const isOpen = open && !open.isNew && open.from === firstDay;
     const range = run.days.length > 1 ? `${shortDateLabel(firstDay)} - ${shortDateLabel(lastDay)}` : shortDateLabel(firstDay);
-    const anchorKey = `location-${firstDay}-${weekFirst}`;
-    // The + / - / x controls only go on the run's last segment, like
-    // All Day bars (the "growing edge").
-    const controls = continues ? "" : `
-      <div class="placed-controls" onclick="event.stopPropagation()">
-        <button type="button" class="shrink-btn" title="Pull back one day" onclick="handleShrinkLocationRun(event, '${trip.id}', '${firstDay}')"${run.days.length < 2 ? " disabled" : ""}>&minus;</button>
-        <button type="button" class="extend-btn" title="Stretch to the next day" onclick="handleExtendLocationRun(event, '${trip.id}', '${firstDay}')"${canExtend ? "" : " disabled"}>+</button>
-        <button type="button" class="remove-btn" title="Clear" onclick="handleClearLocationRun(event, '${trip.id}', '${firstDay}')">&times;</button>
-      </div>`;
-    bars.push(`
-      <div class="cal-location-bar${startsEarlier ? " loc-starts-earlier" : ""}${continues ? " loc-continues" : ""}"
+    const classes = ["cal-location-bar",
+      startsEarlier ? "loc-starts-earlier" : "", continues ? "loc-continues" : "",
+      notchStart ? "loc-notch-start" : "", notchEnd ? "loc-notch-end" : "",
+      isOpen ? "is-open" : ""].filter(Boolean).join(" ");
+    items.push(`
+      <div class="${classes}"
            style="grid-row:1; grid-column:${from} / ${to + 1};"
-           data-popover-anchor="${anchorKey}"
-           title="${escapeHtml(`${run.name}, ${range}. Click to rename or clear.`)}"
-           tabindex="0"
-           onclick="handleOpenLocationRun(event, '${firstDay}', '${anchorKey}')"
-           onkeydown="if (event.key === 'Enter' && event.target === this) handleOpenLocationRun(event, '${firstDay}', '${anchorKey}')">
+           title="${escapeHtml(`${run.name}, ${range}. Click to edit.`)}"
+           tabindex="0" role="button"
+           onclick="openPlacePanel(event, '${firstDay}', false)"
+           onkeydown="if ((event.key === 'Enter' || event.key === ' ') && event.target === this) { event.preventDefault(); openPlacePanel(event, '${firstDay}', false); }">
         <span class="loc-left">
-          ${startsEarlier ? `<span class="seg-arrow" aria-hidden="true">‹</span>` : ""}<span class="loc-name">${escapeHtml(run.name)}${startsEarlier ? ` <span class="seg-cont">(continued)</span>` : ""}</span>
-          <svg class="loc-edit-hint" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-edit"/></svg>
+          ${startsEarlier ? `<span class="seg-arrow" aria-hidden="true">‹</span>` : boardIconSvg("i-pin")}<span class="loc-name">${escapeHtml(run.name)}${startsEarlier ? ` <span class="seg-cont">(continued)</span>` : ""}</span>
         </span>
-        ${controls}
       </div>`);
   });
-  if (bars.length) {
+
+  // The warnings go after the bars so they paint on top. Each spans its
+  // whole day (both halves) and centres itself, so it lands exactly on
+  // the line between the morning and the evening.
+  warnings.forEach((gap) => {
+    const d = 2 * daysBetweenDates(weekFirst, gap.day);
+    items.push(`
+      <div class="loc-notch" style="grid-row:1; grid-column:${d + 1} / ${d + 3};">
+        ${transportChipHtml(trip, gap)}
+      </div>`);
+  });
+
+  if (items.length) {
     parts.push(`
       <div class="cal-night-track cal-location-track" style="grid-row:${LOCATION_ROW}; grid-column:2 / span 7;">
-        ${bars.join("")}
+        ${items.join("")}
       </div>`);
   }
 
@@ -3853,141 +3869,233 @@ function locationRunAt(trip, day) {
   return locationRuns(trip, getDayLocations(trip.id)).find((run) => run.days.includes(day)) || null;
 }
 
-function handleStartLocationEdit(event, day) {
-  // Stopped here so the click-outside handler doesn't also run; any
-  // open popover is closed by hand instead.
-  event.stopPropagation();
+/* ---- The place panel (LUV-22 step 4b-3) ---- */
+// Opens in the same side panel as calendar cards (it replaces the small
+// rename/clear popover and the - / + / x buttons that used to sit on
+// the bar). `isNew` is for "+ Place" on an empty day: nothing is saved
+// until "Add place", so picking days before typing a name works, and
+// closing the panel leaves the calendar as it was.
+function openPlacePanel(event, day, isNew) {
+  if (event) event.stopPropagation();
+  flushPanelSave();
+  const wasOpen = !!(openIdeaId || openPlaceDay);
+  openIdeaId = null;
   openCalendarPopoverIdeaId = null;
   openCalendarPopoverAnchorKey = null;
   openTransportGapKey = null;
-  openLocationRunDay = null;
   openFlagKey = null;
-  editingLocationDay = day;
-  locationDraft = "";
+  openPlaceDay = day;
+  placeDraft = isNew ? { from: day, to: day, name: "" } : null;
+  panelJustOpened = !wasOpen;
+  refreshIdeaPanel();
   renderTabContent(getActiveTrip());
-}
-
-function handleLocationInputKey(event, tripId, day) {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    saveLocationEdit(tripId, day, event.target.value);
-  } else if (event.key === "Escape") {
-    editingLocationDay = null;
-    locationDraft = "";
-    renderTabContent(getActiveTrip());
+  if (isNew) {
+    const field = document.getElementById("place-panel-name");
+    if (field) field.focus();
   }
 }
 
-// Clicking or tabbing away saves too. But a re-render (Dave planning
-// another day, say) also swaps the box for a new one, and the browser
-// fires blur on the old one as it goes - which, caught in testing,
-// saved half-typed text. So wait a moment and only save if the cursor
-// really left: after a re-render, renderTabContent() has already put
-// it back in the new box.
-function handleLocationInputBlur(event, tripId, day) {
-  setTimeout(() => {
-    if (editingLocationDay !== day) return; // already saved or cancelled
-    const active = document.activeElement;
-    if (active && active.id === "location-input") return;
-    saveLocationEdit(tripId, day, locationDraft);
-  }, 0);
+// "Sat, Jul 17 · Day 3" for the first/last day pickers.
+function placeDayLabel(trip, day) {
+  const date = parseLocalDate(day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  return `${date} · Day ${daysBetweenDates(trip.startDate, day) + 1}`;
 }
 
-function saveLocationEdit(tripId, day, value) {
-  editingLocationDay = null;
-  locationDraft = "";
-  const typed = value.trim();
-  if (typed) {
-    const name = snapLocationSpelling(tripId, typed);
-    setDayLocations(tripId, [day], name);
-    if (name !== typed) showToast(`Saved as "${name}", the spelling already on this trip.`);
-  }
-  renderTabContent(getActiveTrip());
+// The other places a range would take days from, as
+// [{ day, name }], in date order. Days with this same place (or none)
+// aren't taken from anyone.
+function placeDaysTaken(trip, from, to, name) {
+  const byDay = getDayLocations(trip.id);
+  return scheduledDateRange(from, daysBetweenDates(from, to) + 1)
+    .filter((day) => byDay[day] && locationKey(byDay[day]) !== locationKey(name))
+    .map((day) => ({ day, name: byDay[day] }));
 }
 
-// + takes the next day, even if it had a different place: that's how
-// you move the line between two places.
-function handleExtendLocationRun(event, tripId, day) {
-  event.stopPropagation();
-  const trip = getActiveTrip();
-  const run = locationRunAt(trip, day);
-  if (!run) return;
-  const nextDay = scheduledDateRange(run.days[run.days.length - 1], 2)[1];
-  if (nextDay > trip.endDate) return;
-  setDayLocations(tripId, [nextDay], run.name);
-  renderTabContent(trip);
+// "Sat, Jul 17 from Inverness" / "Jul 17 - Jul 18 from Inverness and
+// Jul 19 from Oban", for the toast after days are taken.
+function placeDaysTakenText(taken) {
+  const byName = [];
+  taken.forEach((t) => {
+    const last = byName[byName.length - 1];
+    if (last && locationKey(last.name) === locationKey(t.name) && addDays(last.to, 1) === t.day) last.to = t.day;
+    else byName.push({ name: t.name, from: t.day, to: t.day });
+  });
+  return byName.map((g) => `${g.from === g.to ? shortDateLabel(g.from) : `${shortDateLabel(g.from)} - ${shortDateLabel(g.to)}`} from ${g.name}`).join(" and ");
 }
 
-function handleShrinkLocationRun(event, tripId, day) {
-  event.stopPropagation();
-  const trip = getActiveTrip();
-  const run = locationRunAt(trip, day);
-  if (!run || run.days.length < 2) return;
-  clearDayLocations(tripId, [run.days[run.days.length - 1]]);
-  renderTabContent(trip);
-}
+function placePanelHtml(trip) {
+  const isNew = !!placeDraft;
+  const run = isNew ? null : locationRunAt(trip, openPlaceDay);
+  if (!isNew && !run) return ""; // cleared meanwhile (Dave, on his phone)
+  const from = isNew ? placeDraft.from : run.days[0];
+  const to = isNew ? placeDraft.to : run.days[run.days.length - 1];
+  const name = isNew ? placeDraft.name : run.name;
+  const n = daysBetweenDates(from, to) + 1;
+  const nextDay = addDays(to, 1);
+  const canGrow = nextDay <= trip.endDate;
 
-function handleClearLocationRun(event, tripId, day) {
-  event.stopPropagation();
-  const trip = getActiveTrip();
-  const run = locationRunAt(trip, day);
-  if (run) clearDayLocations(tripId, run.days);
-  openLocationRunDay = null;
-  renderTabContent(trip);
-}
+  // What + would do, said before you press it (confirmed design).
+  const byDay = getDayLocations(trip.id);
+  const neighbour = canGrow && byDay[nextDay] && locationKey(byDay[nextDay]) !== locationKey(name) ? byDay[nextDay] : null;
+  const note = !canGrow
+    ? "This place already runs to the trip's last day."
+    : neighbour
+      ? `Adding a day takes ${placeDayLabel(trip, nextDay).split(" · ")[0]} from ${escapeHtml(neighbour)}.`
+      : `Adding a day extends ${name ? escapeHtml(name) : "this place"} to ${placeDayLabel(trip, nextDay).split(" · ")[0]}.`;
 
-function handleOpenLocationRun(event, day, anchorKey) {
-  event.stopPropagation();
-  openCalendarPopoverIdeaId = null;
-  openTransportGapKey = null;
-  openFlagKey = null;
-  openLocationRunDay = day;
-  openCalendarPopoverAnchorKey = anchorKey;
-  renderTabContent(getActiveTrip());
-  const input = document.getElementById("location-popover-name");
-  if (input) input.focus();
-}
+  // A new place's range may already cover other places' days (you
+  // picked a later last day). Say so before "Add place".
+  const takenNow = isNew ? placeDaysTaken(trip, from, to, name) : [];
+  const takenNote = takenNow.length ? `<p class="muted small pf-note place-taken">Adding this place takes ${escapeHtml(placeDaysTakenText(takenNow))}.</p>` : "";
 
-// Rename or clear a whole bar. Shares the card popover's id
-// (#cal-edit-popover) for the same reason the transport one does: one
-// slot on screen, one positioning and click-outside-to-close path.
-function locationPopoverHtml(trip, run) {
-  const n = run.days.length;
-  const first = run.days[0];
-  const range = n > 1 ? `${shortDateLabel(first)} - ${shortDateLabel(run.days[n - 1])}` : shortDateLabel(first);
-  const hint = n > 1
-    ? `${range} (${n} days). Renaming changes all ${n}. To change just one day, pull the bar back with &minus; first.`
-    : range;
+  const days = scheduledDateRange(trip.startDate, daysBetweenDates(trip.startDate, trip.endDate) + 1);
+  const option = (d, selected) => `<option value="${d}" ${d === selected ? "selected" : ""}>${placeDayLabel(trip, d)}</option>`;
+  const pill = n > 1 ? `${shortDateLabel(from)} – ${shortDateLabel(to)}` : shortDateLabel(from);
+
   return `
-    <div class="cal-edit-popover location-popover" id="cal-edit-popover">
-      <div class="cal-edit-popover-head">
-        <span class="cal-edit-popover-title">${escapeHtml(run.name)}</span>
-        <button type="button" class="cal-edit-popover-close" title="Close" onclick="handleCloseCalendarPopover()">&times;</button>
+    <aside id="idea-panel" class="idea-panel place-panel ${panelJustOpened ? "is-entering" : ""}" role="dialog" aria-label="Place details">
+      <div class="idea-panel-head">
+        ${HOME_WAVES_SVG}
+        <div class="idea-panel-row">
+          <span class="cat-tile is-big place-tile">${boardIconSvg("i-pin")}</span>
+          <div class="idea-panel-title place-panel-title">${name ? escapeHtml(name) : "Where will you be?"}</div>
+          <button type="button" class="close-x" aria-label="Close" onclick="closeIdeaPanel()">${boardIconSvg("i-x")}</button>
+        </div>
+        <div class="idea-panel-pills">
+          <span class="pill-sky">Location</span>
+          <span class="pill-sky">${pill}</span>
+          <span class="pill-sky">${n} ${n === 1 ? "day" : "days"}</span>
+        </div>
       </div>
-      <p class="popover-hint">${hint}</p>
-      <label class="confirmation-info-field">
-        <span>Where you'll be</span>
-        <input type="text" id="location-popover-name" list="location-suggestions" value="${escapeHtml(run.name)}"
-               onkeydown="if (event.key === 'Enter') handleRenameLocationRun('${trip.id}', '${first}')" />
-      </label>
-      <div class="popover-actions">
-        <button type="button" class="btn-primary" onclick="handleRenameLocationRun('${trip.id}', '${first}')">Save</button>
-        <button type="button" class="btn-danger" onclick="handleClearLocationRun(event, '${trip.id}', '${first}')">${n > 1 ? `Clear all ${n} days` : "Clear"}</button>
+      <div class="idea-panel-body">
+        <section class="pf-section is-first">
+          <label class="pf">Place
+            <input type="text" id="place-panel-name" list="location-suggestions" placeholder="e.g. Isle of Skye"
+                   value="${escapeHtml(name)}"
+                   ${isNew ? `oninput="placeDraft.name = this.value" onkeydown="if (event.key === 'Enter') { event.preventDefault(); handleAddPlace(); }"`
+                           : `onchange="handlePlaceRename(this.value)" onkeydown="if (event.key === 'Enter') this.blur()"`} />
+          </label>
+        </section>
+        <section class="pf-section"><h4>Days</h4>
+          <div class="pf-row">
+            <label class="pf">First day
+              <select onchange="handlePlaceFrom(this.value)">${days.map((d) => option(d, from)).join("")}</select></label>
+            <label class="pf">Last day
+              <select onchange="handlePlaceTo(this.value)">${days.filter((d) => d >= from).map((d) => option(d, to)).join("")}</select></label>
+          </div>
+          <div class="pf"><span>Length</span>
+            <div class="stepper">
+              <button type="button" aria-label="One day fewer" ${n > 1 ? `onclick="handlePlaceLength(-1)"` : "disabled"}>&minus;</button>
+              <span>${n} ${n === 1 ? "day" : "days"}</span>
+              <button type="button" aria-label="One more day" ${canGrow ? `onclick="handlePlaceLength(1)"` : "disabled"}>+</button>
+            </div>
+          </div>
+          <p class="muted small pf-note">${note}</p>
+          ${takenNote}
+        </section>
       </div>
-    </div>`;
+      <div class="idea-panel-foot">
+        ${isNew ? "" : `<button type="button" class="panel-delete place-clear" onclick="handleClearPlace()">${boardIconSvg("i-x")}Clear this place</button>`}
+        <button type="button" class="place-done" onclick="${isNew ? "handleAddPlace()" : "closeIdeaPanel()"}">${isNew ? "Add place" : "Done"}</button>
+      </div>
+    </aside>`;
 }
 
-// An empty name clears the bar, the same as Clear.
-function handleRenameLocationRun(tripId, day) {
+// Moves the open place to from..to: days it leaves are cleared, days it
+// gains are taken from whatever place had them (each day has one
+// place), with a toast naming what was taken. A new place only updates
+// its draft until "Add place".
+function applyPlaceRange(from, to) {
   const trip = getActiveTrip();
-  const run = locationRunAt(trip, day);
-  const field = document.getElementById("location-popover-name");
-  const typed = field ? field.value.trim() : "";
-  if (run) {
-    if (typed) setDayLocations(tripId, run.days, snapLocationSpelling(tripId, typed));
-    else clearDayLocations(tripId, run.days);
+  if (!trip) return;
+  if (to < from) to = from;
+  if (to > trip.endDate) to = trip.endDate;
+  if (placeDraft) {
+    placeDraft.from = from;
+    placeDraft.to = to;
+    refreshIdeaPanel();
+    renderTabContent(trip);
+    return;
   }
-  handleCloseCalendarPopover();
+  const run = locationRunAt(trip, openPlaceDay);
+  if (!run) return;
+  const range = scheduledDateRange(from, daysBetweenDates(from, to) + 1);
+  const taken = placeDaysTaken(trip, from, to, run.name);
+  const leaving = run.days.filter((d) => !range.includes(d));
+  if (leaving.length) clearDayLocations(trip.id, leaving);
+  setDayLocations(trip.id, range, run.name);
+  openPlaceDay = from;
+  if (taken.length) showToast(`Took ${placeDaysTakenText(taken)}.`);
+  refreshIdeaPanel();
+  renderTabContent(trip);
+}
+
+function handlePlaceFrom(day) {
+  const current = openPlaceRange(getActiveTrip());
+  if (current) applyPlaceRange(day, current.to < day ? day : current.to);
+}
+
+function handlePlaceTo(day) {
+  const current = openPlaceRange(getActiveTrip());
+  if (current) applyPlaceRange(current.from, day);
+}
+
+function handlePlaceLength(change) {
+  const current = openPlaceRange(getActiveTrip());
+  if (!current) return;
+  const to = addDays(current.to, change);
+  if (to < current.from) return;
+  applyPlaceRange(current.from, to);
+}
+
+// Renames every day of the open place. An empty name puts the old one
+// back rather than clearing: clearing has its own button.
+function handlePlaceRename(value) {
+  const trip = getActiveTrip();
+  const run = trip && locationRunAt(trip, openPlaceDay);
+  if (!run) return;
+  const typed = value.trim();
+  if (!typed) { refreshIdeaPanel(); return; }
+  const name = snapLocationSpelling(trip.id, typed);
+  if (name === run.name) return;
+  setDayLocations(trip.id, run.days, name);
+  if (name !== typed) showToast(`Saved as "${name}", the spelling already on this trip.`);
+  // Update the panel in place rather than redrawing it: this runs as the
+  // field loses focus, often because you're clicking Done, and redrawing
+  // the panel mid-click would swallow that click.
+  const title = document.querySelector(".place-panel-title");
+  if (title) title.textContent = name;
+  const field = document.getElementById("place-panel-name");
+  if (field) field.value = name;
+  renderTabContent(trip);
+}
+
+function handleAddPlace() {
+  const trip = getActiveTrip();
+  if (!trip || !placeDraft) return;
+  const field = document.getElementById("place-panel-name");
+  const typed = (field ? field.value : placeDraft.name).trim();
+  if (!typed) {
+    showToast("Type where you'll be first.");
+    if (field) field.focus();
+    return;
+  }
+  const name = snapLocationSpelling(trip.id, typed);
+  const { from, to } = placeDraft;
+  const taken = placeDaysTaken(trip, from, to, name);
+  setDayLocations(trip.id, scheduledDateRange(from, daysBetweenDates(from, to) + 1), name);
+  const notes = [];
+  if (taken.length) notes.push(`Took ${placeDaysTakenText(taken)}.`);
+  if (name !== typed) notes.push(`Saved as "${name}", the spelling already on this trip.`);
+  if (notes.length) showToast(notes.join(" "));
+  closeIdeaPanel();
+}
+
+function handleClearPlace() {
+  const trip = getActiveTrip();
+  const run = trip && locationRunAt(trip, openPlaceDay);
+  if (run) clearDayLocations(trip.id, run.days);
+  closeIdeaPanel();
 }
 
 // Placed items are rendered as their OWN grid children (siblings of the
@@ -4152,15 +4260,11 @@ function calendarNightTrackHtml(weekDayKeys, trip, gaps) {
     const isGroup = item.kind === "group";
     const p = isGroup ? placement(item.checkIn, item.checkOut) : placement(item.stay.checkIn, item.stay.checkOut);
     if (!p) return;
-    // The transport warning rides on the stay you're travelling TO, on
-    // the segment where that stay begins - or on the "Pick one" box
-    // when that stay is one of the box's.
-    const ids = isGroup ? item.stays.map((s) => s.idea.id) : [item.stay.idea.id];
-    const gap = p.startsEarlier ? null : gaps.transport.find((g) => ids.includes(g.toIdeaId));
-    const chip = gap ? transportChipHtml(trip, gap) : "";
+    // The transport warning used to ride on the stay you're travelling
+    // TO; since step 4b-3 it sits on the Location row instead.
     parts.push(isGroup
-      ? stayGroupBoxHtml(item, p, clipClasses(p), chip, weekFirst)
-      : calendarLodgingBarHtml(item.stay, trip, p, clipClasses(p), chip));
+      ? stayGroupBoxHtml(item, p, clipClasses(p), weekFirst)
+      : calendarLodgingBarHtml(item.stay, trip, p, clipClasses(p)));
   });
 
   gaps.lodgingRuns.forEach((run) => {
@@ -4243,7 +4347,7 @@ function flagIconHtml(id) {
 // Lodging row has always been placed automatically from the card's
 // check-in/check-out dates - but clickable to open the same edit
 // popover as every other placed card.
-function calendarLodgingBarHtml(stay, trip, place, clipClasses, chipHtml) {
+function calendarLodgingBarHtml(stay, trip, place, clipClasses) {
   const idea = stay.idea;
   const times = [];
   if (!place.startsEarlier && idea.checkInTime) times.push(`In ${formatTimeShort(idea.checkInTime)}`);
@@ -4265,7 +4369,6 @@ function calendarLodgingBarHtml(stay, trip, place, clipClasses, chipHtml) {
       </div>
       ${times.length ? `<div class="placed-time-row">${times.join(" &middot; ")}</div>` : ""}
       ${booked ? "" : `<span class="not-booked-tag">Not booked</span>`}
-      ${chipHtml}
     </div>`;
 }
 
@@ -4273,9 +4376,9 @@ function calendarLodgingBarHtml(stay, trip, place, clipClasses, chipHtml) {
 // none - or more than one - is booked (see lodgingRowItems()). One box
 // across all their nights instead of the stays stacked on top of each
 // other (Luvean's call, LUV-52). A <div> acting as a button rather than
-// a real <button>, because the transport chip inside it is a button
-// already and buttons can't nest; the chip stops its own click.
-function stayGroupBoxHtml(group, place, clipClasses, chipHtml, weekFirst) {
+// a real <button>: it used to hold the transport chip, a button itself,
+// and buttons can't nest.
+function stayGroupBoxHtml(group, place, clipClasses, weekFirst) {
   const n = group.stays.length;
   const sub = group.bookedCount > 1 ? `${n} stays booked` : `${n} stays chosen`;
   const anchorKey = `${group.key}-${weekFirst}`;
@@ -4289,7 +4392,6 @@ function stayGroupBoxHtml(group, place, clipClasses, chipHtml, weekFirst) {
          onclick="${open}"
          onkeydown="if ((event.key === 'Enter' || event.key === ' ') && event.target === this) { event.preventDefault(); ${open}; }">
       <span class="stay-group-head">${flagIconHtml("i-stop")}<span class="gap-lines"><span>Pick one</span><span class="gap-sub">${sub}</span></span></span>
-      ${chipHtml}
     </div>`;
 }
 
@@ -4395,7 +4497,6 @@ function handleOpenFlag(event, flagKey, anchorKey) {
   openFlagKey = flagKey;
   openCalendarPopoverIdeaId = null;
   openTransportGapKey = null;
-  openLocationRunDay = null;
   openCalendarPopoverAnchorKey = anchorKey;
   renderTabContent(getActiveTrip());
 }
@@ -4463,9 +4564,9 @@ function handleOpenIdeaOnBoard(ideaId) {
 }
 
 // The amber transport warning, or - once marked sorted - a calm grey
-// chip showing the note. A real <button> so it's reachable by keyboard;
-// it sits inside the clickable stay bar, so its handler stops the click
-// from also opening the stay's own popover.
+// chip showing the note. A real <button> so it's reachable by keyboard.
+// It sits in a notch on the Location row, over the place bars, so its
+// handler stops the click from also opening a place.
 function transportChipHtml(trip, gap) {
   const sorted = gap.sortedNote !== null;
   const label = sorted
@@ -4517,7 +4618,6 @@ function handleOpenTransportGap(event, key) {
   event.stopPropagation();
   openTransportGapKey = key;
   openCalendarPopoverIdeaId = null;
-  openLocationRunDay = null;
   openFlagKey = null;
   openCalendarPopoverAnchorKey = `transport-${key}`;
   renderTabContent(getActiveTrip());
