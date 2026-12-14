@@ -2350,9 +2350,15 @@ function finishBoardDrag() {
   if (openIdeaId === d.id) refreshIdeaPanel();
 }
 
-/* ---- Esc closes whatever's open on the board ---- */
+/* ---- Esc closes whatever's open on the board or the calendar ---- */
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || currentScreen !== "trip" || currentTab !== "ideas") return;
+  if (event.key !== "Escape" || currentScreen !== "trip") return;
+  if (currentTab === "itinerary") {
+    if (isCalendarPopoverOpen()) handleCloseCalendarPopover();
+    else if (openIdeaId || openPlaceDay) closeIdeaPanel();
+    return;
+  }
+  if (currentTab !== "ideas") return;
   if (isAddSheetOpen) closeAddSheet();
   else if (isFilterOpen) toggleIdeaFilters();
   else if (openIdeaId) closeIdeaPanel();
