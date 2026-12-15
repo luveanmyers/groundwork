@@ -3064,6 +3064,158 @@ button.cal-gap-flag {
    apart from the days by a divider, the place pill's purple tint and an
    icon. A corner badge counts what's waiting; with nothing waiting it's
    a quiet dashed outline. Confirmed in mockup/blocks-chip-mockup.html. */
+/* ---- Today, on the trip (LUV-10) ----
+   The phone's Itinerary tab during the trip. Confirmed in
+   mockup/today-view-mockup.html. It reuses the phone calendar's strip,
+   sheets and cards; what's below is only what Today adds. */
+/* Day strip during the trip: today is outlined, past days fade. */
+.pd-day.today:not(.on) { border: 2px solid #6A4A8A; }
+.pd-day.past:not(.on) { opacity: .45; }
+
+/* The chip at the end of the strip switches to the planning calendar
+   during the trip (the calendar shows a matching "Today" chip). */
+.od-switch { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 60px; padding: 6px 0; border-radius: 15px; border: 1.5px solid var(--border); background: var(--surface); font: inherit; font-size: 0.62rem; line-height: 1.1; font-weight: 750; color: var(--ink-soft); cursor: pointer; }
+.od-switch .ico { width: 18px; height: 18px; }
+
+.od-title { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; }
+.od-title h2 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -.03em; }
+.od-title .sub { font-size: 0.82rem; font-weight: 650; color: var(--ink-soft); }
+
+/* Up next: the one thing to know right now, compact. */
+.od-next { margin-top: 12px; padding: 14px; border-radius: 20px; color: #fff; background: var(--hero-bg); box-shadow: 0 16px 30px -16px rgba(16,23,58,.7); cursor: pointer; text-align: left; border: 0; font: inherit; width: 100%; display: block; }
+.od-next .k { font-size: 0.66rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
+.od-next .row { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.od-next .t { font-size: 1.05rem; font-weight: 780; letter-spacing: -.01em; }
+.od-next .s { font-size: 0.78rem; opacity: .8; margin-top: 1px; }
+.od-next .when { margin-left: auto; text-align: right; flex: none; }
+.od-next .when b { display: block; font-size: 1.05rem; }
+.od-next .when span { font-size: 0.72rem; opacity: .8; }
+.od-next .acts { display: flex; gap: 8px; margin-top: 12px; }
+.od-next .acts > * { font: inherit; font-size: 0.8rem; font-weight: 750; color: #fff; background: rgba(255,255,255,.16); border: 0; border-radius: 999px; padding: 7px 12px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.od-next .acts .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; }
+.od-next .acts .ico { width: 15px; height: 15px; }
+
+/* "Earlier today": finished items fold into one quiet row. */
+.od-earlier { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 14px; padding: 8px 4px; border: 0; background: none; font: inherit; font-size: 0.78rem; font-weight: 700; color: var(--ink-faint); cursor: pointer; }
+.od-earlier .ico { width: 14px; height: 14px; transition: transform .2s; }
+.od-earlier.open .ico { transform: rotate(90deg); }
+
+/* The timeline: a dotted line with a time beside each plan. */
+.od-line { position: relative; margin-top: 8px; }
+.od-line::before { content: ""; position: absolute; left: 66px; top: 8px; bottom: 8px; border-left: 2px dotted var(--border); }
+.od-item { position: relative; display: grid; grid-template-columns: 50px 18px minmax(0,1fr); gap: 0 8px; align-items: center; width: 100%; padding: 6px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.od-item .tm { font-size: 0.74rem; font-weight: 750; color: var(--ink-soft); text-align: right; }
+.od-item .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid #8B7AB8; justify-self: center; position: relative; z-index: 1; }
+.od-item .box { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); min-width: 0; }
+.od-item .box .cat-tile { width: 32px; height: 32px; border-radius: 10px; }
+.od-item .box .cat-tile .ico { width: 16px; height: 16px; }
+.od-item .t { font-weight: 720; font-size: 0.92rem; letter-spacing: -.01em; }
+.od-item .s { font-size: 0.74rem; color: var(--ink-soft); margin-top: 1px; }
+.od-item .lock { margin-left: auto; width: 14px; height: 14px; color: var(--ink-faint); flex: none; }
+.od-item.is-past { opacity: .45; }
+.od-item.is-next .dot { background: #C85FA0; border-color: #C85FA0; box-shadow: 0 0 0 4px rgba(200,95,160,.18); }
+.od-empty { font-size: 0.84rem; color: var(--ink-faint); padding: 14px 4px; }
+
+/* All day: its own band of compact chips above the timeline, not
+   timeline rows, so several all-day things sit side by side instead
+   of stacking into a wall of cards. Scrolls sideways if there are
+   more than fit. */
+.od-allday { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; }
+.od-allday::-webkit-scrollbar { display: none; }
+.od-ad { flex: none; max-width: 70%; display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 7px; border-radius: 999px; border: 0; background: var(--surface); box-shadow: var(--shadow-card); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.od-ad .cat-tile { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+.od-ad .cat-tile .ico { width: 13px; height: 13px; }
+.od-ad .t { font-size: 0.82rem; font-weight: 720; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.od-ad .s { font-size: 0.68rem; color: var(--ink-soft); white-space: nowrap; }
+
+/* Check-out: shown in the day's timeline on the morning you leave a
+   stay. Worked out from the stay's dates; nothing extra is saved. */
+.od-item.is-checkout .box { background: none; box-shadow: none; border: 1.5px dashed var(--border); }
+
+/* Tomorrow's first plan, as a peek. */
+.od-peek { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 12px; border-radius: 16px; border: 1.5px dashed var(--border); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.od-peek .cat-tile { width: 28px; height: 28px; border-radius: 9px; }
+.od-peek .cat-tile .ico { width: 14px; height: 14px; }
+.od-peek .t { font-weight: 700; font-size: 0.86rem; }
+.od-peek .s { font-size: 0.74rem; color: var(--ink-soft); }
+.od-peek .ico.go { margin-left: auto; width: 16px; height: 16px; color: var(--ink-faint); }
+
+/* "+": add to the day while travelling. */
+.od-fab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 20; width: 56px; height: 56px; border-radius: 50%; border: 0; color: #fff; background: var(--brand-grad); box-shadow: 0 14px 28px -10px rgba(120,40,110,.6); display: grid; place-items: center; cursor: pointer; }
+.od-fab .ico { width: 24px; height: 24px; stroke-width: 2.4; }
+
+/* Item sheet. */
+.od-sheet-head { display: flex; gap: 12px; align-items: center; }
+.od-sheet-head .cat-tile { width: 40px; height: 40px; border-radius: 12px; }
+.od-sheet-head h3 { margin: 0; }
+.od-sheet-head .s { font-size: 0.8rem; color: var(--ink-soft); }
+.od-btns { display: flex; gap: 8px; margin-top: 14px; }
+.od-btns button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 0.76rem; font-weight: 750; color: var(--ink); cursor: pointer; }
+.od-btns button.main { border: 0; color: #fff; background: var(--brand-grad); }
+.od-btns .ico { width: 18px; height: 18px; }
+.od-code { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--bg); }
+.od-code .k { font-size: 0.66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+.od-code .v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.5rem; font-weight: 700; letter-spacing: .03em; margin-top: 2px; }
+.od-code .n { font-size: 0.8rem; color: var(--ink-soft); margin-top: 2px; }
+.od-change { margin-top: 16px; }
+.od-change h4 { margin: 0 0 8px; font-size: 0.68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+.od-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.od-chips button { font: inherit; font-size: 0.8rem; font-weight: 700; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.od-chips button.on { border-color: transparent; color: #fff; background: var(--brand-grad); }
+.od-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 0.84rem; font-weight: 700; color: var(--ink-soft); }
+.od-field input, .od-field select { font: inherit; font-size: 0.86rem; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+.od-remove { width: 100%; margin-top: 16px; padding: 11px; border-radius: 14px; border: 1px solid var(--border); background: none; font: inherit; font-size: 0.86rem; font-weight: 750; color: var(--danger, #D1242F); cursor: pointer; }
+/* Swipe a sheet down to close it (or tap outside it). It follows
+   your finger, and closes if you pull it past about a quarter of
+   its height or flick it down. */
+/* Opens with the same easing iOS uses for its sheets (no bounce),
+   and only the sheet's transform and the backdrop's opacity animate,
+   which phones can do smoothly at 60fps. */
+.pd-sheet { animation: od-sheet-in .42s cubic-bezier(.32,.72,0,1); will-change: transform; overscroll-behavior: contain; }
+@keyframes od-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+.pd-sheet-back { animation: od-fade-in .3s ease-out; touch-action: none; }
+@keyframes od-fade-in { from { opacity: 0; } }
+.pd-sheet.no-enter, .pd-sheet-back.no-enter { animation: none; }
+.pd-sheet.is-dragging { animation: none; transition: none; }
+.pd-sheet.is-settling { animation: none; transition: transform .38s cubic-bezier(.32,.72,0,1); }
+.pd-sheet-back.is-settling { animation: none; transition: opacity .38s cubic-bezier(.32,.72,0,1); }
+/* A taller touch target for the grab bar, drawn the same size. */
+.pd-sheet .pd-grab { cursor: grab; padding: 6px 0; margin-top: -6px; background-clip: content-box; height: 5px; box-sizing: content-box; }
+.od-quick { display: flex; gap: 8px; }
+.od-quick input { flex: 1; min-width: 0; font: inherit; font-size: 0.95rem; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); }
+.od-quick button { font: inherit; font-weight: 800; padding: 0 16px; border-radius: 12px; border: 0; color: #fff; background: var(--brand-grad); cursor: pointer; }
+.od-quick button:disabled { opacity: .4; }
+
+/* Extra room so the last thing on the day clears the "+" button. */
+.od-view { padding-bottom: 96px; }
+.od-next .pd-text .s { color: rgba(255, 255, 255, .78); }
+.od-line:has(.od-empty)::before { display: none; }
+.pd-sheet .od-place { margin: 14px 0 0; }
+.od-locked { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+.od-locked .ico { width: 14px; height: 14px; }
+.od-link { font: inherit; font-size: 0.82rem; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
+.od-sheet-head ~ .od-link { margin-top: 14px; display: block; }
+.od-btns a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; font-size: 0.76rem; font-weight: 750; text-decoration: none; }
+.od-btns a.main { color: #fff; background: var(--brand-grad); }
+.od-btns button:disabled { opacity: .45; cursor: default; }
+.od-next .acts a { text-decoration: none; }
+.od-quick-slots { margin-top: 10px; }
+
+/* Swipe down to close, on every sheet and on the full-screen card panel
+   (LUV-10). See wireSwipeToClose() in app.js. On a phone the panel now
+   slides up from the bottom like the sheets, so pulling it down to
+   close matches how it arrived. */
+.add-sheet { will-change: transform; }
+.add-sheet.is-dragging, .idea-panel.is-dragging { animation: none; transition: none; }
+.add-sheet.is-settling, .idea-panel.is-settling { animation: none; transition: transform .38s cubic-bezier(.32,.72,0,1); }
+.sheet-scrim.is-settling { animation: none; transition: opacity .38s cubic-bezier(.32,.72,0,1); }
+@media (max-width: 640px) {
+  .add-sheet { animation: od-sheet-in .42s cubic-bezier(.32,.72,0,1); }
+  .idea-panel.is-entering { animation: od-sheet-in .42s cubic-bezier(.32,.72,0,1); }
+  /* A grab bar on the panel's header, so it's clear it can be pulled. */
+  .idea-panel-head::before { content: ""; position: absolute; z-index: 2; top: calc(6px + env(safe-area-inset-top)); left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(255, 255, 255, .45); }
+}
+
 /* On the phone calendar, the trip header scrolls away (LUV-80): the
    name, dates and Edit/Share aren't needed while you work through a
    day, and pinning them cost about a quarter of the screen. The day
