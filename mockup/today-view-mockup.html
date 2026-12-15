@@ -85,6 +85,22 @@
   .od-item.is-next .dot { background: #C85FA0; border-color: #C85FA0; box-shadow: 0 0 0 4px rgba(200,95,160,.18); }
   .od-empty { font-size: 0.84rem; color: var(--ink-faint); padding: 14px 4px; }
 
+  /* All day: its own band of compact chips above the timeline, not
+     timeline rows, so several all-day things sit side by side instead
+     of stacking into a wall of cards. Scrolls sideways if there are
+     more than fit. */
+  .od-allday { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; }
+  .od-allday::-webkit-scrollbar { display: none; }
+  .od-ad { flex: none; max-width: 70%; display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 7px; border-radius: 999px; border: 0; background: var(--surface); box-shadow: var(--shadow-card); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .od-ad .cat-tile { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+  .od-ad .cat-tile .ico { width: 13px; height: 13px; }
+  .od-ad .t { font-size: 0.82rem; font-weight: 720; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .od-ad .s { font-size: 0.68rem; color: var(--ink-soft); white-space: nowrap; }
+
+  /* Check-out: shown in the day's timeline on the morning you leave a
+     stay. Worked out from the stay's dates; nothing extra is saved. */
+  .od-item.is-checkout .box { background: none; box-shadow: none; border: 1.5px dashed var(--border); }
+
   /* Tomorrow's first plan, as a peek. */
   .od-peek { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 12px; border-radius: 16px; border: 1.5px dashed var(--border); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
   .od-peek .cat-tile { width: 28px; height: 28px; border-radius: 9px; }
@@ -118,6 +134,14 @@
   .od-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 0.84rem; font-weight: 700; color: var(--ink-soft); }
   .od-field input, .od-field select { font: inherit; font-size: 0.86rem; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
   .od-remove { width: 100%; margin-top: 16px; padding: 11px; border-radius: 14px; border: 1px solid var(--border); background: none; font: inherit; font-size: 0.86rem; font-weight: 750; color: var(--danger, #D1242F); cursor: pointer; }
+  /* Swipe a sheet down to close it (or tap outside it). It follows
+     your finger, and closes if you pull it past about a quarter of
+     its height or flick it down. */
+  .pd-sheet { touch-action: pan-x; }
+  .pd-sheet.is-dragging { animation: none; transition: none; }
+  .pd-sheet.is-settling { transition: transform .25s cubic-bezier(.2,.8,.3,1); }
+  .pd-sheet-back { transition: opacity .25s; }
+  .pd-grab { cursor: grab; padding: 6px 0; background-clip: content-box; height: 5px; box-sizing: content-box; }
   .od-quick { display: flex; gap: 8px; }
   .od-quick input { flex: 1; min-width: 0; font: inherit; font-size: 0.95rem; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); }
   .od-quick button { font: inherit; font-weight: 800; padding: 0 16px; border-radius: 12px; border: 0; color: #fff; background: var(--brand-grad); cursor: pointer; }
@@ -180,10 +204,12 @@ if (!IN_FRAME && window.innerWidth > 640) {
     <li><b>Directions</b> opens Google Maps to the card's address.</li>
     <li><b>Code</b> on Up next copies the confirmation details.</li>
     <li><b>"Earlier today · N"</b> folds away what's already happened. Tap to open.</li>
+    <li><b>All day</b> things sit in their own row of small chips above the timeline, side by side (sideways scroll if there are many). Tap one for its sheet.</li>
     <li><b>Timeline plans:</b> tap one for its sheet. Past ones fade. No checkboxes.</li>
+    <li><b>Closing a sheet:</b> swipe it down (or tap outside it). It follows your finger.</li>
     <li><b>Plan sheet:</b> Directions, Copy, the confirmation details in large type, then Change plans (time of day, exact time, move to another day).</li>
     <li><b>Remove from day</b> sends it back to Building blocks, with Undo.</li>
-    <li><b>Tonight:</b> tap for the stay's sheet. With nothing booked it's the red No lodging row.</li>
+    <li><b>Tonight:</b> the first night says the check-in time, later nights say "Night 2 of 3", and the last night adds "check out tomorrow." On the day you leave, <b>Check out</b> shows in the timeline at its time (Jul 13 has one at 8:30am, under Earlier today). Tap for the stay's sheet. With nothing booked it's the red No lodging row.</li>
     <li><b>Tomorrow peek:</b> the next day's first plan. Tap to jump there.</li>
     <li><b>+</b> adds to the day: type a title and pick a time of day, or pick a card that isn't on a day yet. It goes straight into The Itinerary.</li>
     <li><b>Any other day:</b> just the timeline, Tonight and the peek.</li>
@@ -242,12 +268,13 @@ const fresh = () => [
   { id: 8, t: "The Three Chimneys", type: "food", at: { date: "2027-07-14", slot: "evening" }, time: "19:30", place: "Colbost", conf: "TTC-30914 · tasting menu for 2" },
   { id: 9, t: "Ben Nevis path", type: "land", at: { date: "2027-07-12", slot: "morning" }, place: "Glen Nevis visitor centre" },
   { id: 10, t: "Rental car", type: "transport", at: { date: "2027-07-08", slot: "allday", span: 9 }, place: "Arnold Clark, Inverness", conf: "AC-55190" },
+  { id: 13, t: "Skye Highland Games", type: "exploring", at: { date: TODAY, slot: "allday", span: 2 }, place: "Portree" },
   { id: 11, t: "Talisker Distillery", type: "exploring", at: null, place: "Carbost" },
   { id: 12, t: "Dunvegan Castle", type: "historical", at: null, place: "Dunvegan" },
 ];
 let stays;
 const freshStays = () => [
-  { id: 101, t: "Glen Nevis Lodge", in: "2027-07-11", out: "2027-07-13", conf: "GNL-5521", place: "Glen Nevis, Fort William", inT: "15:00", outT: "10:00" },
+  { id: 101, t: "Glen Nevis Lodge", in: "2027-07-11", out: "2027-07-13", conf: "GNL-5521", place: "Glen Nevis, Fort William", inT: "15:00", outT: "08:30" },
   { id: 102, t: "Skeabost House", in: "2027-07-13", out: "2027-07-16", conf: "SKB-20931", place: "Skeabost Bridge, Portree", inT: "16:00", outT: "11:00" },
   { id: 103, t: "Rocpool Reserve", in: "2027-07-17", out: "2027-07-19", conf: "RR-88410", place: "Culduthel Rd, Inverness", inT: "15:00", outT: "11:00" },
 ];
@@ -303,12 +330,19 @@ const startOf = (c) => c.time ? toMins(c.time) : SLOT_MINS[c.at.slot];
 const whenLabel = (c) => c.at.slot === "allday" ? "All day" : c.time ? hhmm(toMins(c.time)) : SLOTS.find(([k]) => k === c.at.slot)[1];
 const onDay = (d) => cards.filter((c) => c.at && (c.at.slot === "allday" ? c.at.date <= d && d <= addDays(c.at.date, (c.at.span || 1) - 1) : c.at.date === d));
 const stayOn = (night) => stays.find((s) => s.in <= night && night < s.out);
+// Tonight's line: check-in time on the first night only; after that,
+// which night it is. Check-out shows in the timeline on the day you leave.
+const nightLine = (s) => {
+  const n = days.indexOf(day) - days.indexOf(s.in) + 1, of = days.indexOf(s.out) - days.indexOf(s.in);
+  return n === 1 ? `Check in from ${hhmm(toMins(s.inT))}${of > 1 ? ` · ${of} nights` : ""}` : `Night ${n} of ${of}${n === of ? ` · check out tomorrow by ${hhmm(toMins(s.outT))}` : ""}`;
+};
 const codeOf = (c) => c.conf ? c.conf.split(" · ")[0] : "";
 
 function itemHtml(c, state) {
   const allday = c.at.slot === "allday";
   const sub = allday && c.at.span > 1 ? `Day ${days.indexOf(day) - days.indexOf(c.at.date) + 1} of ${c.at.span}` : c.place || "";
-  return `<button type="button" class="od-item${state ? " is-" + state : ""}" data-item="${c.id}">
+  if (c.checkout) state = (state ? state + " is-" : "") + "checkout";
+  return `<button type="button" class="od-item${state ? " is-" + state : ""}" ${c.checkout ? `data-stay="${c.checkout.id}"` : `data-item="${c.id}"`}>
     <span class="tm">${whenLabel(c)}</span><span class="dot"></span>
     <span class="box">${tile(c.type)}<span style="min-width:0"><span class="t">${esc(c.t)}</span><span class="s" style="display:block">${esc(sub)}</span></span>${c.locked ? ico("i-pin", "lock") : ""}</span>
   </button>`;
@@ -325,13 +359,19 @@ function render() {
   const allDay = list.filter((c) => c.at.slot === "allday");
   const timed = list.filter((c) => c.at.slot !== "allday").sort((a, b) => startOf(a) - startOf(b));
   let top = "", timeline = "";
+  // Leaving a stay this morning: a check-out entry in the timeline.
+  const leaving = stays.find((s) => s.out === day);
+  if (leaving) timed.push({ id: "out-" + leaving.id, checkout: leaving, t: `Check out: ${leaving.t}`, type: "lodging", time: leaving.outT, at: { date: day, slot: "morning" }, place: leaving.place });
+  timed.sort((a, b) => startOf(a) - startOf(b));
+  const allDayBand = allDay.length ? `<div class="pd-sec">All day</div><div class="od-allday">${allDay.map((c) => `
+    <button type="button" class="od-ad" data-item="${c.id}">${tile(c.type)}<span style="min-width:0"><span class="t" style="display:block">${esc(c.t)}</span><span class="s">${c.at.span > 1 ? `Day ${days.indexOf(day) - days.indexOf(c.at.date) + 1} of ${c.at.span}` : "All day"}</span></span></button>`).join("")}</div>` : "";
   if (isToday) {
     const next = timed.find((c) => startOf(c) > NOW);
     const earlier = timed.filter((c) => startOf(c) <= NOW);
     const later = timed.filter((c) => c !== next && startOf(c) > NOW);
     if (next) {
       const mins = startOf(next) - NOW;
-      top = `<div class="od-next" role="button" tabindex="0" data-item="${next.id}">
+      top = `<div class="od-next" role="button" tabindex="0" ${next.checkout ? `data-stay="${next.checkout.id}"` : `data-item="${next.id}"`}>
         <div class="k">Up next</div>
         <div class="row">${tile(next.type)}<div style="min-width:0"><div class="t">${esc(next.t)}</div><div class="s">${esc(next.place || "")}</div></div>
           <div class="when"><b>${whenLabel(next)}</b><span>in ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`}</span></div></div>
@@ -343,10 +383,10 @@ function render() {
       timeline += `<button type="button" class="od-earlier${earlierOpen ? " open" : ""}" id="earlier">${ico("i-chevron")}Earlier today · ${earlier.length}</button>`;
       if (earlierOpen) timeline += `<div class="od-line">${earlier.map((c) => itemHtml(c, "past")).join("")}</div>`;
     }
-    timeline += `<div class="pd-sec">Rest of today</div><div class="od-line">${allDay.map((c) => itemHtml(c)).join("")}${later.map((c) => itemHtml(c)).join("")}${!allDay.length && !later.length ? `<div class="od-empty">Nothing else planned today.</div>` : ""}</div>`;
+    timeline += `${allDayBand}<div class="pd-sec">Rest of today</div><div class="od-line">${later.map((c) => itemHtml(c)).join("") || `<div class="od-empty">Nothing else planned today.</div>`}</div>`;
   } else {
     const past = day < TODAY;
-    timeline = `<div class="od-line">${[...allDay, ...timed].map((c) => itemHtml(c, past ? "past" : "")).join("") || `<div class="od-empty">Nothing planned this day yet.</div>`}</div>`;
+    timeline = `${allDayBand}${allDay.length ? `<div class="pd-sec">Through the day</div>` : ""}<div class="od-line">${timed.map((c) => itemHtml(c, past ? "past" : "")).join("") || `<div class="od-empty">Nothing planned this day yet.</div>`}</div>`;
   }
 
   // Tonight.
@@ -354,7 +394,7 @@ function render() {
   if (day !== END) {
     const s = stayOn(day);
     night = s
-      ? `<button type="button" class="pd-night" data-stay="${s.id}">${tile("lodging")}<span class="pd-text"><span class="t">${esc(s.t)}</span><span class="s">Check-in ${hhmm(toMins(s.inT))} · ${esc(s.place)}</span></span></button>`
+      ? `<button type="button" class="pd-night" data-stay="${s.id}">${tile("lodging")}<span class="pd-text"><span class="t">${esc(s.t)}</span><span class="s">${nightLine(s)}</span></span></button>`
       : `<button type="button" class="pd-night none" id="nostay"><svg class="flag-icon" aria-hidden="true"><use href="#i-stop"/></svg><span class="pd-text"><span class="t">No lodging tonight</span><span class="s">Tap to add a stay</span></span></button>`;
   }
 
@@ -430,6 +470,44 @@ function sheetHtml() {
   return `<div class="pd-sheet-back" id="sheet-back"></div><div class="pd-sheet" role="dialog"><div class="pd-grab"></div>${body}</div>`;
 }
 
+// Swipe a sheet down to close it. The sheet follows the finger from
+// anywhere on it while its own content is scrolled to the top (so a
+// long list still scrolls normally), and closes past ~25% or on a flick.
+function wireSheetSwipe() {
+  const el = document.querySelector(".pd-sheet");
+  const back = document.getElementById("sheet-back");
+  if (!el) return;
+  let start = null;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("input, select, textarea")) return;
+    if (el.scrollTop > 0 && !e.target.closest(".pd-grab")) return;
+    start = { y: e.clientY, t: performance.now(), dy: 0 };
+    el.setPointerCapture(e.pointerId);
+    el.classList.add("is-dragging");
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    start.dy = Math.max(0, e.clientY - start.y);
+    el.style.transform = `translateY(${start.dy}px)`;
+    if (back) back.style.opacity = String(1 - Math.min(1, start.dy / el.offsetHeight));
+  });
+  const end = () => {
+    if (!start) return;
+    const { dy, t } = start; start = null;
+    el.classList.remove("is-dragging"); el.classList.add("is-settling");
+    const flick = dy > 30 && dy / (performance.now() - t) > 0.6;
+    if (dy > el.offsetHeight * 0.25 || flick) {
+      el.style.transform = "translateY(110%)"; if (back) back.style.opacity = "0";
+      setTimeout(() => { sheet = null; render(); }, 220);
+    } else {
+      el.style.transform = ""; if (back) back.style.opacity = "";
+      if (dy < 4) el.classList.remove("is-settling");
+    }
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+}
+
 function toast(msg, undo) {
   setTimeout(() => {
     const t = document.getElementById("toast");
@@ -456,6 +534,7 @@ function wire() {
   if ($("#nostay")) $("#nostay").onclick = () => { sheet = { kind: "nostay" }; render(); };
   if ($("#switch")) $("#switch").onclick = () => toast("Switches to the planning calendar, which shows a Today chip to come back.");
   if ($("#sheet-back")) $("#sheet-back").onclick = () => { sheet = null; render(); };
+  wireSheetSwipe();
   // "+" starts on the part of the day you're in now (Morning on other days).
   $("#fab").onclick = () => { const m = day === TODAY ? NOW : 0; sheet = { kind: "add", slot: m < 11 * 60 ? "morning" : m < 14 * 60 ? "midday" : m < 17 * 60 ? "afternoon" : "evening" }; render(); };
 
