@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SetOut - Building blocks as a chip by the day strip (LUV-79)</title>
+<!--
+  LUV-79: the phone calendar from LUV-55, with the Building blocks bar
+  at the bottom replaced by a chip at the end of the day strip, so
+  nothing floats over the day. Everything else is LUV-55 as shipped.
+
+  Open it on a phone, or on a computer, where it shows the phone screen
+  in a frame beside the notes. It uses the real css/style.css and the
+  real icon sprite. Anything new is in the PREVIEW-ONLY block below and
+  moves into style.css when it's built. Nothing here is saved.
+-->
+<link rel="stylesheet" href="../css/style.css" />
+<style>
+  /* ---- Mockup scaffolding only ---- */
+  body.frame-host { background: var(--canvas); background-attachment: fixed; }
+  .host { max-width: 1200px; margin: 0 auto; padding: 24px; display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .host-phone { width: 414px; height: 868px; border-radius: 56px; padding: 12px; background: #111; box-shadow: 0 50px 90px -30px rgba(20,10,40,.45); flex: none; position: sticky; top: 24px; }
+  .host-phone iframe { width: 390px; height: 844px; border: 0; border-radius: 44px; background: #fff; display: block; }
+  .host-notes { flex: 1; min-width: 320px; max-width: 680px; font-size: 0.9rem; line-height: 1.55; color: var(--ink); }
+  .host-notes .card { margin-bottom: 14px; }
+  .host-notes h1 { font-size: 1.4rem; margin: 0 0 4px; letter-spacing: -.02em; }
+  .host-notes h2 { font-size: 1rem; margin: 0 0 6px; }
+  .host-notes ol, .host-notes ul { padding-left: 20px; margin: 6px 0 0; }
+  .host-notes li { margin: 5px 0; }
+  .host-notes .q { color: #B25E00; font-weight: 700; }
+  .host-notes .reset { font: inherit; font-weight: 700; color: var(--accent); background: none; border: 0; cursor: pointer; padding: 0; }
+
+  /* ---- PREVIEW-ONLY: new styles, not in css/style.css yet ---- */
+
+  /* The day strip: one button per trip day, scrolling sideways, under
+     the header. Same look as the on-trip view's strip (round 2), so the
+     planning and on-trip phones feel like one app. A red dot marks a
+     night with nowhere to sleep yet, like the laptop's week tabs. */
+  .pd-stripbar { position: sticky; top: var(--header-h, 0px); z-index: 5; background: var(--bg); margin: 0 -16px; padding: 8px 16px 10px; display: flex; align-items: stretch; gap: 8px; }
+  .pd-strip { position: static; margin: 0; padding: 0; flex: 1; min-width: 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  /* NEW (LUV-79): Building blocks as a chip at the end of the strip. It
+     never scrolls away with the days, and the gradient count only shows
+     when something is waiting, so an empty chip stays quiet. */
+  .pd-blocks-chip { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 58px; padding: 6px 0; border-radius: 15px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 0.62rem; line-height: 1.1; font-weight: 750; color: var(--ink-soft); cursor: pointer; }
+  .pd-blocks-chip .n { min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: 0.8rem; line-height: 1.3; font-weight: 800; color: #fff; background: var(--brand-grad); }
+  .pd-blocks-chip .n.zero { color: var(--ink-faint); background: none; padding: 0; }
+  body.is-placing .pd-blocks-chip { display: none; }
+  .pd-strip::-webkit-scrollbar { display: none; }
+  .pd-day { position: relative; flex: none; width: 46px; padding: 7px 0; border-radius: 15px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 0.66rem; font-weight: 700; color: var(--ink-soft); cursor: pointer; scroll-snap-align: start; transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+  .pd-day b { display: block; font-size: 1rem; color: var(--ink); }
+  .pd-day.on { background: linear-gradient(135deg, #26306F 55%, #6A4A8A 100%); color: rgba(255,255,255,.8); border-color: transparent; transform: translateY(-1px); }
+  .pd-day.on b { color: #fff; }
+  .pd-day .dot { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--danger, #D1242F); }
+
+  /* The day's heading: Day N and the date, with ‹ › to step a day. */
+  .pd-head { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .pd-head h2 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+  .pd-head .sub { font-size: 0.82rem; font-weight: 650; color: var(--ink-soft); }
+  .pd-head .step { margin-left: auto; display: flex; gap: 6px; }
+  .pd-head .step button { width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 1.1rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .pd-head .step button:disabled { opacity: .35; cursor: default; }
+
+  /* Where you'll be: the day's place as a pill (the Location row, one
+     day's worth). On a hand-over day it shows both places, with the
+     transport warning between them. */
+  .pd-place { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .pd-pill { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.82rem; font-weight: 700; color: #5A3596; background: linear-gradient(90deg, #EEE3FF 0%, #FBE1EE 55%, #FFE7DB 100%); padding: 7px 12px; border-radius: 999px; border: 0; cursor: pointer; }
+  .pd-pill .ico { width: 14px; height: 14px; }
+  .pd-pill.add { background: none; border: 1.5px dashed var(--border); color: var(--ink-faint); }
+  .pd-arrow { color: var(--ink-faint); font-weight: 700; }
+  .pd-place .transport-chip { position: static; }
+  .pd-place .transport-chip span { max-width: 220px; }
+
+  /* The parts of the day, stacked. A two-column grid (labels, cards)
+     with one row per part of the day, so a card that lasts from the
+     morning through the afternoon spans those rows, as on the laptop. */
+  .pd-sec { font-size: 0.68rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin: 18px 4px 8px; }
+  .pd-grid { display: grid; grid-template-columns: 74px minmax(0, 1fr); grid-auto-rows: minmax(56px, auto); gap: 6px 8px; }
+  .pd-label { font-size: 0.74rem; font-weight: 700; color: var(--ink-soft); padding-top: 14px; }
+  .pd-slot { width: 100%; border: 1.5px dashed var(--border); border-radius: 16px; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 0.8rem; font-weight: 650; color: var(--ink-faint); background: none; cursor: pointer; min-height: 56px; }
+  .pd-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .pd-card { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card, 0 1px 2px rgba(12,14,20,.06), 0 4px 10px -4px rgba(12,14,20,.12)); cursor: pointer; text-align: left; border: 0; font: inherit; color: inherit; width: 100%; min-height: 56px; transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+  .pd-card:active { transform: scale(.98); }
+  .pd-card .cat-tile { width: 32px; height: 32px; border-radius: 10px; }
+  .pd-card .cat-tile .ico { width: 16px; height: 16px; }
+  .pd-card .t { font-weight: 720; font-size: 0.92rem; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pd-card .s { font-size: 0.74rem; color: var(--ink-soft); margin-top: 1px; }
+  .pd-card .lock { margin-left: auto; width: 14px; height: 14px; color: var(--ink-faint); }
+  .pd-card.allday { background: linear-gradient(90deg, #EEE3FF 0%, #FBE1EE 55%, #FFE7DB 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.85), 0 4px 10px -6px rgba(120,50,90,.35); }
+  .pd-card.span { align-self: stretch; height: 100%; align-items: flex-start; }
+
+  /* Tonight: where you sleep, at the bottom of the day. */
+  .pd-night { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); cursor: pointer; border: 0; font: inherit; color: inherit; width: 100%; text-align: left; }
+  .pd-night .t { font-weight: 720; font-size: 0.92rem; }
+  .pd-night .s { font-size: 0.76rem; color: var(--ink-soft); }
+  .pd-night.none { background: #FFECEC; color: #D1242F; box-shadow: none; }
+  .pd-night.none .s { color: inherit; opacity: .85; }
+  .pd-night.pick { background: #FFECEC; color: #D1242F; box-shadow: none; border: 1.5px dashed rgba(209,36,47,.5); }
+  .pd-night .flag-icon, .pd-night .flag-ico { width: 18px; height: 18px; }
+  .pd-night .not-booked-tag { margin-left: auto; }
+  .pd-lastday { font-size: 0.8rem; color: var(--ink-faint); text-align: center; padding: 14px; }
+
+  /* Building blocks: a bar floating above the tab bar. Tap it for a
+     sheet of cards; tap a card, then tap where it goes. */
+
+  .pd-sheet-back { position: fixed; inset: 0; z-index: 30; background: rgba(12,14,20,.32); }
+  .pd-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 78vh; overflow: auto; background: var(--surface); border-radius: 24px 24px 0 0; padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -20px 40px -20px rgba(12,14,20,.35); animation: pd-up .35s cubic-bezier(.34,1.3,.64,1); }
+  @keyframes pd-up { from { transform: translateY(100%); } to { transform: none; } }
+  .pd-grab { width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 0 auto 10px; }
+  .pd-sheet h3 { margin: 0 0 2px; font-size: 1.1rem; }
+  .pd-sheet .hint { font-size: 0.8rem; color: var(--ink-soft); margin: 0 0 12px; }
+  .pd-sheet .group { font-size: 0.68rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin: 14px 2px 6px; }
+  .pd-row { display: flex; align-items: center; gap: 10px; }
+  .pd-row .pd-card { flex: 1; min-width: 0; }
+  .pd-row .details { font: inherit; font-size: 0.8rem; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 8px 4px; cursor: pointer; }
+  .pd-sheet .pd-card + .pd-card, .pd-row + .pd-row { margin-top: 8px; }
+  .pd-sheet .acts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .pd-sheet .acts button { font: inherit; font-size: 0.9rem; font-weight: 700; padding: 12px; border-radius: 14px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+  .pd-sheet .acts button.main { border: 0; color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); }
+
+  /* Placing a card: a banner says what's being placed, and every spot
+     it can go lights up. You can still switch days on the strip. */
+  .pd-placing { position: sticky; top: calc(var(--header-h, 0px) + 66px); z-index: 6; display: flex; align-items: center; gap: 10px; margin: 8px 0 0; padding: 10px 12px; border-radius: 14px; color: #fff; background: var(--hero-bg); box-shadow: 0 12px 24px -12px rgba(16,23,58,.6); font-size: 0.84rem; font-weight: 650; }
+  .pd-placing .cat-tile { width: 28px; height: 28px; border-radius: 9px; }
+  .pd-placing .cat-tile .ico { width: 14px; height: 14px; }
+  .pd-placing button { margin-left: auto; font: inherit; font-weight: 750; font-size: 0.8rem; color: #fff; background: rgba(255,255,255,.18); border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  body.is-placing .pd-slot.can, body.is-placing .pd-night.can { border: 1.5px solid rgba(200,95,160,.7); background: rgba(236,93,140,.07); color: #B24C86; animation: pd-glow 1.6s ease-in-out infinite; }
+  body.is-placing .pd-card.can-over { outline: 1.5px dashed rgba(200,95,160,.7); outline-offset: 2px; }
+  @keyframes pd-glow { 50% { background: rgba(236,93,140,.14); } }
+
+  /* Only the tab bar to clear now: the floating bar is gone. */
+  .pd-day-body { padding-bottom: 24px; }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+    <symbol id="i-land" viewBox="0 0 24 24"><path d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"/><circle cx="16.6" cy="6.4" r="1.5"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M2.5 10.4c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"/><path d="M2.5 15.3c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"/></symbol>
+    <symbol id="i-culture" viewBox="0 0 24 24"><path d="M7.5 20V6.3H9.3V8H11.1V6.3H12.9V8H14.7V6.3H16.5V20"/><path d="M10.7 20v-2.7a1.3 1.3 0 0 1 2.6 0V20"/><path d="M12 6.3V3.9"/><path d="M12 3.9l2.3.9-2.3.9"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M7.8 3.4h8.4c0 4.2-1.8 6.9-4.2 6.9S7.8 7.6 7.8 3.4Z"/><path d="M12 10.3v7.9"/><path d="M8.2 20.5h7.6"/></symbol>
+    <symbol id="i-explore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M15.3 8.5 13 13l-4.3 2.5L11 11z"/></symbol>
+    <symbol id="i-other" viewBox="0 0 24 24"><path d="M12 3.4v17.2"/><path d="M4 8.2l16 7.6"/><path d="M20 8.2 4 15.8"/></symbol>
+    <!-- Line pencil, on Location bars to show they can be clicked (LUV-52). -->
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <!-- Calendar gap flags (LUV-29): filled, so they read as signs at 14px. -->
+    <symbol id="i-stop" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><rect x="6" y="10.5" width="12" height="3" rx="1" fill="#fff" stroke="none"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10.3 3.2a2 2 0 0 1 3.4 0l8.6 15a2 2 0 0 1-1.7 3H3.4a2 2 0 0 1-1.7-3z"/><rect x="11" y="8.5" width="2" height="6.5" rx="1" fill="#fff" stroke="none"/><circle cx="12" cy="17.6" r="1.2" fill="#fff" stroke="none"/></symbol>
+    <!-- Home (LUV-22 redesign, step 2) -->
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+    <!-- Ideas board (LUV-22 redesign, step 3): category tiles for the
+         three logistics types, plus the board's small UI icons. -->
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14l-6 2 1-3 5-3V5a2 2 0 0 1 4 0v5l5 3 1 3-6-2v4l2 2h-8l2-2z"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+    <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"/><path d="M6 15V10h12v5"/><path d="M9 10V7h6v3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  </svg>
+<div id="root"></div>
+<script>
+/* ------------------------------------------------------------------
+   On a computer, show the phone screen in a frame beside the notes.
+   ------------------------------------------------------------------ */
+const IN_FRAME = location.search.includes("frame");
+if (!IN_FRAME && window.innerWidth > 640) {
+  document.body.classList.add("frame-host");
+  document.getElementById("root").innerHTML = `
+    <div class="host">
+      <div class="host-phone"><iframe src="?frame=1" title="Phone calendar mockup"></iframe></div>
+      <div class="host-notes"><div class="card">
+  <h1>Phone calendar: one day at a time</h1>
+  <p class="muted">LUV-55. This is how the Itinerary tab looks at phone width (640px and under). The laptop's week calendar doesn't change. The sample is Scotland, July 4–18. Nothing here is saved. <button type="button" class="reset">Reset the phone</button></p>
+</div>
+<div class="card">
+  <h2>What changed</h2>
+  <p>The <b>Building blocks</b> bar that floated over the bottom of the day is gone. It's now a <b>Blocks</b> chip at the right end of the day strip. The day strip scrolls under it, and the chip stays put.</p>
+</div>
+<div class="card">
+  <h2>Every tap, to confirm in one pass</h2>
+  <ol>
+    <li><b>Blocks chip</b> (right end of the strip): tap it for the same Building blocks sheet as before. It shows how many cards are waiting in a gradient badge. With none waiting, it says "None" in grey, so it doesn't call for attention.</li>
+    <li><b>Day strip</b> scrolls sideways in the space left of the chip. On a short trip (7 days), the last day or two scroll under the chip. Nothing else about it changes.</li>
+    <li><b>While placing a card</b>, the chip hides, the way the bar did. The "Tap where … goes" banner and its Cancel take over, and the strip still switches days.</li>
+    <li><b>"+ Add" in an empty part of the day</b> still opens the sheet for that spot. Unchanged.</li>
+    <li><b>The bottom of the day</b> now ends right above the tabs, with no bar on top of Tonight.</li>
+  </ol>
+</div>
+<div class="card">
+  <h2>One call for you <span class="q">❓</span></h2>
+  <p><span class="q">Should the header scroll away?</span> The header, day strip and chip stay pinned here, as they do now. If the header scrolled away, the strip and chip would sit at the very top and you'd get back about a quarter of the screen. I'd do that next, in the same ticket. Yes or no?</p>
+</div>
+    </div>`;
+  document.querySelectorAll(".reset").forEach((b) => b.onclick = () => document.querySelector("iframe").src = "?frame=1&r=" + Date.now());
+} else {
+  startPhone();
+}
+
+function startPhone() {
+/* ------------------------------------------------------------------
+   Sample trip: Scotland, Sun 4 - Sun 18 July 2027. Shapes mirror the
+   real data: scheduled = { date, slot, span }, one place per day, stays
+   by check-in and check-out. Nothing is saved.
+   ------------------------------------------------------------------ */
+const START = "2027-07-04", END = "2027-07-18";
+const SLOTS = [["morning", "Morning"], ["midday", "Midday"], ["afternoon", "Afternoon"], ["evening", "Evening"]];
+const ICON = { land: "i-land", water: "i-water", historical: "i-culture", food: "i-food", exploring: "i-explore", flight: "i-plane", lodging: "i-bed", transport: "i-ferry", other: "i-other" };
+const addDays = (k, n) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const days = []; for (let k = START; k <= END; k = addDays(k, 1)) days.push(k);
+const fmt = (k, o) => new Date(k + "T12:00:00").toLocaleDateString(undefined, o);
+const short = (k) => fmt(k, { month: "short", day: "numeric" });
+const long = (k) => fmt(k, { weekday: "short", month: "short", day: "numeric" });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const ico = (id, cls = "") => `<svg class="ico ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const tile = (t) => `<span class="cat-tile cat-${t}" aria-hidden="true">${ico(ICON[t])}</span>`;
+
+const places = {};
+["2027-07-04", "2027-07-05", "2027-07-06", "2027-07-07"].forEach((d) => places[d] = "Edinburgh");
+["2027-07-08", "2027-07-09", "2027-07-10", "2027-07-11"].forEach((d) => places[d] = "Isle of Skye");
+["2027-07-12", "2027-07-13", "2027-07-14"].forEach((d) => places[d] = "Inverness");
+
+let cards = [
+  { id: 1, t: "Edinburgh Castle", type: "historical", at: { date: "2027-07-05", slot: "morning", span: 2 } },
+  { id: 2, t: "Dinner at The Witchery", type: "food", at: { date: "2027-07-05", slot: "evening", span: 1 } },
+  { id: 3, t: "Rental car", type: "transport", at: { date: "2027-07-08", slot: "allday", span: 7 } },
+  { id: 4, t: "Drive to Mallaig", type: "transport", locked: "Dep 08:00", at: { date: "2027-07-08", slot: "morning", span: 1 } },
+  { id: 5, t: "Mallaig → Armadale ferry", type: "transport", locked: "Ferry 14:10", at: { date: "2027-07-08", slot: "afternoon", span: 1 } },
+  { id: 6, t: "Quiraing loop hike", type: "land", at: { date: "2027-07-09", slot: "morning", span: 3 } },
+  { id: 7, t: "Talisker Distillery tour", type: "exploring", at: { date: "2027-07-10", slot: "afternoon", span: 1 } },
+  { id: 8, t: "Dinner: Loch Bay", type: "food", at: { date: "2027-07-10", slot: "evening", span: 1 } },
+  { id: 9, t: "Dinner: Scorrybreac", type: "food", at: { date: "2027-07-10", slot: "evening", span: 1 } },
+  { id: 10, t: "Eilean Donan Castle", type: "historical", at: null },
+  { id: 11, t: "Old Man of Storr", type: "land", at: null },
+  { id: 12, t: "Loch Ness cruise", type: "water", at: null },
+  { id: 13, t: "Portree Harbour B&B", type: "lodging", at: null },
+  { id: 14, t: "Flight home EDI → PHL", type: "flight", at: null, flight: true }
+];
+let stays = [
+  { id: 101, t: "The Balmoral", in: "2027-07-04", out: "2027-07-08", booked: true },
+  { id: 102, t: "Skeabost House", in: "2027-07-08", out: "2027-07-10", booked: false },
+  { id: 103, t: "Rocpool Reserve", in: "2027-07-12", out: "2027-07-15", booked: true }
+];
+// Two stays in different places with no dated transport between them.
+const transportWarnings = { "2027-07-12": "Isle of Skye → Inverness" };
+
+let day = START;
+let placing = null;      // the card being placed, while the banner shows
+let sheet = null;        // which bottom sheet is open
+let panelId = null;      // the card whose side panel is open
+let lastUndo = null;
+
+const hdr = `<header class="app-header">
+      
+    <div class="header-left">
+      <div class="brand-lockup" role="button" tabindex="0" aria-label="SetOut - go to Home"><svg aria-hidden="true" focusable="false" viewBox="-130 -60 7320 1650"><rect x="-63" y="1085" width="330" height="330" rx="72" fill="#20296A" transform="rotate(-18 102 1250)"></rect>
+<circle cx="416" cy="1357" r="98" fill="#5c3e97"></circle>
+<circle cx="712" cy="1367" r="98" fill="#6a4294"></circle>
+<circle cx="999" cy="1313" r="98" fill="#784791"></circle>
+<circle cx="1157" cy="1084" r="98" fill="#864b8e"></circle>
+<circle cx="985" cy="868" r="98" fill="#944f8b"></circle>
+<circle cx="702" cy="786" r="98" fill="#a25389"></circle>
+<circle cx="426" cy="687" r="98" fill="#b05786"></circle>
+<circle cx="281" cy="450" r="98" fill="#be5b83"></circle>
+<circle cx="456" cy="229" r="98" fill="#cc6080"></circle>
+<circle cx="743" cy="168" r="98" fill="#da647d"></circle>
+<circle cx="1036" cy="190" r="98" fill="#e8687a"></circle>
+<circle cx="1367" cy="330" r="172" fill="none" stroke="#FF8E6E" stroke-width="122"></circle><path d="M2108 1551Q1933 1551 1806.0 1481.5Q1679 1412 1611.5 1283.0Q1544 1154 1544 975Q1544 803 1611.5 673.0Q1679 543 1803.0 470.5Q1927 398 2095 398Q2213 398 2311.5 435.0Q2410 472 2482.5 544.5Q2555 617 2594.5 723.0Q2634 829 2634 968V1056H1668V853H2468L2305 901Q2305 823 2281.5 767.0Q2258 711 2212.0 681.0Q2166 651 2098 651Q2030 651 1983.0 681.5Q1936 712 1911.5 766.5Q1887 821 1887 894V1040Q1887 1126 1915.5 1183.5Q1944 1241 1995.0 1269.5Q2046 1298 2114 1298Q2161 1298 2199.5 1285.0Q2238 1272 2265.5 1246.0Q2293 1220 2307 1183L2618 1234Q2590 1330 2521.5 1401.5Q2453 1473 2348.5 1512.0Q2244 1551 2108 1551Z" fill="#1A1420"></path><path d="M3420 412V671H2722V412ZM2870 146H3219V1188Q3219 1232 3240.0 1253.5Q3261 1275 3308 1275Q3326 1275 3358.5 1271.0Q3391 1267 3405 1263L3450 1517Q3391 1534 3336.0 1540.0Q3281 1546 3232 1546Q3054 1546 2962.0 1462.5Q2870 1379 2870 1219Z" fill="#1A1420"></path><path d="M4276 1550Q4075 1550 3914.5 1461.0Q3754 1372 3660.0 1201.0Q3566 1030 3566 786Q3566 540 3660.0 369.0Q3754 198 3914.5 109.0Q4075 20 4276 20Q4476 20 4636.5 109.0Q4797 198 4890.5 369.0Q4984 540 4984 786Q4984 1031 4890.5 1202.0Q4797 1373 4636.5 1461.5Q4476 1550 4276 1550ZM4276 1240Q4384 1240 4462.0 1188.0Q4540 1136 4582.0 1034.5Q4624 933 4624 786Q4624 638 4582.0 536.0Q4540 434 4462.0 382.0Q4384 330 4276 330Q4167 330 4089.0 382.5Q4011 435 3969.0 536.5Q3927 638 3927 786Q3927 933 3969.0 1034.0Q4011 1135 4089.0 1187.5Q4167 1240 4276 1240Z" fill="#1A1420"></path><path d="M5570 1544Q5453 1544 5365.5 1492.0Q5278 1440 5230.0 1345.0Q5182 1250 5182 1124V412H5531V1056Q5531 1150 5579.5 1203.5Q5628 1257 5713 1257Q5771 1257 5813.5 1232.5Q5856 1208 5880.0 1161.5Q5904 1115 5904 1050V412H6253V1530H5925L5919 1248H5934Q5892 1382 5804.0 1463.0Q5716 1544 5570 1544Z" fill="#1A1420"></path><path d="M7086 412V671H6388V412ZM6536 146H6885V1188Q6885 1232 6906.0 1253.5Q6927 1275 6974 1275Q6992 1275 7024.5 1271.0Q7057 1267 7071 1263L7116 1517Q7057 1534 7002.0 1540.0Q6947 1546 6898 1546Q6720 1546 6628.0 1462.5Q6536 1379 6536 1219Z" fill="#1A1420"></path></svg></div>
+      <h1 class="page-title">Scotland</h1><div class="muted small">Scotland · Jul 4, 2027 - Jul 18, 2027</div>
+      <div class="header-meta-row">
+        <button class="share-chip" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>Edit</button>
+    <button class="share-chip" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16.5 13.6c2.6.3 4.5 2.3 4.5 5"></path></svg>Share
+    </button>
+        <button class="sync-btn" type="button" aria-label="Sync status and account"><span class="sync-status synced" data-sync-status=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke-width="2.4" stroke-linejoin="round"></path></svg>Synced</span></button>
+      </div>
+    </div>
+    
+    <button class="icon-btn" aria-label="Menu">
+      <svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      
+    </button>
+    
+  
+  
+    </header>`;
+const tabs = `<nav class="tab-bar">
+      <button class="tab-btn ">Ideas</button>
+      <button class="tab-btn active">Itinerary</button>
+      <button class="tab-btn ">Packing</button>
+      <button class="tab-btn ">Budget</button>
+      <button class="tab-btn ">Notes</button>
+    </nav>`;
+
+function stayOn(night) { return stays.filter((s) => s.in <= night && night < s.out); }
+
+function render() {
+  document.body.classList.toggle("is-placing", !!placing);
+  const i = days.indexOf(day);
+  const strip = days.map((d) => `
+    <button type="button" class="pd-day${d === day ? " on" : ""}" data-day="${d}">
+      ${fmt(d, { weekday: "short" })}<b>${fmt(d, { day: "numeric" })}</b>
+      ${d < END && !stayOn(d).length ? `<span class="dot" aria-label="No lodging this night"></span>` : ""}
+    </button>`).join("");
+
+  // Where you'll be: on a hand-over day, where you wake up -> where you sleep.
+  const prev = places[addDays(day, -1)];
+  const here = places[day];
+  const pill = (name, d) => name
+    ? `<button type="button" class="pd-pill" data-place="${d}">${ico("i-pin")}${esc(name)}</button>`
+    : `<button type="button" class="pd-pill add" data-place="${d}">+ Place</button>`;
+  let placeLine = pill(here, day);
+  if (here && prev && prev !== here && i > 0) {
+    const warn = transportWarnings[day];
+    placeLine = `${pill(prev, addDays(day, -1))}<span class="pd-arrow">→</span>${pill(here, day)}
+      ${warn ? `<button type="button" class="transport-chip" data-warn="${day}">${flagIcon("i-warn")}<span>Transport: ${esc(warn)}</span></button>` : ""}`;
+  }
+
+  // All day: anything whose All day bar covers this day.
+  const allDay = cards.filter((c) => c.at && c.at.slot === "allday" && c.at.date <= day && day <= addDays(c.at.date, c.at.span - 1));
+  const allDayHtml = allDay.length
+    ? allDay.map((c) => {
+        const n = days.indexOf(day) - days.indexOf(c.at.date) + 1;
+        return cardHtml(c, `<div class="s">${c.at.span > 1 ? `Day ${n} of ${c.at.span}` : "All day"}</div>`, "allday");
+      }).join("")
+    : slotBtn("allday", "+ Add an all-day plan");
+
+  // Parts of the day: one grid row each; cards starting here span
+  // down over the parts they cover.
+  const timed = cards.filter((c) => c.at && c.at.date === day && c.at.slot !== "allday");
+  const covered = new Set();
+  let grid = "";
+  SLOTS.forEach(([key, label], r) => {
+    grid += `<div class="pd-label" style="grid-row:${r + 1}; grid-column:1;">${label}</div>`;
+  });
+  // Group identical footprints (same start and length) into one cell.
+  const groups = {};
+  timed.forEach((c) => { const k = `${c.at.slot}-${c.at.span}`; (groups[k] = groups[k] || []).push(c); });
+  Object.values(groups).forEach((g) => {
+    const r = SLOTS.findIndex(([k]) => k === g[0].at.slot);
+    const span = Math.min(g[0].at.span, 4 - r);
+    for (let x = r; x < r + span; x++) covered.add(x);
+    const lastLabel = SLOTS[r + span - 1][1];
+    grid += `<div class="pd-cell" style="grid-row:${r + 1} / span ${span}; grid-column:2;">
+      ${g.map((c) => cardHtml(c, `<div class="s">${c.locked ? esc(c.locked) : span > 1 ? `${SLOTS[r][1]} – ${lastLabel}` : ""}</div>`, span > 1 ? "span" : "")).join("")}
+    </div>`;
+  });
+  SLOTS.forEach(([key, label], r) => {
+    if (!covered.has(r)) grid += `<div class="pd-cell" style="grid-row:${r + 1}; grid-column:2;">${slotBtn(key, "+ Add")}</div>`;
+  });
+
+  // Tonight.
+  let night;
+  if (day === END) {
+    night = `<div class="pd-lastday">Last day of the trip: no night here.</div>`;
+  } else {
+    const here = stayOn(day);
+    if (here.length === 1) {
+      const s = here[0];
+      const n = days.indexOf(day) - days.indexOf(s.in) + 1, of = days.indexOf(s.out) - days.indexOf(s.in);
+      night = `<button type="button" class="pd-night" data-stay="${s.id}">${tile("lodging")}
+        <div><div class="t">${esc(s.t)}</div><div class="s">Night ${n} of ${of} · out ${short(s.out)}</div></div>
+        ${s.booked ? "" : `<span class="not-booked-tag">Not booked</span>`}</button>`;
+    } else {
+      night = `<button type="button" class="pd-night none${placing && placing.type === "lodging" ? " can" : ""}" data-flag="${day}">${flagIcon("i-stop")}
+        <div><div class="t">No lodging tonight</div><div class="s">${placing && placing.type === "lodging" ? `Tap to stay at ${esc(placing.t)} tonight` : here.length ? "" : "Tap for options"}</div></div></button>`;
+    }
+  }
+
+  document.getElementById("root").innerHTML = `
+    ${hdr}
+    <main class="screen">
+      <div class="pd-stripbar">
+        <div class="pd-strip" id="strip">${strip}</div>
+        ${(() => { const n = cards.filter((c) => !c.at).length; return `<button type="button" class="pd-blocks-chip" id="blocks" aria-label="Building blocks, ${n ? n + " waiting" : "none waiting"}">Blocks<span class="n${n ? "" : " zero"}">${n || "None"}</span></button>`; })()}
+      </div>
+      ${placing ? `<div class="pd-placing">${tile(placing.type)}<div>Tap where <b>${esc(placing.t)}</b> goes</div><button type="button" id="cancel-place">Cancel</button></div>` : ""}
+      <div class="pd-day-body">
+        <div class="pd-head">
+          <div><h2>Day ${i + 1}</h2><div class="sub">${fmt(day, { weekday: "long", month: "long", day: "numeric" })}</div></div>
+          <div class="step">
+            <button type="button" id="prev" aria-label="Previous day" ${i === 0 ? "disabled" : ""}>‹</button>
+            <button type="button" id="next" aria-label="Next day" ${i === days.length - 1 ? "disabled" : ""}>›</button>
+          </div>
+        </div>
+        <div class="pd-place">${placeLine}</div>
+        <div class="pd-sec">All day</div>
+        <div class="pd-cell">${allDayHtml}</div>
+        <div class="pd-sec">Through the day</div>
+        <div class="pd-grid">${grid}</div>
+        <div class="pd-sec">Tonight</div>
+        ${night}
+      </div>
+    </main>
+    ${tabs}
+    ${sheetHtml()}
+    ${panelHtml()}
+    <div class="app-toast" id="toast"></div>`;
+
+  const header = document.querySelector(".app-header");
+  if (header) document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+  const on = document.querySelector(".pd-day.on");
+  if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+  wire();
+}
+
+function flagIcon(id) { return `<svg class="flag-icon" aria-hidden="true"><use href="#${id}"/></svg>`; }
+function cardHtml(c, sub, cls) {
+  const over = placing && placing.type !== "lodging" && !c.locked && c.at && c.at.slot !== "allday";
+  return `<button type="button" class="pd-card ${cls || ""}${over ? " can-over" : ""}" data-card="${c.id}">${tile(c.type)}
+    <div style="min-width:0"><div class="t">${esc(c.t)}</div>${sub}</div>${c.locked ? ico("i-pin", "lock") : ""}</button>`;
+}
+function slotBtn(key, text) {
+  const can = placing && placing.type !== "lodging";
+  return `<button type="button" class="pd-slot${can ? " can" : ""}" data-slot="${key}">${can ? "Place here" : text}</button>`;
+}
+
+/* ---- Bottom sheets ---- */
+function sheetHtml() {
+  if (!sheet) return "";
+  let body = "";
+  if (sheet.kind === "blocks") {
+    const waiting = cards.filter((c) => !c.at);
+    const target = sheet.slot ? `${long(day)} · ${sheet.slot === "allday" ? "All day" : SLOTS.find(([k]) => k === sheet.slot)[1]}` : "";
+    body = `<h3>${target ? `Add to ${target}` : "Building blocks"}</h3>
+      <p class="hint">${target ? "Tap a card to put it here." : "Tap a card, then tap where it goes. Details opens the card."}</p>
+      ${waiting.filter((c) => !sheet.slot || (c.type !== "lodging" && !c.flight)).map((c) => `
+        <div class="pd-row">${cardHtml(c, `<div class="s">${c.flight ? "Placed by its departure date" : c.type === "lodging" ? "Goes on a night" : ""}</div>`)}
+          ${target ? "" : `<button type="button" class="details" data-details="${c.id}">Details</button>`}</div>`).join("") || `<p class="hint">Nothing waiting to be placed.</p>`}`;
+  } else if (sheet.kind === "flag") {
+    body = `<h3>${flagIcon("i-stop")} No lodging: night of ${short(sheet.day)}</h3>
+      <p class="hint">Nothing booked for this night, and nothing waiting in The Plan for it. The Location row says ${esc(places[sheet.day] || "nothing yet")}.</p>
+      <div class="acts"><button type="button" class="main" data-mock="Opens a new Lodging card in The Plan, with this night filled in (as on the laptop).">+ Add a Lodging card</button></div>`;
+  } else if (sheet.kind === "warn") {
+    body = `<h3>${flagIcon("i-warn")} ${esc(transportWarnings[sheet.day])}</h3>
+      <p class="hint">No dated Flight or Transport card between these two stays. If it doesn't need booking (rental car, local train), mark it sorted. If it does, add a Transport card.</p>
+      <div class="acts"><button type="button" class="main" data-mock="Marks it sorted, with an optional note (as on the laptop).">Mark as sorted</button>
+      <button type="button" data-mock="Adds a Transport card to The Plan (as on the laptop).">+ Add a Transport card</button></div>`;
+  }
+  return `<div class="pd-sheet-back" id="sheet-back"></div><div class="pd-sheet" role="dialog"><div class="pd-grab"></div>${body}</div>`;
+}
+
+/* ---- The side panel (already built; full screen on a phone) ----
+   Reduced here to its calendar section, which is how you move a card
+   on the phone: Day, Time of day, Length, Back to Building blocks. */
+function panelHtml() {
+  if (!panelId) return "";
+  const c = cards.find((x) => x.id === panelId) || null;
+  const s = !c && stays.find((x) => x.id === panelId);
+  const waves = `<svg class="home-waves" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 210 C120 170 210 190 300 150 C390 112 470 160 560 128 C610 112 650 118 680 112 L680 300 L0 300Z" fill="rgba(255,255,255,.14)"/><path d="M0 245 C140 205 240 232 340 196 C430 166 520 204 600 182 C640 172 665 176 680 172 L680 300 L0 300Z" fill="rgba(255,255,255,.2)"/><path d="M0 278 C150 252 270 268 380 242 C470 222 560 240 680 226 L680 300 L0 300Z" fill="rgba(255,255,255,.28)"/></svg>`;
+  let title, type, body;
+  if (s) {
+    title = s.t; type = "lodging";
+    const n = days.indexOf(s.out) - days.indexOf(s.in);
+    body = `<div class="pf"><span>Nights</span><div class="stepper"><button type="button" data-nights="-1" ${n > 1 ? "" : "disabled"}>&minus;</button><span>${n} ${n === 1 ? "night" : "nights"}</span><button type="button" data-nights="1">+</button></div></div>
+      <p class="muted small pf-note">On the phone, stays move by their dates here. (Dragging and stretching stays is laptop only.)</p>
+      <div class="pf-row"><label class="pf">Check-in<input type="date" value="${s.in}" disabled></label><label class="pf">Check-out<input type="date" value="${s.out}" disabled></label></div>`;
+  } else {
+    title = c.t; type = c.type;
+    if (c.locked || c.flight) {
+      body = `<div class="cal-panel-locked">${ico("i-pin")}<span>Placed on the calendar by its departure date and time. Change them below to move it.</span></div>`;
+    } else {
+      const placed = !!c.at;
+      const unit = placed && c.at.slot === "allday" ? ["day", "days"] : ["part of the day", "parts of the day"];
+      body = `
+        <div class="pf"><span>Day</span><select id="p-day">${placed ? "" : `<option selected disabled>Not on the calendar yet: choose a day</option>`}${days.map((d) => `<option value="${d}" ${placed && c.at.date === d ? "selected" : ""}>${long(d)}</option>`).join("")}</select></div>
+        <div class="pf"><span>Time of day</span><div class="stage-pick slot-pick">${[["allday", "All day"], ...SLOTS].map(([k, l]) => `<button type="button" class="${placed && c.at.slot === k ? "on" : ""}" data-pslot="${k}" ${placed ? "" : "disabled"}>${l}</button>`).join("")}</div></div>
+        ${placed ? `<div class="pf"><span>Length</span><div class="stepper"><button type="button" data-len="-1" ${c.at.span > 1 ? "" : "disabled"}>&minus;</button><span>${c.at.span} ${c.at.span === 1 ? unit[0] : unit[1]}</span><button type="button" data-len="1">+</button></div></div>
+        <button type="button" class="panel-secondary" id="p-unplace">${ico("i-x")}Back to Building blocks</button>` : ""}`;
+    }
+  }
+  return `<aside class="idea-panel" role="dialog">
+    <div class="idea-panel-head">${waves}
+      <div class="idea-panel-row">${tile(type).replace("cat-tile", "cat-tile is-big")}<div class="idea-panel-title">${esc(title)}</div>
+        <button type="button" class="close-x" id="p-close" aria-label="Close">${ico("i-x")}</button></div></div>
+    <div class="idea-panel-body"><section class="pf-section is-first"><h4>On the calendar</h4>${body}</section>
+      <section class="pf-section"><h4>Details</h4><p class="muted small">Address, time, confirmation details and the rest of the panel, as already built.</p></section></div>
+    <div class="idea-panel-foot"><span class="muted small">Saves as you type</span></div>
+  </aside>`;
+}
+
+/* ---- Placing ---- */
+// The calendar's usual rule: a card that partly overlaps another bumps
+// that one back to Building blocks; the same exact spot stacks.
+function place(c, slot) {
+  const before = JSON.stringify(cards);
+  const at = { date: day, slot, span: 1 };
+  const r = SLOTS.findIndex(([k]) => k === slot);
+  const bumped = cards.filter((o) => o !== c && o.at && !o.locked && o.at.date === day && o.at.slot !== "allday" && slot !== "allday" && (() => {
+    const or = SLOTS.findIndex(([k]) => k === o.at.slot);
+    const overlaps = or <= r && r < or + o.at.span;
+    const same = or === r && o.at.span === 1;
+    return overlaps && !same;
+  })());
+  bumped.forEach((o) => o.at = null);
+  c.at = at;
+  lastUndo = before;
+  toast(`Placed on ${short(day)} · ${slot === "allday" ? "All day" : SLOTS[r][1]}${bumped.length ? `. ${bumped.map((o) => o.t).join(", ")} went back to Building blocks` : ""}.`, true);
+}
+function placeStay(c) {
+  lastUndo = null;
+  cards = cards.filter((x) => x !== c);
+  stays.push({ id: c.id, t: c.t, in: day, out: addDays(day, 1), booked: false });
+  toast(`${c.t} is tonight's stay (1 night). Change its nights in its panel.`);
+}
+
+function toast(msg, undo) {
+  setTimeout(() => {
+    const t = document.getElementById("toast");
+    if (!t) return;
+    t.innerHTML = `${esc(msg)}${undo ? `<button type="button" class="app-toast-action" id="undo">Undo</button>` : ""}`;
+    t.classList.add("visible");
+    const u = document.getElementById("undo");
+    if (u) u.onclick = () => { cards = JSON.parse(lastUndo); render(); };
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("visible"), 4000);
+  }, 30);
+}
+
+function wire() {
+  const $ = (s) => document.querySelector(s);
+  document.querySelectorAll(".pd-day").forEach((b) => b.onclick = () => { day = b.dataset.day; render(); window.scrollTo(0, 0); });
+  if ($("#prev")) $("#prev").onclick = () => { day = days[days.indexOf(day) - 1]; render(); };
+  if ($("#next")) $("#next").onclick = () => { day = days[days.indexOf(day) + 1]; render(); };
+  $("#blocks").onclick = () => { sheet = { kind: "blocks" }; render(); };
+  if ($("#cancel-place")) $("#cancel-place").onclick = () => { placing = null; render(); };
+  if ($("#sheet-back")) $("#sheet-back").onclick = () => { sheet = null; render(); };
+  if ($("#p-close")) $("#p-close").onclick = () => { panelId = null; render(); };
+
+  document.querySelectorAll("[data-slot]").forEach((b) => b.onclick = () => {
+    if (placing) { const c = placing; placing = null; place(c, b.dataset.slot); render(); return; }
+    sheet = { kind: "blocks", slot: b.dataset.slot }; render();
+  });
+  document.querySelectorAll("[data-card]").forEach((b) => b.onclick = (e) => {
+    const c = cards.find((x) => x.id === Number(b.dataset.card));
+    if (sheet && sheet.kind === "blocks") {
+      if (c.flight) { sheet = null; panelId = c.id; render(); return; }
+      if (sheet.slot) { const slot = sheet.slot; sheet = null; place(c, slot); render(); return; }
+      sheet = null; placing = c; render(); return;
+    }
+    if (placing && b.classList.contains("can-over")) { const p = placing; placing = null; place(p, c.at.slot); render(); return; }
+    if (placing) return;
+    panelId = c.id; render();
+  });
+  document.querySelectorAll("[data-details]").forEach((b) => b.onclick = () => { sheet = null; panelId = Number(b.dataset.details); render(); });
+  document.querySelectorAll("[data-stay]").forEach((b) => b.onclick = () => { if (!placing) { panelId = Number(b.dataset.stay); render(); } });
+  document.querySelectorAll("[data-flag]").forEach((b) => b.onclick = () => {
+    if (placing && placing.type === "lodging") { const c = placing; placing = null; placeStay(c); render(); return; }
+    if (!placing) { sheet = { kind: "flag", day: b.dataset.flag }; render(); }
+  });
+  document.querySelectorAll("[data-warn]").forEach((b) => b.onclick = () => { sheet = { kind: "warn", day: b.dataset.warn }; render(); });
+  document.querySelectorAll("[data-place]").forEach((b) => b.onclick = () => toast("Opens the place panel (built in 4b-3), full screen on the phone."));
+  document.querySelectorAll("[data-mock]").forEach((b) => b.onclick = () => { sheet = null; render(); toast(b.dataset.mock); });
+
+  // Panel controls (mock data only).
+  const pc = cards.find((x) => x.id === panelId);
+  if ($("#p-day")) $("#p-day").onchange = (e) => { pc.at = pc.at ? { ...pc.at, date: e.target.value } : { date: e.target.value, slot: "morning", span: 1 }; day = e.target.value; render(); };
+  document.querySelectorAll("[data-pslot]").forEach((b) => b.onclick = () => { pc.at = { date: pc.at.date, slot: b.dataset.pslot, span: 1 }; render(); });
+  document.querySelectorAll("[data-len]").forEach((b) => b.onclick = () => {
+    const max = pc.at.slot === "allday" ? days.length - days.indexOf(pc.at.date) : 4 - SLOTS.findIndex(([k]) => k === pc.at.slot);
+    pc.at.span = Math.max(1, Math.min(max, pc.at.span + Number(b.dataset.len))); render();
+  });
+  if ($("#p-unplace")) $("#p-unplace").onclick = () => { pc.at = null; panelId = null; render(); toast(`${pc.t} is back in Building blocks.`); };
+  const ps = stays.find((x) => x.id === panelId);
+  document.querySelectorAll("[data-nights]").forEach((b) => b.onclick = () => {
+    const out = addDays(ps.out, Number(b.dataset.nights));
+    if (out <= ps.in || out > END) return;
+    if (stays.some((o) => o !== ps && o.in < out && ps.in < o.out)) { toast("That night already has a stay."); return; }
+    ps.out = out; render();
+  });
+}
+
+render();
+}
+</script>
+</body>
+</html>
