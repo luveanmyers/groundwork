@@ -3064,6 +3064,18 @@ button.cal-gap-flag {
    apart from the days by a divider, the place pill's purple tint and an
    icon. A corner badge counts what's waiting; with nothing waiting it's
    a quiet dashed outline. Confirmed in mockup/blocks-chip-mockup.html. */
+/* On the phone calendar, the trip header scrolls away (LUV-80): the
+   name, dates and Edit/Share aren't needed while you work through a
+   day, and pinning them cost about a quarter of the screen. The day
+   strip and Blocks chip become the only thing pinned, at the very top.
+   The installed app draws under the status bar, so "the top" starts
+   below the notch. Scoped with :has() so every other tab, and the
+   laptop calendar, keep the pinned header. */
+@media (max-width: 640px) {
+  body:has(.pd-view) .app-header { position: static; }
+  body:has(.pd-view) .pd-stripbar { top: env(safe-area-inset-top, 0px); }
+  body:has(.pd-view) .pd-placing { top: calc(env(safe-area-inset-top, 0px) + 66px); }
+}
 .pd-divider { flex: none; width: 1px; margin: 6px 0; background: var(--border); }
 .pd-blocks-chip { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 60px; padding: 6px 0; border-radius: 15px; border: 0; background: linear-gradient(160deg, #EEE3FF 0%, #FBE1EE 100%); font: inherit; font-size: 0.62rem; line-height: 1.1; font-weight: 750; color: #5A3596; cursor: pointer; }
 .pd-blocks-chip .ico { width: 18px; height: 18px; }
