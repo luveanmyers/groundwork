@@ -142,7 +142,7 @@
      which phones can do smoothly at 60fps. */
   .pd-sheet { animation: od-sheet-in .42s cubic-bezier(.32,.72,0,1); will-change: transform; overscroll-behavior: contain; }
   @keyframes od-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
-  .pd-sheet-back { animation: od-fade-in .3s ease-out; }
+  .pd-sheet-back { animation: od-fade-in .3s ease-out; touch-action: none; }
   @keyframes od-fade-in { from { opacity: 0; } }
   .pd-sheet.is-dragging { animation: none; transition: none; }
   .pd-sheet.is-settling { animation: none; transition: transform .38s cubic-bezier(.32,.72,0,1); }
@@ -461,6 +461,7 @@ function render() {
     stripEl.onscroll = () => { render.stripX = stripEl.scrollLeft; };
     render.stripX = stripEl.scrollLeft;
   }
+  lockPage(!!sheet);
   wire();
 }
 
@@ -549,6 +550,25 @@ function wireSheetSwipe() {
   };
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", end);
+  // Once a pull has started, the finger moves only the sheet.
+  el.addEventListener("touchmove", (e) => { if (g && g.on) e.preventDefault(); }, { passive: false });
+}
+
+// While a sheet is open, the page behind it is frozen in place, so
+// pulling the sheet down (or scrolling inside it) never drags the day
+// underneath along with it. iPhone Safari ignores overflow:hidden on
+// the page, so the page is pinned with position:fixed at its current
+// scroll, and put back exactly there when the sheet closes.
+function lockPage(on) {
+  const b = document.body;
+  if (on && !lockPage.y) {
+    lockPage.y = window.scrollY || 0.01;
+    Object.assign(b.style, { position: "fixed", top: `-${window.scrollY}px`, left: "0", right: "0" });
+  } else if (!on && lockPage.y) {
+    const y = Math.round(lockPage.y); lockPage.y = 0;
+    Object.assign(b.style, { position: "", top: "", left: "", right: "" });
+    window.scrollTo(0, y);
+  }
 }
 
 // Every way of closing a sheet (swipe, tapping outside) slides it down
