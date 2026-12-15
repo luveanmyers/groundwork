@@ -1128,6 +1128,11 @@ function openTrip(tripId, tab) {
   phoneDay = null;
   phonePlacingId = null;
   phoneSheet = null;
+  todayDay = null;
+  todaySheet = null;
+  todayEarlierOpen = false;
+  phonePlanMode = false;
+  phoneStripX = null;
   isFilterOpen = false;
   isAddSheetOpen = false;
   isMenuOpen = false;
@@ -1429,6 +1434,7 @@ function showTab(tab) {
     placeDraft = null;
     phonePlacingId = null;
     phoneSheet = null;
+    todaySheet = null;
     isFilterOpen = false;
     isAddSheetOpen = false;
   }
@@ -1453,7 +1459,8 @@ function renderTabContent(trip) {
   // return in positionCalendarPopover()).
   if (currentTab === "itinerary" && isCalendarPopoverOpen()) positionCalendarPopover();
   if (currentTab === "itinerary") watchCalendarWeeks();
-
+  if (currentTab === "itinerary" && isPhoneCalendar()) restorePhoneStrip();
+  wireSwipeToClose();
 }
 
 /* ------------------------------ Ideas tab ------------------------------- */
@@ -1762,8 +1769,8 @@ function handleAddIdeaButton() {
 
 function addIdeaSheetHtml() {
   return `
-    <div class="sheet-scrim" onclick="closeAddSheet()"></div>
-    <div class="add-sheet" role="dialog" aria-label="Add an idea">
+    <div class="sheet-scrim" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+    <div class="add-sheet" role="dialog" aria-label="Add an idea" data-swipe-close="closeAddSheet">
       <div class="add-sheet-head"><h2>Add an idea</h2>
         <button type="button" class="close-x" aria-label="Close" onclick="closeAddSheet()">${boardIconSvg("i-x")}</button></div>
       ${quickAddFormHtml("qa-sheet-input")}
@@ -1964,6 +1971,7 @@ function refreshIdeaPanel() {
   if (!root || !trip) return;
   root.innerHTML = ideaPanelHtml(trip);
   panelJustOpened = false;
+  wireSwipeToClose();
 }
 
 function ideaPanelHtml(trip) {
@@ -1985,7 +1993,7 @@ function ideaPanelHtml(trip) {
     </div>`;
 
   return `
-    <aside id="idea-panel" class="idea-panel ${panelJustOpened ? "is-entering" : ""}" role="dialog" aria-label="Idea details">
+    <aside id="idea-panel" class="idea-panel ${panelJustOpened ? "is-entering" : ""}" role="dialog" aria-label="Idea details" data-swipe-close="closeIdeaPanel">
       <div class="idea-panel-head">
         ${HOME_WAVES_SVG}
         <div class="idea-panel-row">
@@ -3188,6 +3196,11 @@ function itineraryTabHtml(trip) {
         ${locationSuggestions(trip.id, dayLocations).map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
       </datalist>`;
 
+  // On a phone during the trip, Today instead of the calendar (LUV-10).
+  if (showTodayView(trip)) {
+    return todayViewHtml(trip, { scheduledIdeas, unscheduledIdeas, itineraryIdeas, stays: calendarStays(scheduledIdeas) });
+  }
+
   // At phone width, one day at a time (LUV-55).
   if (isPhoneCalendar()) {
     return phoneDayHtml(trip, { scheduledIdeas, outsideIdeas, unscheduledIdeas, itineraryIdeas, gaps, dayLocations, popovers });
@@ -3310,6 +3323,7 @@ function isPhoneCalendar() {
 PHONE_CALENDAR_QUERY.addEventListener("change", () => {
   phonePlacingId = null;
   phoneSheet = null;
+  todaySheet = null;
   if (currentScreen === "trip" && currentTab === "itinerary") renderTabContent(getActiveTrip());
 });
 
@@ -3463,6 +3477,7 @@ function phoneDayHtml(trip, cal) {
       <div class="pd-stripbar">
         <div class="pd-strip" role="tablist" aria-label="Days">${strip}</div>
         ${placing ? "" : phoneBlocksChipHtml(waiting)}
+        ${!placing && isTripInProgress(trip) ? `<button type="button" class="od-switch" onclick="setPhonePlanMode(false)" aria-label="Back to Today">${boardIconSvg("i-sun")}Today</button>` : ""}
       </div>
       ${placing ? `
         <div class="pd-placing" role="status">
@@ -3550,8 +3565,8 @@ function phoneBlocksSheetHtml(trip, day, cal) {
   const waiting = cal.unscheduledIdeas.filter(fits);
   const outside = cal.outsideIdeas.filter(fits);
   return `
-    <div class="pd-sheet-back" onclick="closePhoneBlocks()"></div>
-    <div class="pd-sheet" role="dialog" aria-label="Building blocks">
+    <div class="pd-sheet-back" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+    <div class="pd-sheet" role="dialog" aria-label="Building blocks" data-swipe-close="closePhoneBlocks">
       <div class="pd-grab" aria-hidden="true"></div>
       <h3>${slot ? `Add to ${escapeHtml(when)}` : "Building blocks"}</h3>
       <p class="pd-hint">${slot ? "Tap a card to put it here." : "Cards in The Itinerary without a day yet. Tap one, then tap where it goes."}</p>
@@ -3560,13 +3575,10 @@ function phoneBlocksSheetHtml(trip, day, cal) {
     </div>`;
 }
 
+// The strip and the page stay where they are (Luvean's ask, LUV-10):
+// see keepDayInPlace().
 function phoneGoToDay(day) {
-  phoneDay = day;
-  closeOpenCalendarPopovers();
-  renderTabContent(getActiveTrip());
-  window.scrollTo(0, 0);
-  const on = document.querySelector(".pd-day.on");
-  if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+  keepDayInPlace(() => { phoneDay = day; });
 }
 
 function closeOpenCalendarPopovers() {
@@ -3574,6 +3586,656 @@ function closeOpenCalendarPopovers() {
   openCalendarPopoverAnchorKey = null;
   openTransportGapKey = null;
   openFlagKey = null;
+}
+
+/* ---- Today: the Itinerary tab on a phone during the trip (LUV-10) ---- */
+// From the trip's first day through its last, a phone opens the
+// Itinerary tab on Today instead of the planning calendar: what's up
+// next, the rest of the day as a timeline, tonight's bed and a peek at
+// tomorrow. Designed in round 2 (Product Decisions Log, "Round 2 ·
+// On-trip phone view") and confirmed with the real styles in
+// mockup/today-view-mockup.html on 2026-12-14.
+//
+// It's a different drawing of the same cards: nothing new is saved.
+// Times come from fields cards already have (a Flight or Transport's
+// departure time, an activity's reservation time), and a card with no
+// time sits at the start of its part of the day (SLOT_START_MINS).
+//
+// The laptop keeps the week calendar during the trip (Luvean's call):
+// Today is for the phone in your hand.
+
+// Where a card with no exact time sits in the day, for ordering, "Up
+// next" and fading. The same cutoffs slotForTime() uses the other way.
+const SLOT_START_MINS = { morning: 9 * 60, midday: 12 * 60, afternoon: 15 * 60, evening: 19 * 60 };
+
+// The day Today shows (today, unless you tap another), whether the
+// "Earlier today" fold is open, and which sheet is up: null, or
+// { kind: "item" | "stay" | "add" | "nostay", id, slot }.
+let todayDay = null;
+let todayEarlierOpen = false;
+let todaySheet = null;
+// Plan chip: during the trip, switch the phone to the planning calendar
+// (it shows a Today chip to come back). Kept while the app is open.
+let phonePlanMode = false;
+
+function localTodayKey() {
+  return isoDateKey(new Date());
+}
+
+function isTripInProgress(trip) {
+  const today = localTodayKey();
+  return !!(trip.startDate && trip.endDate && trip.startDate <= today && today <= trip.endDate);
+}
+
+function showTodayView(trip) {
+  return isPhoneCalendar() && isTripInProgress(trip) && !phonePlanMode;
+}
+
+function minsOf(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+function clockLabel(mins) {
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")}${h < 12 ? "am" : "pm"}`;
+}
+
+// A card's exact time on the day it's placed, if it has one.
+function todayTimeOf(idea) {
+  if ((idea.activityType === "flight" || idea.activityType === "transport") && idea.departureTime) return idea.departureTime;
+  return idea.reservationTime || "";
+}
+
+// Everything Today draws for one day, as plain entries:
+// { idea?, stay?, kind, title, mins, label, place, locked }.
+function todayEntries(day, cal) {
+  const allDay = cal.scheduledIdeas
+    .filter((i) => i.scheduled.slot === "allday" && scheduledDateRange(i.scheduled.date, i.scheduled.span || 1).includes(day))
+    .map((idea) => {
+      const span = idea.scheduled.span || 1;
+      const n = daysBetweenDates(idea.scheduled.date, day) + 1;
+      return { kind: "item", idea, title: idea.title, sub: span > 1 ? `Day ${n} of ${span}` : "All day" };
+    });
+
+  const timed = cal.scheduledIdeas
+    .filter((i) => i.scheduled.date === day && REGULAR_SLOT_KEYS.includes(i.scheduled.slot))
+    .map((idea) => {
+      const exact = minsOf(todayTimeOf(idea));
+      return {
+        kind: "item", idea, title: idea.title, locked: isLockedOnCalendar(idea),
+        mins: exact != null ? exact : SLOT_START_MINS[idea.scheduled.slot],
+        label: exact != null ? clockLabel(exact) : (CALENDAR_SLOTS.find((s) => s.key === idea.scheduled.slot) || {}).label,
+        place: (idea.location && idea.location.placeName) || ""
+      };
+    });
+
+  // A flight or ferry that lands on a later day shows its arrival there,
+  // like the calendar's arrival echo. Read-only: it moves with its card.
+  crossDayArrivalEchoes(cal.itineraryIdeas)
+    .filter((e) => e.date === day)
+    .forEach((e) => {
+      const mins = minsOf(e.idea.arrivalTime);
+      timed.push({ kind: "item", idea: e.idea, title: `Arrive: ${e.idea.title}`, locked: true, mins, label: clockLabel(mins), place: e.idea.to || "" });
+    });
+
+  // The morning you leave a stay: a Check out entry at its time. Worked
+  // out from the stay's dates, so nothing extra is saved (Luvean's ask:
+  // Tonight only gives the check-in time on the first night).
+  cal.stays.filter((s) => s.checkOut === day).forEach((s) => {
+    const exact = minsOf(s.idea.checkOutTime);
+    timed.push({
+      kind: "stay", stay: s, title: `Check out: ${s.idea.title}`, checkout: true,
+      mins: exact != null ? exact : SLOT_START_MINS.morning,
+      label: exact != null ? clockLabel(exact) : "Morning",
+      place: (s.idea.location && s.idea.location.placeName) || ""
+    });
+  });
+
+  timed.sort((a, b) => a.mins - b.mins);
+  return { allDay, timed };
+}
+
+// Google Maps directions to a card's place: its pin when it has one,
+// otherwise the address as typed. Google Maps rather than Apple Maps
+// was Luvean's call (round 2); it can also keep offline maps.
+function directionsUrl(idea) {
+  const loc = idea.location || {};
+  const dest = loc.lat != null && loc.lng != null ? `${loc.lat},${loc.lng}` : (loc.placeName || "");
+  return dest ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}` : "";
+}
+
+// Confirmation details are free text. The first line is treated as the
+// code (shown large and on the Up next chip); the rest is the note.
+function confirmationParts(idea) {
+  const lines = (idea.confirmationInfo || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  return { code: lines[0] || "", note: lines.slice(1).join(" · ") };
+}
+
+function todayItemHtml(e, state) {
+  const cls = [state ? `is-${state}` : "", e.checkout ? "is-checkout" : ""].filter(Boolean).join(" ");
+  const open = e.kind === "stay" ? `openTodaySheet('stay', '${e.stay.idea.id}')` : `openTodaySheet('item', '${e.idea.id}')`;
+  const type = e.kind === "stay" ? "lodging" : e.idea.activityType;
+  return `
+    <button type="button" class="od-item ${cls}" onclick="${open}">
+      <span class="tm">${escapeHtml(e.label)}</span><span class="dot" aria-hidden="true"></span>
+      <span class="box">${categoryTileHtml(type)}
+        <span class="pd-text"><span class="t">${escapeHtml(e.title)}</span>${e.place ? `<span class="s">${escapeHtml(e.place)}</span>` : ""}</span>
+        ${e.locked ? boardIconSvg("i-pin", "lock") : ""}</span>
+    </button>`;
+}
+
+function todayViewHtml(trip, cal) {
+  const today = localTodayKey();
+  if (!todayDay || todayDay < trip.startDate || todayDay > trip.endDate) todayDay = today;
+  const day = todayDay;
+  const isToday = day === today;
+  const days = scheduledDateRange(trip.startDate, daysBetweenDates(trip.startDate, trip.endDate) + 1);
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+
+  const strip = days.map((d) => `
+    <button type="button" class="pd-day${d === day ? " on" : ""}${d === today ? " today" : ""}${d < today ? " past" : ""}" onclick="todayGoToDay('${d}')"
+            aria-label="${escapeHtml(parseLocalDate(d).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}${d === today ? ", today" : ""}">
+      ${parseLocalDate(d).toLocaleDateString(undefined, { weekday: "short" })}<b>${parseLocalDate(d).getDate()}</b>
+    </button>`).join("");
+
+  const { allDay, timed } = todayEntries(day, cal);
+  const allDayBand = allDay.length ? `
+    <div class="pd-sec">All day</div>
+    <div class="od-allday">${allDay.map((e) => `
+      <button type="button" class="od-ad" onclick="openTodaySheet('item', '${e.idea.id}')">${categoryTileHtml(e.idea.activityType)}
+        <span class="pd-text"><span class="t">${escapeHtml(e.title)}</span><span class="s">${escapeHtml(e.sub)}</span></span></button>`).join("")}
+    </div>` : "";
+
+  let top = "", timeline = "";
+  if (isToday) {
+    const next = timed.find((e) => e.mins > nowMins);
+    const earlier = timed.filter((e) => e.mins <= nowMins);
+    const later = timed.filter((e) => e !== next && e.mins > nowMins);
+    if (next) {
+      const idea = next.kind === "stay" ? next.stay.idea : next.idea;
+      const wait = next.mins - nowMins;
+      const url = directionsUrl(idea);
+      const code = confirmationParts(idea).code;
+      top = `
+        <div class="od-next" role="button" tabindex="0" onclick="${next.kind === "stay" ? `openTodaySheet('stay', '${idea.id}')` : `openTodaySheet('item', '${idea.id}')`}">
+          <div class="k">Up next</div>
+          <div class="row">${categoryTileHtml(next.kind === "stay" ? "lodging" : idea.activityType)}
+            <div class="pd-text"><span class="t">${escapeHtml(next.title)}</span>${next.place ? `<span class="s">${escapeHtml(next.place)}</span>` : ""}</div>
+            <div class="when"><b>${escapeHtml(next.label)}</b><span>in ${wait >= 60 ? `${Math.floor(wait / 60)} h ${wait % 60} min` : `${wait} min`}</span></div>
+          </div>
+          ${url || code ? `<div class="acts">
+            ${url ? `<a href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${boardIconSvg("i-nav")}Directions</a>` : ""}
+            ${code ? `<button type="button" class="code" onclick="event.stopPropagation(); copyConfirmation('${idea.id}')">${boardIconSvg("i-copy")}${escapeHtml(code.length > 18 ? code.slice(0, 17) + "…" : code)}</button>` : ""}
+          </div>` : ""}
+        </div>`;
+    }
+    if (earlier.length) {
+      timeline += `<button type="button" class="od-earlier${todayEarlierOpen ? " open" : ""}" onclick="toggleTodayEarlier()" aria-expanded="${todayEarlierOpen}">${boardIconSvg("i-chevron")}Earlier today · ${earlier.length}</button>`;
+      if (todayEarlierOpen) timeline += `<div class="od-line">${earlier.map((e) => todayItemHtml(e, "past")).join("")}</div>`;
+    }
+    timeline += `${allDayBand}<div class="pd-sec">Rest of today</div>
+      <div class="od-line">${later.map((e) => todayItemHtml(e)).join("") || `<div class="od-empty">Nothing else planned today.</div>`}</div>`;
+  } else {
+    const past = day < today;
+    timeline = `${allDayBand}${allDay.length ? `<div class="pd-sec">Through the day</div>` : ""}
+      <div class="od-line">${timed.map((e) => todayItemHtml(e, past ? "past" : "")).join("") || `<div class="od-empty">Nothing planned this day yet.</div>`}</div>`;
+  }
+
+  // Tonight: check-in time on the first night only, then which night
+  // it is, and on the last night that you check out tomorrow.
+  let night = "";
+  if (day < trip.endDate) {
+    const stay = cal.stays.find((s) => s.checkIn <= day && day < s.checkOut);
+    if (stay) {
+      const nights = daysBetweenDates(stay.checkIn, stay.checkOut);
+      const n = daysBetweenDates(stay.checkIn, day) + 1;
+      const inMins = minsOf(stay.idea.checkInTime), outMins = minsOf(stay.idea.checkOutTime);
+      const line = n === 1
+        ? `${inMins != null ? `Check in from ${clockLabel(inMins)}` : "Check in today"}${nights > 1 ? ` · ${nights} nights` : ""}`
+        : `Night ${n} of ${nights}${n === nights ? ` · check out tomorrow${outMins != null ? ` by ${clockLabel(outMins)}` : ""}` : ""}`;
+      night = `
+        <button type="button" class="pd-night" onclick="openTodaySheet('stay', '${stay.idea.id}')">
+          ${categoryTileHtml("lodging")}
+          <span class="pd-text"><span class="t">${escapeHtml(stay.idea.title)}</span><span class="s">${escapeHtml(line)}</span></span>
+          ${isStayBooked(stay.idea) ? "" : `<span class="not-booked-tag">Not booked</span>`}
+        </button>`;
+    } else {
+      night = `
+        <button type="button" class="pd-night none" onclick="openTodaySheet('nostay')">
+          ${flagIconHtml("i-stop")}
+          <span class="pd-text"><span class="t">No lodging tonight</span><span class="s">Tap to add a stay</span></span>
+        </button>`;
+    }
+  }
+
+  // Tomorrow: its first plan, and how many more.
+  let peek = "";
+  if (day < trip.endDate) {
+    const next = addDays(day, 1);
+    const list = todayEntries(next, cal).timed;
+    const nextLabel = parseLocalDate(next).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    peek = `
+      <div class="pd-sec">${isToday ? "Tomorrow" : escapeHtml(nextLabel)}</div>
+      <button type="button" class="od-peek" onclick="todayGoToDay('${next}')">
+        ${list.length
+          ? `${categoryTileHtml(list[0].kind === "stay" ? "lodging" : list[0].idea.activityType)}
+             <span class="pd-text"><span class="t">${escapeHtml(list[0].title)}</span><span class="s">${escapeHtml(list[0].label)}${list.length > 1 ? ` · + ${list.length - 1} more` : ""}</span></span>`
+          : `<span class="pd-text"><span class="t">Nothing planned yet</span><span class="s">${escapeHtml(nextLabel)}</span></span>`}
+        ${boardIconSvg("i-chevron", "go")}
+      </button>`;
+  }
+
+  return `
+    <div class="pd-view od-view">
+      <div class="pd-stripbar">
+        <div class="pd-strip" role="tablist" aria-label="Days">${strip}</div>
+        <span class="pd-divider" aria-hidden="true"></span>
+        <button type="button" class="od-switch" onclick="setPhonePlanMode(true)" aria-label="Switch to the planning calendar">${boardIconSvg("i-cal")}Plan</button>
+      </div>
+      <div class="od-title">
+        <h2>${isToday ? "Today" : escapeHtml(parseLocalDate(day).toLocaleDateString(undefined, { weekday: "long" }))}</h2>
+        <span class="sub">${escapeHtml(parseLocalDate(day).toLocaleDateString(undefined, { month: "long", day: "numeric" }))} · Day ${days.indexOf(day) + 1}</span>
+      </div>
+      ${top}
+      ${timeline}
+      ${night ? `<div class="pd-sec">Tonight</div>${night}` : ""}
+      ${peek}
+    </div>
+    <button type="button" class="od-fab" onclick="openTodaySheet('add')" aria-label="Add to this day">${boardIconSvg("i-plus")}</button>
+    ${todaySheet ? todaySheetHtml(trip, cal) : ""}
+  `;
+}
+
+function todaySheetHtml(trip, cal) {
+  const s = todaySheet;
+  let body = "";
+  if (s.kind === "item" || s.kind === "stay") {
+    const idea = cal.itineraryIdeas.find((i) => i.id === s.id);
+    if (!idea) { todaySheet = null; return ""; }
+    const url = directionsUrl(idea);
+    const { code, note } = confirmationParts(idea);
+    const place = (idea.location && idea.location.placeName) || "";
+    let sub, extra = "";
+    if (s.kind === "stay") {
+      const stay = cal.stays.find((x) => x.idea.id === idea.id);
+      const inMins = minsOf(idea.checkInTime), outMins = minsOf(idea.checkOutTime);
+      sub = stay
+        ? `Check in ${shortDateLabel(stay.checkIn)}${inMins != null ? ` from ${clockLabel(inMins)}` : ""} · out ${shortDateLabel(stay.checkOut)}${outMins != null ? ` by ${clockLabel(outMins)}` : ""}`
+        : "";
+      extra = `<button type="button" class="od-link" onclick="todayOpenCard('${idea.id}')">Change nights or details in its card</button>`;
+    } else {
+      const slot = idea.scheduled.slot;
+      const exact = minsOf(todayTimeOf(idea));
+      sub = `${shortDateLabel(idea.scheduled.date)} · ${exact != null ? clockLabel(exact) : (CALENDAR_SLOTS.find((x) => x.key === slot) || {}).label || ""}`;
+      if (isLockedOnCalendar(idea)) {
+        extra = `<p class="pd-hint od-locked">${boardIconSvg("i-pin")}Placed by its departure date and time. <button type="button" class="od-link" onclick="todayOpenCard('${idea.id}')">Change them in its card</button></p>`;
+      } else {
+        const days = scheduledDateRange(trip.startDate, daysBetweenDates(trip.startDate, trip.endDate) + 1);
+        extra = `
+          <div class="od-change"><h4>Change plans</h4>
+            <div class="od-chips">${CALENDAR_PANEL_SLOTS.map((k) => `<button type="button" class="${k === slot ? "on" : ""}" onclick="todayChangeSlot('${idea.id}', '${k}')">${(CALENDAR_SLOTS.find((x) => x.key === k) || {}).label}</button>`).join("")}</div>
+            ${slot === "allday" ? "" : `<label class="od-field">Time<input type="time" value="${escapeHtml(idea.reservationTime || "")}" onchange="todayChangeTime('${idea.id}', this.value)"></label>`}
+            <label class="od-field">Day<select onchange="todayChangeDay('${idea.id}', this.value)">${days.map((d) => `<option value="${d}" ${d === idea.scheduled.date ? "selected" : ""}>${escapeHtml(parseLocalDate(d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}</option>`).join("")}</select></label>
+          </div>
+          <button type="button" class="od-remove" onclick="todayRemove('${idea.id}')">Remove from day</button>`;
+      }
+    }
+    body = `
+      <div class="od-sheet-head">${categoryTileHtml(idea.activityType)}<div><h3>${escapeHtml(idea.title)}</h3>${sub ? `<div class="s">${escapeHtml(sub)}</div>` : ""}</div></div>
+      ${place ? `<p class="pd-hint od-place">${escapeHtml(place)}</p>` : ""}
+      <div class="od-btns">
+        ${url ? `<a class="main" href="${url}" target="_blank" rel="noopener">${boardIconSvg("i-nav")}Directions</a>` : `<button type="button" class="main" disabled>${boardIconSvg("i-nav")}No address yet</button>`}
+        <button type="button" onclick="copyConfirmation('${idea.id}')" ${code ? "" : "disabled"}>${boardIconSvg("i-copy")}Copy</button>
+      </div>
+      ${code ? `<div class="od-code"><div class="k">Confirmation</div><div class="v">${escapeHtml(code)}</div>${note ? `<div class="n">${escapeHtml(note)}</div>` : ""}</div>` : ""}
+      ${extra}`;
+  } else if (s.kind === "add") {
+    const day = todayDay;
+    const waiting = cal.unscheduledIdeas.filter((i) => !AUTO_SCHEDULE_TYPES.includes(i.activityType));
+    body = `
+      <h3>Add to ${day === localTodayKey() ? "today" : escapeHtml(shortDateLabel(day))}</h3>
+      <form class="od-quick" onsubmit="event.preventDefault(); todayQuickAdd()">
+        <input id="today-quick-title" placeholder="What are you adding?" autocomplete="off" maxlength="25" oninput="this.form.querySelector('button').disabled = !this.value.trim()">
+        <button type="submit" disabled>Add</button>
+      </form>
+      <div class="od-chips od-quick-slots">${REGULAR_SLOT_KEYS.map((k) => `<button type="button" class="${k === s.slot ? "on" : ""}" onclick="todayPickSlot(this, '${k}')">${(CALENDAR_SLOTS.find((x) => x.key === k) || {}).label}</button>`).join("")}</div>
+      <div class="pd-group">Or one that isn't on a day yet</div>
+      ${waiting.map((i) => `
+        <div class="pd-row"><button type="button" class="pd-card" onclick="todayPlaceWaiting('${i.id}')">${categoryTileHtml(i.activityType)}
+          <span class="pd-text"><span class="t">${escapeHtml(i.title)}</span>${i.location && i.location.placeName ? `<span class="s">${escapeHtml(i.location.placeName)}</span>` : ""}</span></button></div>`).join("")
+        || `<p class="pd-hint">Nothing waiting in Building blocks.</p>`}`;
+  } else if (s.kind === "nostay") {
+    body = `
+      <h3>No lodging: night of ${escapeHtml(shortDateLabel(todayDay))}</h3>
+      <p class="pd-hint">Nothing booked for this night.</p>
+      <div class="od-btns"><button type="button" class="main" onclick="todayAddStay()">${boardIconSvg("i-plus")}Add a stay</button></div>`;
+  }
+  // Only slide in when it first opens, not on every redraw while it's up
+  // (changing the time of day redraws the sheet in place).
+  const settled = s.shown ? " no-enter" : "";
+  s.shown = true;
+  return `
+    <div class="pd-sheet-back${settled}" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+    <div class="pd-sheet${settled}" role="dialog" aria-label="Details" data-swipe-close="closeTodaySheet"><div class="pd-grab" aria-hidden="true"></div>${body}</div>`;
+}
+
+/* Today: what each tap does */
+
+function todayGoToDay(day) {
+  todaySheet = null;
+  keepDayInPlace(() => { todayDay = day; });
+}
+
+function setPhonePlanMode(on) {
+  phonePlanMode = on;
+  todaySheet = null;
+  phoneSheet = null;
+  phonePlacingId = null;
+  // Each view opens on the day the other was showing.
+  if (on && todayDay) phoneDay = todayDay;
+  if (!on && phoneDay) todayDay = phoneDay;
+  renderTabContent(getActiveTrip());
+}
+
+function toggleTodayEarlier() {
+  todayEarlierOpen = !todayEarlierOpen;
+  renderTabContent(getActiveTrip());
+}
+
+function openTodaySheet(kind, id) {
+  if (kind === "add") {
+    // "+" starts on the part of the day you're in now (Morning on any
+    // other day), the same cutoffs the calendar uses.
+    const now = new Date();
+    const slot = todayDay === localTodayKey() ? slotForTime(`${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`) : "morning";
+    todaySheet = { kind, slot };
+  } else {
+    todaySheet = { kind, id };
+  }
+  renderTabContent(getActiveTrip());
+}
+
+function closeTodaySheet() {
+  todaySheet = null;
+  renderTabContent(getActiveTrip());
+}
+
+function todayOpenCard(ideaId) {
+  todaySheet = null;
+  openCalendarCard(null, ideaId);
+}
+
+function copyConfirmation(ideaId) {
+  const idea = getIdeas(getActiveTrip().id).find((i) => i.id === ideaId);
+  if (!idea || !idea.confirmationInfo) return;
+  const done = () => showToast("Confirmation details copied.");
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(idea.confirmationInfo).then(done, () => showToast("Couldn't copy. Long-press the text instead."));
+  else showToast("Couldn't copy. Long-press the text instead.");
+}
+
+function todayChangeSlot(ideaId, slot) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea || idea.scheduled.slot === slot) return;
+  placeIdeaOnCalendar(trip.id, ideaId, idea.scheduled.date, slot);
+  // An exact time from another part of the day would contradict the
+  // new one, so it's cleared; All day has no time at all.
+  const t = minsOf(idea.reservationTime);
+  if (t != null && (slot === "allday" || slotForTime(idea.reservationTime) !== slot)) updateIdea(trip.id, ideaId, { reservationTime: "" });
+  renderTabContent(trip);
+}
+
+function todayChangeTime(ideaId, value) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea) return;
+  updateIdea(trip.id, ideaId, { reservationTime: value });
+  // A time in another part of the day moves the card there too.
+  const slot = slotForTime(value);
+  if (slot && slot !== idea.scheduled.slot) placeIdeaOnCalendar(trip.id, ideaId, idea.scheduled.date, slot);
+  renderTabContent(trip);
+}
+
+function todayChangeDay(ideaId, day) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea || idea.scheduled.date === day) return;
+  todaySheet = null;
+  placeIdeaOnCalendar(trip.id, ideaId, day, idea.scheduled.slot);
+  renderTabContent(trip);
+  showToast(`${idea.title} moved to ${shortDateLabel(day)}.`);
+}
+
+function todayRemove(ideaId) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea) return;
+  const was = { ...idea.scheduled };
+  todaySheet = null;
+  unscheduleIdea(trip.id, ideaId);
+  renderTabContent(trip);
+  showToast(`${idea.title} is back in Building blocks.`, {
+    label: "Undo",
+    run: () => { scheduleIdea(trip.id, ideaId, was); renderTabContent(getActiveTrip()); }
+  });
+}
+
+// Time-of-day chips in the add sheet switch in place, so the title
+// you've typed isn't lost to a redraw.
+function todayPickSlot(btn, slot) {
+  if (todaySheet) todaySheet.slot = slot;
+  btn.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
+}
+
+// "+" with a typed title: a new card straight into The Itinerary on
+// this day (confirmed in round 2, interaction 8). It's an "Other" card
+// with just a title; the rest can be filled in later from its card.
+function todayQuickAdd() {
+  const trip = getActiveTrip();
+  const input = document.getElementById("today-quick-title");
+  const title = input ? input.value.trim() : "";
+  if (!title || !todaySheet) return;
+  const slot = todaySheet.slot || "morning";
+  const idea = addIdea(trip.id, { title, activityType: "other", selected: true });
+  // addIdea always starts a card outside The Itinerary (see storage.js);
+  // this one is going straight onto the day, so it moves in here.
+  updateIdea(trip.id, idea.id, { finalized: true });
+  placeIdeaOnCalendar(trip.id, idea.id, todayDay, slot);
+  todaySheet = null;
+  renderTabContent(trip);
+  showToast(`Added ${title} to ${(CALENDAR_SLOTS.find((x) => x.key === slot) || {}).label}.`, {
+    label: "Undo",
+    run: () => { deleteIdea(trip.id, idea.id); renderTabContent(getActiveTrip()); }
+  });
+}
+
+function todayPlaceWaiting(ideaId) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea || !todaySheet) return;
+  const slot = todaySheet.slot || "morning";
+  todaySheet = null;
+  placeIdeaOnCalendar(trip.id, ideaId, todayDay, slot);
+  renderTabContent(trip);
+  showToast(`${idea.title} added to ${(CALENDAR_SLOTS.find((x) => x.key === slot) || {}).label}.`, {
+    label: "Undo",
+    run: () => { unscheduleIdea(trip.id, ideaId); renderTabContent(getActiveTrip()); }
+  });
+}
+
+function todayAddStay() {
+  const trip = getActiveTrip();
+  todaySheet = null;
+  handleAddLodgingCardForGap(trip.id, todayDay, addDays(todayDay, 1));
+}
+
+// The countdown on Up next and the fading of past plans follow the
+// clock: Today redraws itself once a minute while it's on screen and
+// nothing is open on top of it.
+setInterval(() => {
+  if (document.visibilityState !== "visible" || currentScreen !== "trip" || currentTab !== "itinerary") return;
+  if (todaySheet || openIdeaId || openPlaceDay) return;
+  const trip = getActiveTrip();
+  if (trip && showTodayView(trip)) renderTabContent(trip);
+}, 60 * 1000);
+
+/* ---- Switching days without the page jumping (LUV-10) ---- */
+// Tapping a day in the strip (Today or the phone calendar) changes the
+// day below and nothing else moves: the strip keeps its sideways scroll
+// and stays pinned, and the page only scrolls if you'd scrolled past the
+// top of the old day (then the new day starts right under the strip).
+let phoneStripX = null;
+function keepDayInPlace(change) {
+  const bar = document.querySelector(".pd-stripbar");
+  const strip = bar && bar.querySelector(".pd-strip");
+  if (strip) phoneStripX = strip.scrollLeft;
+  const view = document.querySelector(".pd-view");
+  let y = window.scrollY;
+  if (bar && view) {
+    const firstBelow = bar.nextElementSibling;
+    const dayTop = firstBelow ? firstBelow.getBoundingClientRect().top + window.scrollY - bar.offsetHeight - 8 : 0;
+    y = Math.min(window.scrollY, Math.max(0, dayTop));
+  }
+  change();
+  closeOpenCalendarPopovers();
+  renderTabContent(getActiveTrip());
+  window.scrollTo(0, y);
+}
+
+// Runs after every redraw of the Itinerary tab on a phone: puts the
+// strip back where it was, and only scrolls it if the chosen day is off
+// screen (the first time, or after jumping from Tomorrow's peek).
+function restorePhoneStrip() {
+  const strip = document.querySelector(".pd-stripbar .pd-strip");
+  if (!strip) { phoneStripX = null; return; }
+  const first = phoneStripX == null;
+  if (!first) strip.scrollLeft = phoneStripX;
+  const on = strip.querySelector(".pd-day.on");
+  if (on) {
+    const left = on.offsetLeft - strip.offsetLeft, right = left + on.offsetWidth;
+    if (left < strip.scrollLeft || right > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollTo({ left: left - (strip.clientWidth - on.offsetWidth) / 2, behavior: first ? "auto" : "smooth" });
+    }
+  }
+  strip.onscroll = () => { phoneStripX = strip.scrollLeft; };
+  phoneStripX = strip.scrollLeft;
+}
+
+/* ---- Swipe down to close (LUV-10) ---- */
+// Every bottom sheet, and the full-screen card panel on a phone, closes
+// by pulling it down (Luvean's ask, 2026-12-14), as well as by tapping
+// outside it. Anything that should get this carries
+// data-swipe-close="<name of the function that closes it>".
+//
+// How it feels, since that was the point of the review:
+//   - It only starts following the finger after a clear 8px pull down,
+//     so taps on buttons inside still work.
+//   - It only starts while whatever's under the finger is scrolled to
+//     its top, so a long list or panel still scrolls normally.
+//   - Past about a quarter of its height, or on a quick flick, it slides
+//     away; anything less springs back. The easing is the one iOS uses
+//     for its own sheets (no bounce).
+//   - While anything is open, the page behind it is frozen, so pulling
+//     never drags the day underneath along with it.
+function wireSwipeToClose() {
+  // Phone width only: on a laptop the panel is a side panel, and a
+  // mouse drag shouldn't close it.
+  if (!isPhoneCalendar()) { lockPageScroll(false); return; }
+  document.querySelectorAll("[data-swipe-close]").forEach((el) => {
+    if (el.dataset.swipeWired) return;
+    el.dataset.swipeWired = "1";
+    let g = null;
+    const scrolledAbove = (target) => {
+      for (let n = target; n && n !== el.parentElement; n = n.parentElement) if (n.scrollTop > 0) return true;
+      return false;
+    };
+    el.addEventListener("pointerdown", (e) => {
+      if (e.button > 0 || e.target.closest("input, select, textarea, [contenteditable]")) return;
+      g = { y0: e.clientY, last: e.clientY, t: performance.now(), v: 0, dy: 0, on: false, id: e.pointerId, target: e.target };
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!g) return;
+      const dy = e.clientY - g.y0;
+      if (!g.on) {
+        if (dy < -8) { g = null; return; }
+        if (dy < 8) return;
+        if (scrolledAbove(g.target)) { g = null; return; }
+        g.on = true; g.y0 = e.clientY;
+        try { el.setPointerCapture(g.id); } catch (err) { /* pointer already gone */ }
+        el.classList.add("is-dragging");
+      }
+      const now = performance.now();
+      g.v = (e.clientY - g.last) / Math.max(1, now - g.t);
+      g.last = e.clientY; g.t = now;
+      g.dy = Math.max(0, e.clientY - g.y0);
+      const y = g.dy || Math.min(0, e.clientY - g.y0) / 4; // pulling up meets resistance
+      el.style.transform = `translate3d(0, ${y}px, 0)`;
+      const scrim = swipeScrimFor(el);
+      if (scrim) scrim.style.opacity = String(1 - Math.min(1, g.dy / el.offsetHeight));
+    });
+    el.addEventListener("touchmove", (e) => { if (g && g.on) e.preventDefault(); }, { passive: false });
+    const end = () => {
+      if (!g) return;
+      const was = g; g = null;
+      if (!was.on) return;
+      el.classList.remove("is-dragging");
+      // The click that ends a drag shouldn't press whatever's under it.
+      el.dataset.draggedAt = String(Date.now());
+      if (was.dy > el.offsetHeight * 0.25 || was.v > 0.5) slideClosed(el);
+      else {
+        const scrim = swipeScrimFor(el);
+        el.classList.add("is-settling"); if (scrim) scrim.classList.add("is-settling");
+        el.style.transform = ""; if (scrim) scrim.style.opacity = "";
+      }
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    el.addEventListener("click", (e) => {
+      if (Date.now() - Number(el.dataset.draggedAt || 0) < 350) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+  });
+  lockPageScroll(isPhoneCalendar() && !!document.querySelector("[data-swipe-close]"));
+}
+
+function swipeScrimFor(el) {
+  const prev = el.previousElementSibling;
+  return prev && prev.hasAttribute("data-swipe-scrim") ? prev : null;
+}
+
+// Slides a sheet or panel away, then runs its close function.
+function slideClosed(el) {
+  const scrim = swipeScrimFor(el);
+  const close = window[el.dataset.swipeClose];
+  el.classList.remove("is-dragging");
+  el.classList.add("is-settling");
+  if (scrim) { scrim.classList.add("is-settling"); scrim.style.opacity = "0"; }
+  el.style.transform = "translate3d(0, 105%, 0)";
+  setTimeout(() => { if (typeof close === "function") close(); }, 360);
+}
+
+// Tapping outside a sheet slides it away the same way.
+function swipeCloseFrom(scrim) {
+  const el = scrim.nextElementSibling;
+  if (el && el.hasAttribute("data-swipe-close")) slideClosed(el);
+}
+
+// iPhone Safari ignores overflow:hidden on the page, so the page is
+// pinned with position:fixed at its current scroll while something is
+// open, and put back exactly there when it closes.
+let lockedPageY = null;
+function lockPageScroll(on) {
+  const b = document.body;
+  if (on && lockedPageY == null) {
+    lockedPageY = window.scrollY;
+    Object.assign(b.style, { position: "fixed", top: `-${lockedPageY}px`, left: "0", right: "0" });
+  } else if (!on && lockedPageY != null) {
+    const y = lockedPageY;
+    lockedPageY = null;
+    Object.assign(b.style, { position: "", top: "", left: "", right: "" });
+    window.scrollTo(0, y);
+  }
 }
 
 function openPhoneBlocks(slot) {
@@ -3815,7 +4477,7 @@ function calendarPanelHtml(trip, idea) {
     : "In Building blocks";
   const f = (field) => `data-field="${field}" oninput="panelInput(this)" onchange="panelCommit(this)"`;
   return `
-    <aside id="idea-panel" class="idea-panel ${panelJustOpened ? "is-entering" : ""}" role="dialog" aria-label="Calendar card details">
+    <aside id="idea-panel" class="idea-panel ${panelJustOpened ? "is-entering" : ""}" role="dialog" aria-label="Calendar card details" data-swipe-close="closeIdeaPanel">
       <div class="idea-panel-head">
         ${HOME_WAVES_SVG}
         <div class="idea-panel-row">
@@ -4362,7 +5024,7 @@ function placePanelHtml(trip) {
   const pill = n > 1 ? `${shortDateLabel(from)} – ${shortDateLabel(to)}` : shortDateLabel(from);
 
   return `
-    <aside id="idea-panel" class="idea-panel place-panel ${panelJustOpened ? "is-entering" : ""}" role="dialog" aria-label="Place details">
+    <aside id="idea-panel" class="idea-panel place-panel ${panelJustOpened ? "is-entering" : ""}" role="dialog" aria-label="Place details" data-swipe-close="closeIdeaPanel">
       <div class="idea-panel-head">
         ${HOME_WAVES_SVG}
         <div class="idea-panel-row">
