@@ -3135,10 +3135,13 @@ function itineraryTabHtml(trip) {
   // shorter - LUV-50) keeps its placement but is drawn in the sidebar's
   // "Outside the trip dates" group instead of on the calendar. Before
   // this, such a card was in neither place and simply vanished.
-  const placedIdeas = itineraryIdeas.filter((i) => i.scheduled && i.scheduled.date);
+  // Every card lands in exactly one of these three lists. A card saved
+  // somewhere the calendar can't draw counts as unscheduled (see
+  // isPlacedOnCalendar), so it can never fall through all three.
+  const placedIdeas = itineraryIdeas.filter(isPlacedOnCalendar);
   const scheduledIdeas = placedIdeas.filter((i) => !isPlacedOutsideTrip(i, trip.startDate, trip.endDate));
   const outsideIdeas = placedIdeas.filter((i) => isPlacedOutsideTrip(i, trip.startDate, trip.endDate));
-  const unscheduledIdeas = itineraryIdeas.filter((i) => !(i.scheduled && i.scheduled.date));
+  const unscheduledIdeas = itineraryIdeas.filter((i) => !isPlacedOnCalendar(i));
 
   const weeks = calendarWeeksForTrip(trip.startDate, trip.endDate);
 
@@ -3760,7 +3763,7 @@ function calendarPanelPlacementHtml(trip, idea) {
   if (isLockedOnCalendar(idea)) {
     return `<div class="cal-panel-locked">${boardIconSvg("i-pin")}<span>Placed on the calendar by its departure date and time. Change them below to move it.</span></div>`;
   }
-  const placed = !!(idea.scheduled && idea.scheduled.date);
+  const placed = isPlacedOnCalendar(idea);
   const days = scheduledDateRange(trip.startDate, daysBetweenDates(trip.startDate, trip.endDate) + 1);
   const dayOptions = days.map((d) => `<option value="${d}" ${placed && idea.scheduled.date === d ? "selected" : ""}>${parseLocalDate(d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</option>`).join("");
   const slot = placed ? idea.scheduled.slot : null;
@@ -3792,7 +3795,7 @@ function calendarPanelPlacementHtml(trip, idea) {
 }
 
 function calendarPanelHtml(trip, idea) {
-  const placed = !!(idea.scheduled && idea.scheduled.date);
+  const placed = isPlacedOnCalendar(idea);
   const dayPill = placed
     ? `${parseLocalDate(idea.scheduled.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}${idea.scheduled.slot !== "lodging" ? ` · ${(CALENDAR_SLOTS.find((x) => x.key === idea.scheduled.slot) || {}).label || ""}` : ""}`
     : "In Building blocks";
@@ -3841,7 +3844,7 @@ function placeIdeaOnCalendar(tripId, ideaId, dayKey, slotKey) {
   const trip = getActiveTrip();
   const idea = getIdeas(tripId).find((i) => i.id === ideaId);
   if (!idea || !trip) return false;
-  const wasAllDay = idea.scheduled && idea.scheduled.date && idea.scheduled.slot === "allday";
+  const wasAllDay = isPlacedOnCalendar(idea) && idea.scheduled.slot === "allday";
   let span = 1;
   if (wasAllDay && slotKey === "allday") {
     span = idea.scheduled.span || 1;
@@ -3861,7 +3864,8 @@ function handleCalendarPanelDay(dayKey) {
   const trip = getActiveTrip();
   const idea = getIdeas(trip.id).find((i) => i.id === openIdeaId);
   if (!idea || !dayKey) return;
-  const slot = idea.scheduled && idea.scheduled.date ? idea.scheduled.slot : "morning";
+  // A card that isn't drawable yet starts in the Morning, like a fresh one.
+  const slot = isPlacedOnCalendar(idea) ? idea.scheduled.slot : "morning";
   placeIdeaOnCalendar(trip.id, idea.id, dayKey, slot);
   // On the phone's one-day view, follow the card to its new day.
   if (isPhoneCalendar()) phoneDay = dayKey;
@@ -3872,7 +3876,7 @@ function handleCalendarPanelDay(dayKey) {
 function handleCalendarPanelSlot(slotKey) {
   const trip = getActiveTrip();
   const idea = getIdeas(trip.id).find((i) => i.id === openIdeaId);
-  if (!idea || !idea.scheduled.date || idea.scheduled.slot === slotKey) return;
+  if (!idea || !isPlacedOnCalendar(idea) || idea.scheduled.slot === slotKey) return;
   placeIdeaOnCalendar(trip.id, idea.id, idea.scheduled.date, slotKey);
   refreshIdeaPanel();
   renderTabContent(trip);
@@ -3914,6 +3918,29 @@ function placedDayKeys(idea) {
   const { date, slot, span } = idea.scheduled;
   if (slot === "allday" || slot === "lodging") return scheduledDateRange(date, span || 1);
   return [date];
+}
+
+// Can the calendar actually draw where this card is saved? The calendar
+// finds a card's spot by matching its saved date against the day keys
+// it lays out ("2026-12-01") and its saved slot against the rows it
+// knows. A card whose saved date or slot matches neither has a date, so
+// it isn't "waiting", but it has no cell either, so before this check
+// it was drawn nowhere at all (found on the "date issues" test trip,
+// LUV-55). Anything that fails this check is treated as not placed: it
+// shows in Building blocks, and placing it again overwrites the bad
+// value. Nothing here rewrites what's saved; a render only reads.
+const ISO_DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+function isPlacedOnCalendar(idea) {
+  const s = idea.scheduled;
+  if (!s || !s.date) return false;
+  if (typeof s.date !== "string" || !ISO_DAY_KEY.test(s.date)) return false;
+  // Rules out impossible days like "2026-02-31", which a Date quietly
+  // rolls over into March.
+  if (isoDateKey(parseLocalDate(s.date)) !== s.date) return false;
+  if (typeof s.slot !== "string" || !Object.prototype.hasOwnProperty.call(CALENDAR_SLOT_ROWS, s.slot)) return false;
+  // A span has to be a whole number of slots or days, at least 1.
+  if (s.span !== undefined && s.span !== null && !(Number.isInteger(s.span) && s.span >= 1)) return false;
+  return true;
 }
 
 // True when none of a placed card's days fall inside start..end. A
