@@ -38,12 +38,16 @@
      night with nowhere to sleep yet, like the laptop's week tabs. */
   .pd-stripbar { position: sticky; top: var(--header-h, 0px); z-index: 5; background: var(--bg); margin: 0 -16px; padding: 8px 16px 10px; display: flex; align-items: stretch; gap: 8px; }
   .pd-strip { position: static; margin: 0; padding: 0; flex: 1; min-width: 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
-  /* NEW (LUV-79): Building blocks as a chip at the end of the strip. It
-     never scrolls away with the days, and the gradient count only shows
-     when something is waiting, so an empty chip stays quiet. */
-  .pd-blocks-chip { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 58px; padding: 6px 0; border-radius: 15px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 0.62rem; line-height: 1.1; font-weight: 750; color: var(--ink-soft); cursor: pointer; }
-  .pd-blocks-chip .n { min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: 0.8rem; line-height: 1.3; font-weight: 800; color: #fff; background: var(--brand-grad); }
-  .pd-blocks-chip .n.zero { color: var(--ink-faint); background: none; padding: 0; }
+  /* NEW (LUV-79): Building blocks as a chip at the end of the strip.
+     It's deliberately NOT another day pill: a divider line sets it
+     apart, it's a soft purple tint (the place pill's colours) instead
+     of white, and it carries a stacked-cards icon. The count only turns
+     solid when something is waiting, so an empty chip stays quiet. */
+  .pd-stripbar .pd-divider { flex: none; width: 1px; align-self: stretch; margin: 6px 0; background: var(--border); }
+  .pd-blocks-chip { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 60px; padding: 6px 0; border-radius: 15px; border: 0; background: linear-gradient(160deg, #EEE3FF 0%, #FBE1EE 100%); font: inherit; font-size: 0.62rem; line-height: 1.1; font-weight: 750; color: #5A3596; cursor: pointer; position: relative; }
+  .pd-blocks-chip .ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .pd-blocks-chip .n { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; border: 2px solid var(--bg); font-size: 0.7rem; line-height: 16px; font-weight: 800; color: #fff; background: var(--brand-grad); box-sizing: border-box; }
+  .pd-blocks-chip.is-empty { background: none; border: 1.5px dashed var(--border); color: var(--ink-faint); }
   body.is-placing .pd-blocks-chip { display: none; }
   .pd-strip::-webkit-scrollbar { display: none; }
   .pd-day { position: relative; flex: none; width: 46px; padding: 7px 0; border-radius: 15px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 0.66rem; font-weight: 700; color: var(--ink-soft); cursor: pointer; scroll-snap-align: start; transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
@@ -182,7 +186,7 @@ if (!IN_FRAME && window.innerWidth > 640) {
 <div class="card">
   <h2>Every tap, to confirm in one pass</h2>
   <ol>
-    <li><b>Blocks chip</b> (right end of the strip): tap it for the same Building blocks sheet as before. It shows how many cards are waiting in a gradient badge. With none waiting, it says "None" in grey, so it doesn't call for attention.</li>
+    <li><b>Blocks chip</b> (right end of the strip, past a divider line): tap it for the same Building blocks sheet as before. It's soft purple with a stacked-cards icon so it doesn't read as another day, and a badge on its corner counts the waiting cards. With none waiting, it becomes a quiet dashed outline with no badge.</li>
     <li><b>Day strip</b> scrolls sideways in the space left of the chip. On a short trip (7 days), the last day or two scroll under the chip. Nothing else about it changes.</li>
     <li><b>While placing a card</b>, the chip hides, the way the bar did. The "Tap where … goes" banner and its Cancel take over, and the strip still switches days.</li>
     <li><b>"+ Add" in an empty part of the day</b> still opens the sheet for that spot. Unchanged.</li>
@@ -374,7 +378,8 @@ function render() {
     <main class="screen">
       <div class="pd-stripbar">
         <div class="pd-strip" id="strip">${strip}</div>
-        ${(() => { const n = cards.filter((c) => !c.at).length; return `<button type="button" class="pd-blocks-chip" id="blocks" aria-label="Building blocks, ${n ? n + " waiting" : "none waiting"}">Blocks<span class="n${n ? "" : " zero"}">${n || "None"}</span></button>`; })()}
+        <span class="pd-divider" aria-hidden="true"></span>
+        ${(() => { const n = cards.filter((c) => !c.at).length; return `<button type="button" class="pd-blocks-chip${n ? "" : " is-empty"}" id="blocks" aria-label="Building blocks, ${n ? n + " waiting" : "none waiting"}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M6.5 6.5h11M9 3h6"/></svg>Blocks${n ? `<span class="n">${n}</span>` : ""}</button>`; })()}
       </div>
       ${placing ? `<div class="pd-placing">${tile(placing.type)}<div>Tap where <b>${esc(placing.t)}</b> goes</div><button type="button" id="cancel-place">Cancel</button></div>` : ""}
       <div class="pd-day-body">
