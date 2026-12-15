@@ -137,10 +137,16 @@
   /* Swipe a sheet down to close it (or tap outside it). It follows
      your finger, and closes if you pull it past about a quarter of
      its height or flick it down. */
-  .pd-sheet { touch-action: pan-x; }
+  /* Opens with the same easing iOS uses for its sheets (no bounce),
+     and only the sheet's transform and the backdrop's opacity animate,
+     which phones can do smoothly at 60fps. */
+  .pd-sheet { animation: od-sheet-in .42s cubic-bezier(.32,.72,0,1); will-change: transform; overscroll-behavior: contain; }
+  @keyframes od-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+  .pd-sheet-back { animation: od-fade-in .3s ease-out; }
+  @keyframes od-fade-in { from { opacity: 0; } }
   .pd-sheet.is-dragging { animation: none; transition: none; }
-  .pd-sheet.is-settling { transition: transform .25s cubic-bezier(.2,.8,.3,1); }
-  .pd-sheet-back { transition: opacity .25s; }
+  .pd-sheet.is-settling { animation: none; transition: transform .38s cubic-bezier(.32,.72,0,1); }
+  .pd-sheet-back.is-settling { animation: none; transition: opacity .38s cubic-bezier(.32,.72,0,1); }
   .pd-grab { cursor: grab; padding: 6px 0; background-clip: content-box; height: 5px; box-sizing: content-box; }
   .od-quick { display: flex; gap: 8px; }
   .od-quick input { flex: 1; min-width: 0; font: inherit; font-size: 0.95rem; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); }
@@ -199,14 +205,14 @@ if (!IN_FRAME && window.innerWidth > 640) {
 <div class="card">
   <h2>Every tap, to confirm in one pass</h2>
   <ol>
-    <li><b>Day strip:</b> opens on today. Today is outlined, past days fade.</li>
+    <li><b>Day strip:</b> opens on today. Today is outlined, past days fade. Tapping a day changes the day below without moving the strip or the page.</li>
     <li><b>Up next card</b> (today only): the next plan that hasn't started, with how long until it. Tap it for its sheet.</li>
     <li><b>Directions</b> opens Google Maps to the card's address.</li>
     <li><b>Code</b> on Up next copies the confirmation details.</li>
     <li><b>"Earlier today · N"</b> folds away what's already happened. Tap to open.</li>
     <li><b>All day</b> things sit in their own row of small chips above the timeline, side by side (sideways scroll if there are many). Tap one for its sheet.</li>
     <li><b>Timeline plans:</b> tap one for its sheet. Past ones fade. No checkboxes.</li>
-    <li><b>Closing a sheet:</b> swipe it down (or tap outside it). It follows your finger.</li>
+    <li><b>Closing a sheet:</b> swipe it down (or tap outside it). It follows your finger, closes past about a quarter or on a flick, and springs back otherwise. Every sheet and panel in the app gets this.</li>
     <li><b>Plan sheet:</b> Directions, Copy, the confirmation details in large type, then Change plans (time of day, exact time, move to another day).</li>
     <li><b>Remove from day</b> sends it back to Building blocks, with Undo.</li>
     <li><b>Tonight:</b> the first night says the check-in time, later nights say "Night 2 of 3", and the last night adds "check out tomorrow." On the day you leave, <b>Check out</b> shows in the timeline at its time (Jul 13 has one at 8:30am, under Earlier today). Tap for the stay's sheet. With nothing booked it's the red No lodging row.</li>
@@ -348,6 +354,20 @@ function itemHtml(c, state) {
   </button>`;
 }
 
+// Switching days keeps the strip pinned where it is. If you've
+// scrolled down, the new day starts at its top, right under the strip;
+// if the header is still showing, nothing moves at all.
+function switchDay(d) {
+  day = d; sheet = null;
+  const bar = document.querySelector(".pd-stripbar");
+  const body = document.querySelector(".od-body");
+  // The scroll position where the day's top sits just under the pinned strip.
+  const dayTop = body && bar ? body.getBoundingClientRect().top + window.scrollY - bar.offsetHeight : 0;
+  const y = Math.min(window.scrollY, Math.max(0, dayTop));
+  render();
+  window.scrollTo(0, y);
+}
+
 function render() {
   const isToday = day === TODAY;
   const strip = days.map((d) => `
@@ -427,8 +447,20 @@ function render() {
     <button type="button" class="od-fab" id="fab" aria-label="Add to this day">${ico("i-plus")}</button>
     ${sheetHtml()}
     <div class="app-toast" id="toast"></div>`;
-  const on = document.querySelector(".pd-day.on");
-  if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+  // Keep the day strip where it was: re-drawing it would otherwise
+  // reset its sideways scroll. Only nudge it if the chosen day is off
+  // screen (the first time, or after a jump from Tomorrow's peek).
+  const stripEl = document.getElementById("strip");
+  if (stripEl) {
+    if (render.stripX != null) stripEl.scrollLeft = render.stripX;
+    const on = stripEl.querySelector(".pd-day.on");
+    if (on) {
+      const l = on.offsetLeft - stripEl.offsetLeft, r = l + on.offsetWidth;
+      if (l < stripEl.scrollLeft || r > stripEl.scrollLeft + stripEl.clientWidth) stripEl.scrollTo({ left: l - (stripEl.clientWidth - on.offsetWidth) / 2, behavior: render.stripX == null ? "auto" : "smooth" });
+    }
+    stripEl.onscroll = () => { render.stripX = stripEl.scrollLeft; };
+    render.stripX = stripEl.scrollLeft;
+  }
   wire();
 }
 
@@ -470,42 +502,66 @@ function sheetHtml() {
   return `<div class="pd-sheet-back" id="sheet-back"></div><div class="pd-sheet" role="dialog"><div class="pd-grab"></div>${body}</div>`;
 }
 
-// Swipe a sheet down to close it. The sheet follows the finger from
-// anywhere on it while its own content is scrolled to the top (so a
-// long list still scrolls normally), and closes past ~25% or on a flick.
+// Swipe a sheet down to close it. It only starts following once the
+// finger has clearly moved down (8px), so taps on buttons inside still
+// work, and only while the sheet's own content is scrolled to the top,
+// so a long list scrolls normally. Pulling past ~25% of its height, or
+// a quick flick, closes it; anything less springs back.
 function wireSheetSwipe() {
   const el = document.querySelector(".pd-sheet");
   const back = document.getElementById("sheet-back");
   if (!el) return;
-  let start = null;
+  let g = null;
   el.addEventListener("pointerdown", (e) => {
     if (e.target.closest("input, select, textarea")) return;
-    if (el.scrollTop > 0 && !e.target.closest(".pd-grab")) return;
-    start = { y: e.clientY, t: performance.now(), dy: 0 };
-    el.setPointerCapture(e.pointerId);
-    el.classList.add("is-dragging");
+    g = { y0: e.clientY, last: e.clientY, t: performance.now(), v: 0, dy: 0, on: false, id: e.pointerId };
   });
   el.addEventListener("pointermove", (e) => {
-    if (!start) return;
-    start.dy = Math.max(0, e.clientY - start.y);
-    el.style.transform = `translateY(${start.dy}px)`;
-    if (back) back.style.opacity = String(1 - Math.min(1, start.dy / el.offsetHeight));
+    if (!g) return;
+    const dy = e.clientY - g.y0;
+    if (!g.on) {
+      if (dy < 8 || (el.scrollTop > 0 && !e.target.closest(".pd-grab"))) { if (dy < -8) g = null; return; }
+      g.on = true; g.y0 = e.clientY; el.setPointerCapture(g.id);
+      el.classList.add("is-dragging");
+    }
+    const now = performance.now();
+    g.v = (e.clientY - g.last) / Math.max(1, now - g.t); g.last = e.clientY; g.t = now;
+    g.dy = Math.max(0, e.clientY - g.y0);
+    // Pulling up past the top meets resistance instead of a hard stop.
+    const up = Math.min(0, e.clientY - g.y0);
+    const y = g.dy || up / 4;
+    el.style.transform = `translate3d(0, ${y}px, 0)`;
+    if (back) back.style.opacity = String(1 - Math.min(1, g.dy / el.offsetHeight));
+    e.preventDefault();
   });
   const end = () => {
-    if (!start) return;
-    const { dy, t } = start; start = null;
-    el.classList.remove("is-dragging"); el.classList.add("is-settling");
-    const flick = dy > 30 && dy / (performance.now() - t) > 0.6;
-    if (dy > el.offsetHeight * 0.25 || flick) {
-      el.style.transform = "translateY(110%)"; if (back) back.style.opacity = "0";
-      setTimeout(() => { sheet = null; render(); }, 220);
-    } else {
+    if (!g) return;
+    const was = g; g = null;
+    if (!was.on) return;
+    el.classList.remove("is-dragging");
+    if (was.dy > el.offsetHeight * 0.25 || was.v > 0.5) closeSheet();
+    else {
+      el.classList.add("is-settling"); if (back) back.classList.add("is-settling");
       el.style.transform = ""; if (back) back.style.opacity = "";
-      if (dy < 4) el.classList.remove("is-settling");
     }
+    // Swallow the click that ends a drag, so it doesn't press a button.
+    el.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
   };
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", end);
+}
+
+// Every way of closing a sheet (swipe, tapping outside) slides it down
+// the same way, then removes it.
+function closeSheet() {
+  const el = document.querySelector(".pd-sheet");
+  const back = document.getElementById("sheet-back");
+  if (!el) { sheet = null; render(); return; }
+  el.classList.remove("is-dragging"); el.classList.add("is-settling");
+  if (back) back.classList.add("is-settling");
+  el.style.transform = "translate3d(0, 105%, 0)";
+  if (back) back.style.opacity = "0";
+  setTimeout(() => { sheet = null; render(); }, 380);
 }
 
 function toast(msg, undo) {
@@ -523,7 +579,7 @@ function toast(msg, undo) {
 function wire() {
   const $ = (s) => document.querySelector(s);
   const all = (s, f) => document.querySelectorAll(s).forEach(f);
-  all("[data-day]", (b) => b.onclick = () => { day = b.dataset.day; sheet = null; render(); window.scrollTo(0, 0); });
+  all("[data-day]", (b) => b.onclick = () => { switchDay(b.dataset.day); });
   all("[data-item]", (b) => b.onclick = (e) => { if (e.target.closest("[data-dir],[data-copy]")) return; sheet = { kind: "item", id: Number(b.dataset.item) }; render(); });
   all("[data-stay]", (b) => b.onclick = () => { sheet = { kind: "stay", id: Number(b.dataset.stay) }; render(); });
   all("[data-dir]", (b) => b.onclick = (e) => { e.stopPropagation(); toast("Opens Google Maps with directions to the address."); });
@@ -533,7 +589,7 @@ function wire() {
   if ($("#earlier")) $("#earlier").onclick = () => { earlierOpen = !earlierOpen; render(); };
   if ($("#nostay")) $("#nostay").onclick = () => { sheet = { kind: "nostay" }; render(); };
   if ($("#switch")) $("#switch").onclick = () => toast("Switches to the planning calendar, which shows a Today chip to come back.");
-  if ($("#sheet-back")) $("#sheet-back").onclick = () => { sheet = null; render(); };
+  if ($("#sheet-back")) $("#sheet-back").onclick = closeSheet;
   wireSheetSwipe();
   // "+" starts on the part of the day you're in now (Morning on other days).
   $("#fab").onclick = () => { const m = day === TODAY ? NOW : 0; sheet = { kind: "add", slot: m < 11 * 60 ? "morning" : m < 14 * 60 ? "midday" : m < 17 * 60 ? "afternoon" : "evening" }; render(); };
