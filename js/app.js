@@ -3460,7 +3460,10 @@ function phoneDayHtml(trip, cal) {
   const waiting = cal.unscheduledIdeas.length + cal.outsideIdeas.length;
   return `
     <div class="pd-view">
-      <div class="pd-strip" role="tablist" aria-label="Days">${strip}</div>
+      <div class="pd-stripbar">
+        <div class="pd-strip" role="tablist" aria-label="Days">${strip}</div>
+        ${placing ? "" : phoneBlocksChipHtml(waiting)}
+      </div>
       ${placing ? `
         <div class="pd-placing" role="status">
           ${categoryTileHtml(placing.activityType)}
@@ -3484,10 +3487,24 @@ function phoneDayHtml(trip, cal) {
       <div class="pd-grid">${cells.join("")}</div>
       ${night ? `<div class="pd-sec">Tonight</div>${night}` : ""}
     </div>
-    ${placing ? "" : `<button type="button" class="pd-bar" onclick="openPhoneBlocks(null)">Building blocks <span>${waiting ? `${waiting} to place` : "None waiting"}</span></button>`}
     ${phoneSheet ? phoneBlocksSheetHtml(trip, day, cal) : ""}
     ${cal.popovers}
   `;
+}
+
+// Building blocks on the phone (LUV-79): a chip at the end of the day
+// strip instead of a bar floating over the bottom of the day, which hid
+// part of it. It's set apart from the day pills on purpose (a divider,
+// a purple tint, an icon) so it doesn't read as one more day. The badge
+// only appears when something is waiting; with nothing waiting the chip
+// goes quiet but stays, so the sheet is always one tap away.
+function phoneBlocksChipHtml(waiting) {
+  return `
+    <span class="pd-divider" aria-hidden="true"></span>
+    <button type="button" class="pd-blocks-chip${waiting ? "" : " is-empty"}" onclick="openPhoneBlocks(null)"
+            aria-label="Building blocks, ${waiting ? `${waiting} waiting` : "none waiting"}">
+      ${boardIconSvg("i-blocks")}Blocks${waiting ? `<span class="n">${waiting}</span>` : ""}
+    </button>`;
 }
 
 // One card on the phone day. While another card is being placed, a
