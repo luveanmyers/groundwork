@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SetOut - Today, on the trip (LUV-10)</title>
+<!--
+  LUV-10 (step 5 of the LUV-22 redesign): the Itinerary tab on a phone
+  during the trip. The design was picked on 2026-12-13 in
+  mockup/on-trip-options.html (design-directions branch); this is the
+  same design redrawn with the real css/style.css and the shipped phone
+  calendar's pieces (day strip, chip, sheets), to confirm every tap
+  before it's built. "Now" is fixed at Tue 13 July, 8:42. Nothing here
+  is saved. Anything new is in the PREVIEW-ONLY block below.
+-->
+<link rel="stylesheet" href="../css/style.css" />
+<style>
+  /* ---- Mockup scaffolding only ---- */
+  body.frame-host { background: var(--canvas); background-attachment: fixed; }
+  .host { max-width: 1200px; margin: 0 auto; padding: 24px; display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .host-phone { width: 414px; height: 868px; border-radius: 56px; padding: 12px; background: #111; box-shadow: 0 50px 90px -30px rgba(20,10,40,.45); flex: none; position: sticky; top: 24px; }
+  .host-phone iframe { width: 390px; height: 844px; border: 0; border-radius: 44px; background: #fff; display: block; }
+  .host-notes { flex: 1; min-width: 320px; max-width: 640px; font-size: 0.9rem; line-height: 1.55; color: var(--ink); }
+  .host-notes .card { margin-bottom: 14px; }
+  .host-notes h1 { font-size: 1.4rem; margin: 0 0 4px; letter-spacing: -.02em; }
+  .host-notes h2 { font-size: 1rem; margin: 0 0 6px; }
+  .host-notes ol, .host-notes ul { padding-left: 20px; margin: 6px 0 0; }
+  .host-notes li { margin: 4px 0; }
+  .host-notes .q { color: #B25E00; font-weight: 700; }
+  .host-notes .reset { font: inherit; font-weight: 700; color: var(--accent); background: none; border: 0; cursor: pointer; padding: 0; }
+
+  /* ---- PREVIEW-ONLY: new styles, not in css/style.css yet ---- */
+
+  /* Shipped phone-calendar rules this screen reuses (LUV-80): the
+     header scrolls away and the strip pins to the top. */
+  .app-header { position: static; }
+  .pd-stripbar { top: 0; }
+
+  /* Day strip during the trip: today is outlined, past days fade. */
+  .pd-day.today:not(.on) { border: 2px solid #6A4A8A; }
+  .pd-day.past:not(.on) { opacity: .45; }
+
+  /* The chip at the end of the strip switches to the planning calendar
+     during the trip (the calendar shows a matching "Today" chip). */
+  .od-switch { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 60px; padding: 6px 0; border-radius: 15px; border: 1.5px solid var(--border); background: var(--surface); font: inherit; font-size: 0.62rem; line-height: 1.1; font-weight: 750; color: var(--ink-soft); cursor: pointer; }
+  .od-switch .ico { width: 18px; height: 18px; }
+
+  .od-body { padding-bottom: 96px; }
+  .od-title { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; }
+  .od-title h2 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -.03em; }
+  .od-title .sub { font-size: 0.82rem; font-weight: 650; color: var(--ink-soft); }
+
+  /* Up next: the one thing to know right now, compact. */
+  .od-next { margin-top: 12px; padding: 14px; border-radius: 20px; color: #fff; background: var(--hero-bg); box-shadow: 0 16px 30px -16px rgba(16,23,58,.7); cursor: pointer; text-align: left; border: 0; font: inherit; width: 100%; display: block; }
+  .od-next .k { font-size: 0.66rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
+  .od-next .row { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+  .od-next .t { font-size: 1.05rem; font-weight: 780; letter-spacing: -.01em; }
+  .od-next .s { font-size: 0.78rem; opacity: .8; margin-top: 1px; }
+  .od-next .when { margin-left: auto; text-align: right; flex: none; }
+  .od-next .when b { display: block; font-size: 1.05rem; }
+  .od-next .when span { font-size: 0.72rem; opacity: .8; }
+  .od-next .acts { display: flex; gap: 8px; margin-top: 12px; }
+  .od-next .acts > * { font: inherit; font-size: 0.8rem; font-weight: 750; color: #fff; background: rgba(255,255,255,.16); border: 0; border-radius: 999px; padding: 7px 12px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .od-next .acts .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; }
+  .od-next .acts .ico { width: 15px; height: 15px; }
+
+  /* "Earlier today": finished items fold into one quiet row. */
+  .od-earlier { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 14px; padding: 8px 4px; border: 0; background: none; font: inherit; font-size: 0.78rem; font-weight: 700; color: var(--ink-faint); cursor: pointer; }
+  .od-earlier .ico { width: 14px; height: 14px; transition: transform .2s; }
+  .od-earlier.open .ico { transform: rotate(90deg); }
+
+  /* The timeline: a dotted line with a time beside each plan. */
+  .od-line { position: relative; margin-top: 8px; }
+  .od-line::before { content: ""; position: absolute; left: 66px; top: 8px; bottom: 8px; border-left: 2px dotted var(--border); }
+  .od-item { position: relative; display: grid; grid-template-columns: 50px 18px minmax(0,1fr); gap: 0 8px; align-items: center; width: 100%; padding: 6px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .od-item .tm { font-size: 0.74rem; font-weight: 750; color: var(--ink-soft); text-align: right; }
+  .od-item .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid #8B7AB8; justify-self: center; position: relative; z-index: 1; }
+  .od-item .box { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); min-width: 0; }
+  .od-item .box .cat-tile { width: 32px; height: 32px; border-radius: 10px; }
+  .od-item .box .cat-tile .ico { width: 16px; height: 16px; }
+  .od-item .t { font-weight: 720; font-size: 0.92rem; letter-spacing: -.01em; }
+  .od-item .s { font-size: 0.74rem; color: var(--ink-soft); margin-top: 1px; }
+  .od-item .lock { margin-left: auto; width: 14px; height: 14px; color: var(--ink-faint); flex: none; }
+  .od-item.is-past { opacity: .45; }
+  .od-item.is-next .dot { background: #C85FA0; border-color: #C85FA0; box-shadow: 0 0 0 4px rgba(200,95,160,.18); }
+  .od-empty { font-size: 0.84rem; color: var(--ink-faint); padding: 14px 4px; }
+
+  /* Tomorrow's first plan, as a peek. */
+  .od-peek { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 12px; border-radius: 16px; border: 1.5px dashed var(--border); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .od-peek .cat-tile { width: 28px; height: 28px; border-radius: 9px; }
+  .od-peek .cat-tile .ico { width: 14px; height: 14px; }
+  .od-peek .t { font-weight: 700; font-size: 0.86rem; }
+  .od-peek .s { font-size: 0.74rem; color: var(--ink-soft); }
+  .od-peek .ico.go { margin-left: auto; width: 16px; height: 16px; color: var(--ink-faint); }
+
+  /* "+": add to the day while travelling. */
+  .od-fab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 20; width: 56px; height: 56px; border-radius: 50%; border: 0; color: #fff; background: var(--brand-grad); box-shadow: 0 14px 28px -10px rgba(120,40,110,.6); display: grid; place-items: center; cursor: pointer; }
+  .od-fab .ico { width: 24px; height: 24px; stroke-width: 2.4; }
+
+  /* Item sheet. */
+  .od-sheet-head { display: flex; gap: 12px; align-items: center; }
+  .od-sheet-head .cat-tile { width: 40px; height: 40px; border-radius: 12px; }
+  .od-sheet-head h3 { margin: 0; }
+  .od-sheet-head .s { font-size: 0.8rem; color: var(--ink-soft); }
+  .od-btns { display: flex; gap: 8px; margin-top: 14px; }
+  .od-btns button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 0.76rem; font-weight: 750; color: var(--ink); cursor: pointer; }
+  .od-btns button.main { border: 0; color: #fff; background: var(--brand-grad); }
+  .od-btns .ico { width: 18px; height: 18px; }
+  .od-code { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--bg); }
+  .od-code .k { font-size: 0.66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+  .od-code .v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.5rem; font-weight: 700; letter-spacing: .03em; margin-top: 2px; }
+  .od-code .n { font-size: 0.8rem; color: var(--ink-soft); margin-top: 2px; }
+  .od-change { margin-top: 16px; }
+  .od-change h4 { margin: 0 0 8px; font-size: 0.68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+  .od-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .od-chips button { font: inherit; font-size: 0.8rem; font-weight: 700; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+  .od-chips button.on { border-color: transparent; color: #fff; background: var(--brand-grad); }
+  .od-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 0.84rem; font-weight: 700; color: var(--ink-soft); }
+  .od-field input, .od-field select { font: inherit; font-size: 0.86rem; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+  .od-remove { width: 100%; margin-top: 16px; padding: 11px; border-radius: 14px; border: 1px solid var(--border); background: none; font: inherit; font-size: 0.86rem; font-weight: 750; color: var(--danger, #D1242F); cursor: pointer; }
+  .od-quick { display: flex; gap: 8px; }
+  .od-quick input { flex: 1; min-width: 0; font: inherit; font-size: 0.95rem; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); }
+  .od-quick button { font: inherit; font-weight: 800; padding: 0 16px; border-radius: 12px; border: 0; color: #fff; background: var(--brand-grad); cursor: pointer; }
+  .od-quick button:disabled { opacity: .4; }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+    <symbol id="i-land" viewBox="0 0 24 24"><path d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"/><circle cx="16.6" cy="6.4" r="1.5"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M2.5 10.4c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"/><path d="M2.5 15.3c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"/></symbol>
+    <symbol id="i-culture" viewBox="0 0 24 24"><path d="M7.5 20V6.3H9.3V8H11.1V6.3H12.9V8H14.7V6.3H16.5V20"/><path d="M10.7 20v-2.7a1.3 1.3 0 0 1 2.6 0V20"/><path d="M12 6.3V3.9"/><path d="M12 3.9l2.3.9-2.3.9"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M7.8 3.4h8.4c0 4.2-1.8 6.9-4.2 6.9S7.8 7.6 7.8 3.4Z"/><path d="M12 10.3v7.9"/><path d="M8.2 20.5h7.6"/></symbol>
+    <symbol id="i-explore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M15.3 8.5 13 13l-4.3 2.5L11 11z"/></symbol>
+    <symbol id="i-other" viewBox="0 0 24 24"><path d="M12 3.4v17.2"/><path d="M4 8.2l16 7.6"/><path d="M20 8.2 4 15.8"/></symbol>
+    <!-- Line pencil, on Location bars to show they can be clicked (LUV-52). -->
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <!-- Calendar gap flags (LUV-29): filled, so they read as signs at 14px. -->
+    <symbol id="i-stop" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><rect x="6" y="10.5" width="12" height="3" rx="1" fill="#fff" stroke="none"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10.3 3.2a2 2 0 0 1 3.4 0l8.6 15a2 2 0 0 1-1.7 3H3.4a2 2 0 0 1-1.7-3z"/><rect x="11" y="8.5" width="2" height="6.5" rx="1" fill="#fff" stroke="none"/><circle cx="12" cy="17.6" r="1.2" fill="#fff" stroke="none"/></symbol>
+    <!-- Home (LUV-22 redesign, step 2) -->
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+    <!-- Ideas board (LUV-22 redesign, step 3): category tiles for the
+         three logistics types, plus the board's small UI icons. -->
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14l-6 2 1-3 5-3V5a2 2 0 0 1 4 0v5l5 3 1 3-6-2v4l2 2h-8l2-2z"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+    <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"/><path d="M6 15V10h12v5"/><path d="M9 10V7h6v3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  </svg>
+<svg style="display:none" aria-hidden="true">
+  <!-- New icons this screen needs. -->
+  <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+</svg>
+<div id="root"></div>
+<script>
+const IN_FRAME = location.search.includes("frame");
+if (!IN_FRAME && window.innerWidth > 640) {
+  document.body.classList.add("frame-host");
+  document.getElementById("root").innerHTML = `
+    <div class="host">
+      <div class="host-phone"><iframe src="?frame=1" title="Today view mockup"></iframe></div>
+      <div class="host-notes">
+<div class="card">
+  <h1>On the trip: Today</h1>
+  <p class="muted">LUV-10. Your Dec 13 pick, redrawn with the real styles. "Now" is Tue Jul 13, 8:42. Nothing is saved. <button type="button" class="reset">Reset</button></p>
+</div>
+<div class="card">
+  <h2>Every tap, to confirm in one pass</h2>
+  <ol>
+    <li><b>Day strip:</b> opens on today. Today is outlined, past days fade.</li>
+    <li><b>Up next card</b> (today only): the next plan that hasn't started, with how long until it. Tap it for its sheet.</li>
+    <li><b>Directions</b> opens Google Maps to the card's address.</li>
+    <li><b>Code</b> on Up next copies the confirmation details.</li>
+    <li><b>"Earlier today · N"</b> folds away what's already happened. Tap to open.</li>
+    <li><b>Timeline plans:</b> tap one for its sheet. Past ones fade. No checkboxes.</li>
+    <li><b>Plan sheet:</b> Directions, Copy, the confirmation details in large type, then Change plans (time of day, exact time, move to another day).</li>
+    <li><b>Remove from day</b> sends it back to Building blocks, with Undo.</li>
+    <li><b>Tonight:</b> tap for the stay's sheet. With nothing booked it's the red No lodging row.</li>
+    <li><b>Tomorrow peek:</b> the next day's first plan. Tap to jump there.</li>
+    <li><b>+</b> adds to the day: type a title and pick a time of day, or pick a card that isn't on a day yet. It goes straight into The Itinerary.</li>
+    <li><b>Any other day:</b> just the timeline, Tonight and the peek.</li>
+  </ol>
+</div>
+<div class="card">
+  <h2>Left out on purpose</h2>
+  <ul>
+    <li><b>Call:</b> your call tonight, phone numbers wait.</li>
+    <li><b>Day map:</b> waits for LUV-9 (the map).</li>
+    <li><b>Confirmation email and saved PDF:</b> wait for LUV-57.</li>
+  </ul>
+</div>
+<div class="card">
+  <h2>Two calls for you <span class="q">❓</span></h2>
+  <ol>
+    <li><span class="q">Getting to the planning calendar mid-trip.</span> A <b>Plan</b> chip at the end of the strip (where Blocks sits) switches to the calendar, and the calendar shows a <b>Today</b> chip to come back. I'd do that.</li>
+    <li><span class="q">On a laptop during the trip.</span> I'd keep the week calendar there and show Today on the phone only.</li>
+  </ol>
+</div>
+      </div>
+    </div>`;
+  document.querySelectorAll(".reset").forEach((b) => b.onclick = () => document.querySelector("iframe").src = "?frame=1&r=" + Date.now());
+} else {
+  startPhone();
+}
+
+function startPhone() {
+const START = "2027-07-04", END = "2027-07-18", TODAY = "2027-07-13", NOW = 8 * 60 + 42;
+const SLOTS = [["morning", "Morning"], ["midday", "Midday"], ["afternoon", "Afternoon"], ["evening", "Evening"]];
+// Where a plan with no exact time sits in the day, for ordering and
+// fading. Matches the calendar's own cutoffs (slotForTime).
+const SLOT_MINS = { morning: 9 * 60, midday: 12 * 60, afternoon: 15 * 60, evening: 19 * 60 };
+const ICON = { land: "i-land", water: "i-water", historical: "i-culture", food: "i-food", exploring: "i-explore", flight: "i-plane", lodging: "i-bed", transport: "i-ferry", other: "i-other" };
+const addDays = (k, n) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const days = []; for (let k = START; k <= END; k = addDays(k, 1)) days.push(k);
+const fmt = (k, o) => new Date(k + "T12:00:00").toLocaleDateString(undefined, o);
+const long = (k) => fmt(k, { weekday: "short", month: "short", day: "numeric" });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const ico = (id, cls = "") => `<svg class="ico ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const tile = (t) => `<span class="cat-tile cat-${t}" aria-hidden="true">${ico(ICON[t])}</span>`;
+const hhmm = (m) => { const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")}${h < 12 ? "am" : "pm"}`; };
+const toMins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+
+// Same shapes as the real cards: scheduled = { date, slot, span },
+// reservationTime / departureTime, confirmationInfo, location.placeName.
+let cards;
+const fresh = () => [
+  { id: 1, t: "Breakfast at Glen Nevis Lodge", type: "food", at: { date: TODAY, slot: "morning" }, time: "07:30", place: "Glen Nevis Lodge" },
+  { id: 2, t: "Mallaig → Armadale ferry", type: "transport", at: { date: TODAY, slot: "morning" }, time: "09:10", place: "Mallaig ferry terminal", conf: "CMAL-4471-XZ · Pier 2, car lane B, arrive 30 min early", locked: true },
+  { id: 3, t: "Eilean Donan Castle", type: "historical", at: { date: TODAY, slot: "midday" }, time: "11:30", place: "Dornie, Kyle of Lochalsh", conf: "ED-7732 · timed entry, 2 adults" },
+  { id: 4, t: "Quiraing loop", type: "land", at: { date: TODAY, slot: "afternoon" }, place: "Staffin car park" },
+  { id: 5, t: "Dinner: Scorrybreac", type: "food", at: { date: TODAY, slot: "evening" }, time: "19:00", place: "7 Bosville Terrace, Portree", conf: "Resy · table for 2 under Myers" },
+  { id: 6, t: "Old Man of Storr", type: "land", at: { date: "2027-07-14", slot: "morning" }, time: "08:00", place: "Storr car park" },
+  { id: 7, t: "Fairy Pools", type: "water", at: { date: "2027-07-14", slot: "afternoon" }, place: "Glenbrittle" },
+  { id: 8, t: "The Three Chimneys", type: "food", at: { date: "2027-07-14", slot: "evening" }, time: "19:30", place: "Colbost", conf: "TTC-30914 · tasting menu for 2" },
+  { id: 9, t: "Ben Nevis path", type: "land", at: { date: "2027-07-12", slot: "morning" }, place: "Glen Nevis visitor centre" },
+  { id: 10, t: "Rental car", type: "transport", at: { date: "2027-07-08", slot: "allday", span: 9 }, place: "Arnold Clark, Inverness", conf: "AC-55190" },
+  { id: 11, t: "Talisker Distillery", type: "exploring", at: null, place: "Carbost" },
+  { id: 12, t: "Dunvegan Castle", type: "historical", at: null, place: "Dunvegan" },
+];
+let stays;
+const freshStays = () => [
+  { id: 101, t: "Glen Nevis Lodge", in: "2027-07-11", out: "2027-07-13", conf: "GNL-5521", place: "Glen Nevis, Fort William", inT: "15:00", outT: "10:00" },
+  { id: 102, t: "Skeabost House", in: "2027-07-13", out: "2027-07-16", conf: "SKB-20931", place: "Skeabost Bridge, Portree", inT: "16:00", outT: "11:00" },
+  { id: 103, t: "Rocpool Reserve", in: "2027-07-17", out: "2027-07-19", conf: "RR-88410", place: "Culduthel Rd, Inverness", inT: "15:00", outT: "11:00" },
+];
+cards = fresh(); stays = freshStays();
+
+let day = TODAY, sheet = null, earlierOpen = false, lastUndo = null;
+
+const hdr = `<header class="app-header">
+      
+    <div class="header-left">
+      <div class="brand-lockup" role="button" tabindex="0" aria-label="SetOut - go to Home"><svg aria-hidden="true" focusable="false" viewBox="-130 -60 7320 1650"><rect x="-63" y="1085" width="330" height="330" rx="72" fill="#20296A" transform="rotate(-18 102 1250)"></rect>
+<circle cx="416" cy="1357" r="98" fill="#5c3e97"></circle>
+<circle cx="712" cy="1367" r="98" fill="#6a4294"></circle>
+<circle cx="999" cy="1313" r="98" fill="#784791"></circle>
+<circle cx="1157" cy="1084" r="98" fill="#864b8e"></circle>
+<circle cx="985" cy="868" r="98" fill="#944f8b"></circle>
+<circle cx="702" cy="786" r="98" fill="#a25389"></circle>
+<circle cx="426" cy="687" r="98" fill="#b05786"></circle>
+<circle cx="281" cy="450" r="98" fill="#be5b83"></circle>
+<circle cx="456" cy="229" r="98" fill="#cc6080"></circle>
+<circle cx="743" cy="168" r="98" fill="#da647d"></circle>
+<circle cx="1036" cy="190" r="98" fill="#e8687a"></circle>
+<circle cx="1367" cy="330" r="172" fill="none" stroke="#FF8E6E" stroke-width="122"></circle><path d="M2108 1551Q1933 1551 1806.0 1481.5Q1679 1412 1611.5 1283.0Q1544 1154 1544 975Q1544 803 1611.5 673.0Q1679 543 1803.0 470.5Q1927 398 2095 398Q2213 398 2311.5 435.0Q2410 472 2482.5 544.5Q2555 617 2594.5 723.0Q2634 829 2634 968V1056H1668V853H2468L2305 901Q2305 823 2281.5 767.0Q2258 711 2212.0 681.0Q2166 651 2098 651Q2030 651 1983.0 681.5Q1936 712 1911.5 766.5Q1887 821 1887 894V1040Q1887 1126 1915.5 1183.5Q1944 1241 1995.0 1269.5Q2046 1298 2114 1298Q2161 1298 2199.5 1285.0Q2238 1272 2265.5 1246.0Q2293 1220 2307 1183L2618 1234Q2590 1330 2521.5 1401.5Q2453 1473 2348.5 1512.0Q2244 1551 2108 1551Z" fill="#1A1420"></path><path d="M3420 412V671H2722V412ZM2870 146H3219V1188Q3219 1232 3240.0 1253.5Q3261 1275 3308 1275Q3326 1275 3358.5 1271.0Q3391 1267 3405 1263L3450 1517Q3391 1534 3336.0 1540.0Q3281 1546 3232 1546Q3054 1546 2962.0 1462.5Q2870 1379 2870 1219Z" fill="#1A1420"></path><path d="M4276 1550Q4075 1550 3914.5 1461.0Q3754 1372 3660.0 1201.0Q3566 1030 3566 786Q3566 540 3660.0 369.0Q3754 198 3914.5 109.0Q4075 20 4276 20Q4476 20 4636.5 109.0Q4797 198 4890.5 369.0Q4984 540 4984 786Q4984 1031 4890.5 1202.0Q4797 1373 4636.5 1461.5Q4476 1550 4276 1550ZM4276 1240Q4384 1240 4462.0 1188.0Q4540 1136 4582.0 1034.5Q4624 933 4624 786Q4624 638 4582.0 536.0Q4540 434 4462.0 382.0Q4384 330 4276 330Q4167 330 4089.0 382.5Q4011 435 3969.0 536.5Q3927 638 3927 786Q3927 933 3969.0 1034.0Q4011 1135 4089.0 1187.5Q4167 1240 4276 1240Z" fill="#1A1420"></path><path d="M5570 1544Q5453 1544 5365.5 1492.0Q5278 1440 5230.0 1345.0Q5182 1250 5182 1124V412H5531V1056Q5531 1150 5579.5 1203.5Q5628 1257 5713 1257Q5771 1257 5813.5 1232.5Q5856 1208 5880.0 1161.5Q5904 1115 5904 1050V412H6253V1530H5925L5919 1248H5934Q5892 1382 5804.0 1463.0Q5716 1544 5570 1544Z" fill="#1A1420"></path><path d="M7086 412V671H6388V412ZM6536 146H6885V1188Q6885 1232 6906.0 1253.5Q6927 1275 6974 1275Q6992 1275 7024.5 1271.0Q7057 1267 7071 1263L7116 1517Q7057 1534 7002.0 1540.0Q6947 1546 6898 1546Q6720 1546 6628.0 1462.5Q6536 1379 6536 1219Z" fill="#1A1420"></path></svg></div>
+      <h1 class="page-title">Scotland</h1><div class="muted small">Scotland · Jul 4, 2027 - Jul 18, 2027</div>
+      <div class="header-meta-row">
+        <button class="share-chip" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>Edit</button>
+    <button class="share-chip" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16.5 13.6c2.6.3 4.5 2.3 4.5 5"></path></svg>Share
+    </button>
+        <button class="sync-btn" type="button" aria-label="Sync status and account"><span class="sync-status synced" data-sync-status=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke-width="2.4" stroke-linejoin="round"></path></svg>Synced</span></button>
+      </div>
+    </div>
+    
+    <button class="icon-btn" aria-label="Menu">
+      <svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      
+    </button>
+    
+  
+  
+    </header>`;
+const tabs = `<nav class="tab-bar">
+      <button class="tab-btn ">Ideas</button>
+      <button class="tab-btn active">Itinerary</button>
+      <button class="tab-btn ">Packing</button>
+      <button class="tab-btn ">Budget</button>
+      <button class="tab-btn ">Notes</button>
+    </nav>`;
+
+
+
+const startOf = (c) => c.time ? toMins(c.time) : SLOT_MINS[c.at.slot];
+const whenLabel = (c) => c.at.slot === "allday" ? "All day" : c.time ? hhmm(toMins(c.time)) : SLOTS.find(([k]) => k === c.at.slot)[1];
+const onDay = (d) => cards.filter((c) => c.at && (c.at.slot === "allday" ? c.at.date <= d && d <= addDays(c.at.date, (c.at.span || 1) - 1) : c.at.date === d));
+const stayOn = (night) => stays.find((s) => s.in <= night && night < s.out);
+const codeOf = (c) => c.conf ? c.conf.split(" · ")[0] : "";
+
+function itemHtml(c, state) {
+  const allday = c.at.slot === "allday";
+  const sub = allday && c.at.span > 1 ? `Day ${days.indexOf(day) - days.indexOf(c.at.date) + 1} of ${c.at.span}` : c.place || "";
+  return `<button type="button" class="od-item${state ? " is-" + state : ""}" data-item="${c.id}">
+    <span class="tm">${whenLabel(c)}</span><span class="dot"></span>
+    <span class="box">${tile(c.type)}<span style="min-width:0"><span class="t">${esc(c.t)}</span><span class="s" style="display:block">${esc(sub)}</span></span>${c.locked ? ico("i-pin", "lock") : ""}</span>
+  </button>`;
+}
+
+function render() {
+  const isToday = day === TODAY;
+  const strip = days.map((d) => `
+    <button type="button" class="pd-day${d === day ? " on" : ""}${d === TODAY ? " today" : ""}${d < TODAY ? " past" : ""}" data-day="${d}">
+      ${fmt(d, { weekday: "short" })}<b>${fmt(d, { day: "numeric" })}</b>
+    </button>`).join("");
+
+  const list = onDay(day);
+  const allDay = list.filter((c) => c.at.slot === "allday");
+  const timed = list.filter((c) => c.at.slot !== "allday").sort((a, b) => startOf(a) - startOf(b));
+  let top = "", timeline = "";
+  if (isToday) {
+    const next = timed.find((c) => startOf(c) > NOW);
+    const earlier = timed.filter((c) => startOf(c) <= NOW);
+    const later = timed.filter((c) => c !== next && startOf(c) > NOW);
+    if (next) {
+      const mins = startOf(next) - NOW;
+      top = `<div class="od-next" role="button" tabindex="0" data-item="${next.id}">
+        <div class="k">Up next</div>
+        <div class="row">${tile(next.type)}<div style="min-width:0"><div class="t">${esc(next.t)}</div><div class="s">${esc(next.place || "")}</div></div>
+          <div class="when"><b>${whenLabel(next)}</b><span>in ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`}</span></div></div>
+        <div class="acts">${next.place ? `<button type="button" data-dir="${next.id}">${ico("i-nav")}Directions</button>` : ""}
+          ${next.conf ? `<button type="button" class="code" data-copy="${next.id}">${ico("i-copy")}${esc(codeOf(next))}</button>` : ""}</div>
+      </div>`;
+    }
+    if (earlier.length) {
+      timeline += `<button type="button" class="od-earlier${earlierOpen ? " open" : ""}" id="earlier">${ico("i-chevron")}Earlier today · ${earlier.length}</button>`;
+      if (earlierOpen) timeline += `<div class="od-line">${earlier.map((c) => itemHtml(c, "past")).join("")}</div>`;
+    }
+    timeline += `<div class="pd-sec">Rest of today</div><div class="od-line">${allDay.map((c) => itemHtml(c)).join("")}${later.map((c) => itemHtml(c)).join("")}${!allDay.length && !later.length ? `<div class="od-empty">Nothing else planned today.</div>` : ""}</div>`;
+  } else {
+    const past = day < TODAY;
+    timeline = `<div class="od-line">${[...allDay, ...timed].map((c) => itemHtml(c, past ? "past" : "")).join("") || `<div class="od-empty">Nothing planned this day yet.</div>`}</div>`;
+  }
+
+  // Tonight.
+  let night = "";
+  if (day !== END) {
+    const s = stayOn(day);
+    night = s
+      ? `<button type="button" class="pd-night" data-stay="${s.id}">${tile("lodging")}<span class="pd-text"><span class="t">${esc(s.t)}</span><span class="s">Check-in ${hhmm(toMins(s.inT))} · ${esc(s.place)}</span></span></button>`
+      : `<button type="button" class="pd-night none" id="nostay"><svg class="flag-icon" aria-hidden="true"><use href="#i-stop"/></svg><span class="pd-text"><span class="t">No lodging tonight</span><span class="s">Tap to add a stay</span></span></button>`;
+  }
+
+  // Tomorrow peek.
+  let peek = "";
+  if (day !== END) {
+    const nd = addDays(day, 1);
+    const nl = onDay(nd).filter((c) => c.at.slot !== "allday").sort((a, b) => startOf(a) - startOf(b));
+    peek = `<div class="pd-sec">${day === TODAY ? "Tomorrow" : long(nd)}</div>
+      <button type="button" class="od-peek" data-day="${nd}">${nl.length ? `${tile(nl[0].type)}<div><div class="t">${esc(nl[0].t)}</div><div class="s">${whenLabel(nl[0])}${nl.length > 1 ? ` · + ${nl.length - 1} more` : ""}</div></div>` : `<div><div class="t">Nothing planned yet</div><div class="s">${long(nd)}</div></div>`}${ico("i-chevron", "go")}</button>`;
+  }
+
+  document.getElementById("root").innerHTML = `
+    ${hdr}
+    <main class="screen">
+      <div class="pd-stripbar">
+        <div class="pd-strip" id="strip">${strip}</div>
+        <span class="pd-divider" aria-hidden="true"></span>
+        <button type="button" class="od-switch" id="switch">${ico("i-cal")}Plan</button>
+      </div>
+      <div class="od-body">
+        <div class="od-title"><h2>${isToday ? "Today" : fmt(day, { weekday: "long" })}</h2><span class="sub">${fmt(day, { month: "long", day: "numeric" })} · Day ${days.indexOf(day) + 1}</span></div>
+        ${top}
+        ${timeline}
+        ${night ? `<div class="pd-sec">Tonight</div>${night}` : ""}
+        ${peek}
+      </div>
+    </main>
+    ${tabs}
+    <button type="button" class="od-fab" id="fab" aria-label="Add to this day">${ico("i-plus")}</button>
+    ${sheetHtml()}
+    <div class="app-toast" id="toast"></div>`;
+  const on = document.querySelector(".pd-day.on");
+  if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+  wire();
+}
+
+function sheetHtml() {
+  if (!sheet) return "";
+  let body = "";
+  if (sheet.kind === "item" || sheet.kind === "stay") {
+    const c = sheet.kind === "item" ? cards.find((x) => x.id === sheet.id) : null;
+    const s = sheet.kind === "stay" ? stays.find((x) => x.id === sheet.id) : null;
+    const it = c || s;
+    const sub = c ? `${long(c.at.date)} · ${whenLabel(c)}` : `Check-in ${hhmm(toMins(s.inT))} · check-out ${hhmm(toMins(s.outT))}, ${long(s.out)}`;
+    body = `<div class="od-sheet-head">${tile(c ? c.type : "lodging")}<div><h3>${esc(it.t)}</h3><div class="s">${esc(sub)}</div></div></div>
+      ${it.place ? `<p class="pd-hint" style="margin:10px 0 0">${esc(it.place)}</p>` : ""}
+      <div class="od-btns">
+        <button type="button" class="main" data-dir="x" ${it.place ? "" : "disabled"}>${ico("i-nav")}Directions</button>
+        <button type="button" data-copyraw="${esc(it.conf || "")}" ${it.conf ? "" : "disabled"}>${ico("i-copy")}Copy</button>
+      </div>
+      ${it.conf ? `<div class="od-code"><div class="k">Confirmation</div><div class="v">${esc(it.conf.split(" · ")[0])}</div>${it.conf.includes(" · ") ? `<div class="n">${esc(it.conf.split(" · ").slice(1).join(" · "))}</div>` : ""}</div>` : ""}
+      ${c && c.locked ? `<p class="pd-hint" style="margin-top:14px">${ico("i-pin")} Placed by its departure date and time. Change those in its card to move it.</p>` : ""}
+      ${c && !c.locked ? `
+      <div class="od-change"><h4>Change plans</h4>
+        <div class="od-chips">${[["allday", "All day"], ...SLOTS].map(([k, l]) => `<button type="button" class="${c.at.slot === k ? "on" : ""}" data-slot="${k}">${l}</button>`).join("")}</div>
+        <label class="od-field">Time<input type="time" id="s-time" value="${c.time || ""}"></label>
+        <label class="od-field">Day<select id="s-day">${days.filter((d) => d >= TODAY).map((d) => `<option value="${d}" ${d === c.at.date ? "selected" : ""}>${long(d)}</option>`).join("")}</select></label>
+      </div>
+      <button type="button" class="od-remove" id="s-remove">Remove from day</button>` : ""}
+      ${s ? `<p class="pd-hint" style="margin-top:14px">Change its nights from the stay's card, as on the calendar.</p>` : ""}`;
+  } else if (sheet.kind === "add") {
+    const waiting = cards.filter((c) => !c.at);
+    body = `<h3>Add to ${day === TODAY ? "today" : long(day)}</h3>
+      <div class="od-quick" style="margin-top:10px"><input id="q-title" placeholder="What are you adding?" autocomplete="off"><button type="button" id="q-add" disabled>Add</button></div>
+      <div class="od-chips" style="margin-top:10px">${SLOTS.map(([k, l]) => `<button type="button" class="${sheet.slot === k ? "on" : ""}" data-qslot="${k}">${l}</button>`).join("")}</div>
+      <div class="pd-group">Or one that isn't on a day yet</div>
+      ${waiting.map((c) => `<div class="pd-row" style="margin-top:8px"><button type="button" class="pd-card" data-pick="${c.id}">${tile(c.type)}<span class="pd-text"><span class="t">${esc(c.t)}</span><span class="s">${esc(c.place || "")}</span></span></button></div>`).join("") || `<p class="pd-hint">Nothing waiting.</p>`}`;
+  } else if (sheet.kind === "nostay") {
+    body = `<h3>No lodging: night of ${long(day)}</h3><p class="pd-hint">Nothing booked for tonight.</p>
+      <div class="od-btns"><button type="button" class="main" data-mock="Opens a new Lodging card for tonight (as on the calendar).">${ico("i-plus")}Add a stay</button></div>`;
+  }
+  return `<div class="pd-sheet-back" id="sheet-back"></div><div class="pd-sheet" role="dialog"><div class="pd-grab"></div>${body}</div>`;
+}
+
+function toast(msg, undo) {
+  setTimeout(() => {
+    const t = document.getElementById("toast");
+    if (!t) return;
+    t.innerHTML = `${esc(msg)}${undo ? `<button type="button" class="app-toast-action" id="undo">Undo</button>` : ""}`;
+    t.classList.add("visible");
+    const u = document.getElementById("undo");
+    if (u) u.onclick = () => { cards = JSON.parse(lastUndo); render(); };
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("visible"), 4000);
+  }, 30);
+}
+
+function wire() {
+  const $ = (s) => document.querySelector(s);
+  const all = (s, f) => document.querySelectorAll(s).forEach(f);
+  all("[data-day]", (b) => b.onclick = () => { day = b.dataset.day; sheet = null; render(); window.scrollTo(0, 0); });
+  all("[data-item]", (b) => b.onclick = (e) => { if (e.target.closest("[data-dir],[data-copy]")) return; sheet = { kind: "item", id: Number(b.dataset.item) }; render(); });
+  all("[data-stay]", (b) => b.onclick = () => { sheet = { kind: "stay", id: Number(b.dataset.stay) }; render(); });
+  all("[data-dir]", (b) => b.onclick = (e) => { e.stopPropagation(); toast("Opens Google Maps with directions to the address."); });
+  all("[data-copy]", (b) => b.onclick = (e) => { e.stopPropagation(); toast("Confirmation details copied."); });
+  all("[data-copyraw]", (b) => b.onclick = () => toast("Confirmation details copied."));
+  all("[data-mock]", (b) => b.onclick = () => { sheet = null; render(); toast(b.dataset.mock); });
+  if ($("#earlier")) $("#earlier").onclick = () => { earlierOpen = !earlierOpen; render(); };
+  if ($("#nostay")) $("#nostay").onclick = () => { sheet = { kind: "nostay" }; render(); };
+  if ($("#switch")) $("#switch").onclick = () => toast("Switches to the planning calendar, which shows a Today chip to come back.");
+  if ($("#sheet-back")) $("#sheet-back").onclick = () => { sheet = null; render(); };
+  // "+" starts on the part of the day you're in now (Morning on other days).
+  $("#fab").onclick = () => { const m = day === TODAY ? NOW : 0; sheet = { kind: "add", slot: m < 11 * 60 ? "morning" : m < 14 * 60 ? "midday" : m < 17 * 60 ? "afternoon" : "evening" }; render(); };
+
+  const c = sheet && sheet.kind === "item" ? cards.find((x) => x.id === sheet.id) : null;
+  all("[data-slot]", (b) => b.onclick = () => { c.at = { date: c.at.date, slot: b.dataset.slot, span: 1 }; if (b.dataset.slot === "allday") delete c.time; render(); });
+  if ($("#s-time")) $("#s-time").onchange = (e) => { c.time = e.target.value || undefined; render(); };
+  if ($("#s-day")) $("#s-day").onchange = (e) => { c.at = { ...c.at, date: e.target.value }; sheet = null; render(); toast(`${c.t} moved to ${long(e.target.value)}.`); };
+  if ($("#s-remove")) $("#s-remove").onclick = () => { lastUndo = JSON.stringify(cards); c.at = null; sheet = null; render(); toast(`${c.t} is back in Building blocks.`, true); };
+
+  all("[data-qslot]", (b) => b.onclick = () => { sheet.slot = b.dataset.qslot; const v = $("#q-title").value; render(); $("#q-title").value = v; $("#q-add").disabled = !v.trim(); });
+  if ($("#q-title")) $("#q-title").oninput = (e) => { $("#q-add").disabled = !e.target.value.trim(); };
+  if ($("#q-add")) $("#q-add").onclick = () => {
+    const t = $("#q-title").value.trim(); if (!t) return;
+    lastUndo = JSON.stringify(cards);
+    cards.push({ id: Date.now(), t, type: "other", at: { date: day, slot: sheet.slot } });
+    const where = SLOTS.find(([k]) => k === sheet.slot)[1]; sheet = null; render(); toast(`Added "${t}" to ${where}.`, true);
+  };
+  all("[data-pick]", (b) => b.onclick = () => {
+    const p = cards.find((x) => x.id === Number(b.dataset.pick));
+    lastUndo = JSON.stringify(cards);
+    p.at = { date: day, slot: sheet.slot }; const where = SLOTS.find(([k]) => k === sheet.slot)[1];
+    sheet = null; render(); toast(`${p.t} added to ${where}.`, true);
+  });
+}
+
+render();
+}
+</script>
+</body>
+</html>
