@@ -56,6 +56,12 @@ let openIdeaId = null;
 let panelJustOpened = false;
 let isFilterOpen = false;
 let isAddSheetOpen = false;
+// Quick add is hidden until the Add idea pill opens it (Dec 16 review):
+// one way in, so the board doesn't show two add buttons. On the board it
+// opens at the top of Ideas; on the map it opens in a small box under
+// the pill, so you keep your place on the map.
+let isQuickAddOpen = false;
+let isMapQuickAddOpen = false;
 let quickAddCategory = "land";
 let justAddedIdeaId = null;
 
@@ -698,8 +704,8 @@ function tripStops(trip) {
   return stops;
 }
 
-// "To book soon": chosen ideas (in The Plan or The Itinerary) that need
-// a reservation that hasn't been made. Ideas still in The Ideas column
+// "To book soon": chosen ideas (in Considering or Decided) that need
+// a reservation that hasn't been made. Ideas still in Ideas column
 // aren't counted, since you may never pick them.
 function tripToBookCount(trip) {
   return getIdeas(trip.id).filter((i) =>
@@ -1135,6 +1141,8 @@ function openTrip(tripId, tab) {
   phoneStripX = null;
   isFilterOpen = false;
   isAddSheetOpen = false;
+  isQuickAddOpen = false;
+  isMapQuickAddOpen = false;
   isMenuOpen = false;
   render();
 }
@@ -1437,6 +1445,8 @@ function showTab(tab) {
     todaySheet = null;
     isFilterOpen = false;
     isAddSheetOpen = false;
+    isQuickAddOpen = false;
+    isMapQuickAddOpen = false;
   }
   currentTab = tab;
   const trip = getActiveTrip();
@@ -1464,8 +1474,8 @@ function renderTabContent(trip) {
 }
 
 /* ------------------------------ Ideas tab ------------------------------- */
-// The ideation board: a 3-column kanban board (The Ideas / The Plan /
-// The Itinerary). Card data shape and the fixed ACTIVITY_TYPES /
+// The ideation board: a 3-column kanban board (Ideas / Considering /
+// Decided). Card data shape and the fixed ACTIVITY_TYPES /
 // IDEA_STYLES lists live in storage.js. See product-decisions.md for
 // what each field means and mockup/kanban-mockup.html (now retired)
 // for how this board was reviewed before being built for real.
@@ -1477,9 +1487,9 @@ function renderTabContent(trip) {
 // instead of two separate code paths that could drift out of sync.
 const KANBAN_COLUMN_ORDER = ["ideas", "plan", "itinerary"];
 const KANBAN_COLUMN_LABELS = {
-  ideas: "The Ideas",
-  plan: "The Plan",
-  itinerary: "The Itinerary"
+  ideas: "Ideas",
+  plan: "Considering",
+  itinerary: "Decided"
 };
 
 function columnKeyForIdea(idea) {
@@ -1487,10 +1497,10 @@ function columnKeyForIdea(idea) {
   return idea.finalized ? "itinerary" : "plan";
 }
 
-// The Ideas tab, rebuilt in the LUV-22 redesign (step 3). What was
+// Ideas tab, rebuilt in the LUV-22 redesign (step 3). What was
 // confirmed (Linear's Product Decisions Log, "Round 2 · Ideas board
 // direction"; mockup/ideas-board-options.html on design-directions):
-//   - quick add at the top of The Ideas: type a title, press Enter, and
+//   - quick add at the top of Ideas: type a title, press Enter, and
 //     fill in details later. Planning happens in bursts, so stopping for
 //     a full form per idea kills momentum.
 //   - clicking a card opens a side panel with the night-to-dawn header;
@@ -1504,7 +1514,10 @@ function ideasTabHtml(trip) {
   const activeFilters = activeIdeaFilterCount();
   const toolbar = `
     <div class="ideas-toolbar-row">
-      <button type="button" class="pill-btn" onclick="handleAddIdeaButton()">${boardIconSvg("i-plus")}Add idea</button>
+      <div class="add-wrap">
+        <button type="button" class="pill-btn" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-expanded="${isQuickAddOpen || isMapQuickAddOpen}">${boardIconSvg("i-plus")}Add idea</button>
+        ${isMapQuickAddOpen && ideasView === "map" ? `<div class="add-popover" role="dialog" aria-label="Add an idea">${quickAddFormHtml("qa-map-input")}<p class="muted small">Press Enter to add it to Ideas. The pin drops once the map finds the place.</p></div>` : ""}
+      </div>
       <div class="filter-wrap">
         <button type="button" class="filter-btn ${activeFilters ? "is-active" : ""}" onclick="event.stopPropagation(); toggleIdeaFilters()" aria-expanded="${isFilterOpen}">
           ${boardIconSvg("i-filter")}Filters${activeFilters ? `<span class="filter-count">${activeFilters}</span>` : ""}
@@ -1514,6 +1527,7 @@ function ideasTabHtml(trip) {
       ${ideasViewToggleHtml()}
     </div>
     ${isFilterOpen ? `<div class="filter-overlay" onclick="toggleIdeaFilters()"></div>` : ""}
+    ${isMapQuickAddOpen && ideasView === "map" ? `<div class="filter-overlay" onclick="closeQuickAdd()"></div>` : ""}
   `;
 
   // Filtered once here, then handed to whichever view is showing - the
@@ -1563,7 +1577,7 @@ function kanbanBoardHtml(trip, visibleIdeas) {
 
 // Card order isn't saved anywhere, so it comes from when each card was
 // made. A card's id starts with its creation time (makeId() in
-// storage.js), so sorting ids sorts by age. The Ideas column shows the
+// storage.js), so sorting ids sorts by age. Ideas column shows the
 // newest first, so a quick-added card appears at the top where you
 // typed it; the other columns keep oldest first, as before.
 function sortColumnIdeas(columnKey, ideas) {
@@ -1573,7 +1587,7 @@ function sortColumnIdeas(columnKey, ideas) {
 
 // <option> tags for the stage filter, built from the same
 // KANBAN_COLUMN_ORDER/KANBAN_COLUMN_LABELS the board itself uses, so
-// there's exactly one place ("The Ideas" / "The Plan" / "The
+// there's exactly one place ("Ideas" / "Considering" / "The
 // Itinerary" wording) to change if that ever changes.
 function stageOptionsHtml(selectedValue) {
   return KANBAN_COLUMN_ORDER.map(
@@ -1685,9 +1699,9 @@ function kanbanColumnHtml(trip, columnKey, columnIdeas) {
         <h2>${KANBAN_COLUMN_LABELS[columnKey]}</h2>
         <span class="kanban-column-count">${columnIdeas.length}</span>
       </div>
-      ${columnKey === "ideas" ? quickAddFormHtml("qa-input") : ""}
+      ${columnKey === "ideas" && isQuickAddOpen ? quickAddFormHtml("qa-input") : ""}
       <div class="kanban-dropzone" data-column="${columnKey}">
-        ${cards || `<p class="kanban-empty">${columnKey === "ideas" ? "Type an idea above and press Enter." : "Drag a card here."}</p>`}
+        ${cards || `<p class="kanban-empty">${columnKey === "ideas" ? "Tap Add idea to start." : "Drag a card here."}</p>`}
       </div>
     </div>
   `;
@@ -1703,7 +1717,8 @@ function quickAddFormHtml(inputId) {
     <form class="quick-add" onsubmit="handleQuickAdd(event, '${inputId}')">
       <button type="button" class="qa-cat" id="${inputId}-cat" title="Category: ${escapeHtml(label)} (click to change)"
               aria-label="Category: ${escapeHtml(label)}. Click to change." onclick="cycleQuickAddCategory('${inputId}')">${categoryTileHtml(quickAddCategory)}</button>
-      <input id="${inputId}" type="text" maxlength="25" placeholder="Add an idea…" autocomplete="off" aria-label="New idea title" />
+      <input id="${inputId}" type="text" maxlength="25" placeholder="Add an idea…" autocomplete="off" aria-label="New idea title"
+             onkeydown="if (event.key === 'Escape') { event.stopPropagation(); closeQuickAdd(); }" />
       <kbd aria-hidden="true">↵</kbd>
     </form>`;
 }
@@ -1735,17 +1750,22 @@ function handleQuickAdd(event, inputId) {
   justAddedIdeaId = added && added.id;
   // A filter could hide the new card; clear filters so you see it land.
   if (isAnyIdeaFilterActive()) ideaFilters = defaultIdeaFilters();
-  ideasView = "board";
+  // Stays on whichever view you added from. On the map the card itself
+  // isn't visible, so a toast confirms it landed.
   renderTabContent(trip);
+  if (ideasView === "map") showToast(`Added "${title}" to Ideas.`);
   justAddedIdeaId = null;
   // The field stays ready for the next idea.
   const again = document.getElementById(inputId);
   if (again) again.focus();
 }
 
-// The Add idea button: on a laptop it jumps to quick add; on a phone,
-// where the Ideas column may be scrolled away, it opens a small sheet
-// with the same quick add (both confirmed in round 2).
+// The Add idea pill is the one way to add an idea. On a phone, where
+// the Ideas column may be scrolled away, it opens a small sheet (round
+// 2). On a laptop it opens quick add where you are: at the top of Ideas
+// on the board, or in a small box under the pill on the map, so adding
+// from the map doesn't throw you back to the board (Dec 16 review).
+// Tapping the pill again closes it.
 function handleAddIdeaButton() {
   if (window.matchMedia("(max-width: 640px)").matches) {
     isAddSheetOpen = true;
@@ -1754,10 +1774,15 @@ function handleAddIdeaButton() {
     if (input) input.focus();
     return;
   }
-  if (ideasView !== "board") {
-    ideasView = "board";
+  if (ideasView === "map") {
+    isMapQuickAddOpen = !isMapQuickAddOpen;
     renderTabContent(getActiveTrip());
+    const input = document.getElementById("qa-map-input");
+    if (input) input.focus();
+    return;
   }
+  isQuickAddOpen = !isQuickAddOpen;
+  renderTabContent(getActiveTrip());
   const input = document.getElementById("qa-input");
   if (!input) return;
   input.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1767,6 +1792,14 @@ function handleAddIdeaButton() {
   setTimeout(() => form.classList.remove("is-flash"), 900);
 }
 
+// Esc in the field, a second tap on the pill, or (on the map) a click
+// outside the box closes quick add. Whatever was half-typed is dropped.
+function closeQuickAdd() {
+  isQuickAddOpen = false;
+  isMapQuickAddOpen = false;
+  renderTabContent(getActiveTrip());
+}
+
 function addIdeaSheetHtml() {
   return `
     <div class="sheet-scrim" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
@@ -1774,7 +1807,7 @@ function addIdeaSheetHtml() {
       <div class="add-sheet-head"><h2>Add an idea</h2>
         <button type="button" class="close-x" aria-label="Close" onclick="closeAddSheet()">${boardIconSvg("i-x")}</button></div>
       ${quickAddFormHtml("qa-sheet-input")}
-      <p class="muted small">Press Enter to add it to The Ideas. Add details later by tapping the card.</p>
+      <p class="muted small">Press Enter to add it to Ideas. Add details later by tapping the card.</p>
     </div>`;
 }
 
@@ -1901,9 +1934,14 @@ function kanbanCardHtml(trip, idea, columnKey) {
     idea.style && idea.style !== "none" ? `<span class="badge-flag badge-soft">${escapeHtml(ideaStyleLabel(idea.style))}</span>` : "",
     idea.urgent ? `<span class="badge-flag badge-urgent">Urgent</span>` : "",
     needsReservationFlag ? `<span class="badge-flag badge-reservation-needed">Needs reservation</span>` : "",
-    isReserved ? `<span class="badge-flag badge-reserved">Reserved</span>` : ""
+    isReserved ? `<span class="badge-flag badge-reserved">Reserved</span>` : "",
+    // "On the calendar" (Dec 16 review): Decided means "we're doing it",
+    // not "it has a day", so a placed card stays in Decided and this
+    // mark shows which ones already have a day.
+    columnKey === "itinerary" && idea.scheduled && idea.scheduled.date
+      ? `<span class="badge-flag badge-on-cal">${boardIconSvg("i-cal")}On the calendar · ${escapeHtml(shortDate(idea.scheduled.date))}</span>` : ""
   ].join("");
-  // The address shows once a card has left The Ideas, when it's useful
+  // The address shows once a card has left Ideas, when it's useful
   // reference rather than clutter (LUV-36). It's always editable in
   // the panel.
   const address = columnKey !== "ideas" && idea.location.placeName
@@ -1938,7 +1976,7 @@ function ideaCardKey(event, ideaId) {
 /* ---- The side panel ---- */
 // Opens over the right side of the board; the board stays visible and
 // draggable behind it (confirmed: it overlays rather than squeezing the
-// board, so on a laptop you can't drop into The Itinerary while it's
+// board, so on a laptop you can't drop into Decided while it's
 // open). On a phone it fills the screen. It lives outside #tab-content,
 // so the board can redraw as you type without disturbing the field
 // you're in.
@@ -2019,7 +2057,7 @@ function ideaPanelHtml(trip) {
           <label class="pf">Address or meeting point
             <input type="text" placeholder="Where you physically go: the pier, not the island" value="${escapeHtml(idea.location.placeName)}"
                    data-field="placeName" onchange="panelCommit(this)" />
-            <small class="muted">The map pins this spot. It shows on the card once the idea leaves The Ideas.</small>
+            <small class="muted">The map pins this spot. It shows on the card once the idea leaves Ideas.</small>
           </label>
         </section>
 
@@ -2164,7 +2202,7 @@ function handleUpdateIdeaLocation(tripId, ideaId, placeName) {
 
 // Moving a card sets the fields that together define its column
 // (selected, finalized) - the column itself is never stored directly.
-// Leaving The Itinerary while a reservation is actually in place
+// Leaving Decided while a reservation is actually in place
 // (reservationNeeded && reserved) is treated as canceling that
 // reservation, so it's gated behind a confirm() - the same
 // are-you-sure pattern the app already uses for confirmDeleteTrip().
@@ -2183,15 +2221,23 @@ function moveIdeaToColumn(tripId, ideaId, columnKey) {
     finalized: columnKey === "itinerary"
   };
 
-  if (currentColumn === "itinerary" && columnKey !== "itinerary" && hasLiveReservation) {
-    const confirmed = confirm(
-      `"${idea.title}" has an active reservation. Moving it out of The Itinerary means this reservation needs to be canceled - continue?`
-    );
+  // Leaving Decided takes a card off the calendar, so if it's on a day
+  // (or has a live reservation), ask first - one question covering
+  // both (Dec 16 review). Planning a day around something and losing it
+  // by accident is easy to miss, especially on a shared trip.
+  const leavingDecided = currentColumn === "itinerary" && columnKey !== "itinerary";
+  const isPlaced = idea.scheduled && idea.scheduled.date;
+  if (leavingDecided && (isPlaced || hasLiveReservation)) {
+    const day = isPlaced ? parseLocalDate(idea.scheduled.date).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) : "";
+    const parts = [];
+    if (isPlaced) parts.push(`take it off the calendar (${day})`);
+    if (hasLiveReservation) parts.push("mean its reservation needs to be canceled");
+    const confirmed = confirm(`Moving "${idea.title}" out of Decided will ${parts.join(" and ")}. Continue?`);
     if (!confirmed) return;
-    updates.reserved = false;
+    if (hasLiveReservation) updates.reserved = false;
   }
 
-  // Fixed 2026-09-12 (LUV-7 Step 2): leaving The Itinerary used to
+  // Fixed 2026-09-12 (LUV-7 Step 2): leaving Decided used to
   // leave the card's calendar placement (scheduled) untouched - it
   // just became invisible, filtered out of the calendar view, rather
   // than actually clearing. A card moved back in later would then
@@ -2375,6 +2421,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (currentTab !== "ideas") return;
   if (isAddSheetOpen) closeAddSheet();
+  else if (isQuickAddOpen || isMapQuickAddOpen) closeQuickAdd();
   else if (isFilterOpen) toggleIdeaFilters();
   else if (openIdeaId) closeIdeaPanel();
 });
@@ -2834,10 +2881,10 @@ function computeAutoSchedule(idea) {
 
 // Corrects drift between what's stored (idea.scheduled) and what the
 // confirmed fields actually say, for every Flight/Transport/Lodging
-// card in The Itinerary. Deliberately called from itineraryTabHtml()
+// card in Decided. Deliberately called from itineraryTabHtml()
 // itself (a render function) rather than hunting down every place a
 // relevant field could change - the kanban card's inline-edit body,
-// the calendar popover, AND moving a card into The Itinerary all could
+// the calendar popover, AND moving a card into Decided all could
 // change these fields, and a render-time sync guarantees "confirmed
 // data always wins" stays true no matter which path caused the
 // change, without needing a hook at each one individually. This is a
@@ -2968,7 +3015,7 @@ function staysShareANight(a, b) {
 }
 
 // Is this stay actually booked, not just chosen? Moving a hotel into
-// The Itinerary only means "this is the one"; it may still need
+// Decided only means "this is the one"; it may still need
 // booking (LUV-52, Luvean's ask). It counts as booked when the card is
 // marked Reserved, or when its confirmation details have anything in
 // them - typing "Staying with Mia" there works for a stay with nothing
@@ -3053,7 +3100,7 @@ function lodgingGapRuns(trip, stays) {
   return runs;
 }
 
-// Hotels still being debated live in The Plan, not on the calendar
+// Hotels still being debated live in Considering, not on the calendar
 // (Luvean's call, 2026-11-15: she'll have several per region, and the
 // calendar should stay a picture of the actual trip). Only dated ones
 // count - a Lodging card with no check-in/check-out can't be matched to
@@ -3065,10 +3112,10 @@ function planLodgingOptions(tripId) {
   );
 }
 
-// Lodging cards in The Plan WITHOUT a usable date range (LUV-51). They
+// Lodging cards in Considering WITHOUT a usable date range (LUV-51). They
 // can't be matched to a night by date, but they can by region: if the
 // Location row says you'll be in Fort William that night and a Fort
-// William hotel is waiting in The Plan, it counts as an option. A
+// William hotel is waiting in Considering, it counts as an option. A
 // region spelled differently just isn't counted - the sign falls back
 // to "No lodging", which is what it said before.
 function planUndatedLodgingOptions(tripId) {
@@ -3081,7 +3128,7 @@ function planUndatedLodgingOptions(tripId) {
 // Amber transport warnings, one per pair of back-to-back stays whose
 // regions differ (ignoring capitals and stray spaces). A stay with no
 // region can't be compared, so it never triggers one. Cleared by any
-// Flight or Transport card in The Itinerary whose departure date falls
+// Flight or Transport card in Decided whose departure date falls
 // between the first stay's check-out and the next one's check-in,
 // inclusive. Undated cards don't count: the warning means "this isn't
 // actually sorted yet".
@@ -3210,7 +3257,7 @@ function itineraryTabHtml(trip) {
     <div class="calendar-layout">
       <div class="calendar-sidebar">
         <h2>Building blocks</h2>
-        <div class="muted small">Cards in The Itinerary without a day yet. Drag one onto the calendar, or drag a placed card back here to take it off. Click any card for its details.</div>
+        <div class="muted small">Cards in Decided without a day yet. Drag one onto the calendar, or drag a placed card back here to take it off. Click any card for its details.</div>
         ${unscheduledIdeas.length
           ? unscheduledIdeas.map(calendarSidebarCardHtml).join("")
           : emptyStateHtml("Nothing waiting to be scheduled.")}
@@ -3464,7 +3511,7 @@ function phoneDayHtml(trip, cal) {
         <button type="button" class="pd-night none${placingStay ? " can" : ""}" data-popover-anchor="${anchor}" onclick="${action}">
           ${flagIconHtml("i-stop")}
           <span class="pd-text"><span class="t">${options.length ? "Pick one" : "No lodging tonight"}</span>
-            <span class="s">${placingStay ? `Tap to stay at ${escapeHtml(placing.title)} tonight` : options.length ? `${options.length} ${options.length === 1 ? "option" : "options"} in The Plan` : "Tap for options"}</span></span>
+            <span class="s">${placingStay ? `Tap to stay at ${escapeHtml(placing.title)} tonight` : options.length ? `${options.length} ${options.length === 1 ? "option" : "options"} in Considering` : "Tap for options"}</span></span>
         </button>`;
     } else {
       night = "";
@@ -3569,7 +3616,7 @@ function phoneBlocksSheetHtml(trip, day, cal) {
     <div class="pd-sheet" role="dialog" aria-label="Building blocks" data-swipe-close="closePhoneBlocks">
       <div class="pd-grab" aria-hidden="true"></div>
       <h3>${slot ? `Add to ${escapeHtml(when)}` : "Building blocks"}</h3>
-      <p class="pd-hint">${slot ? "Tap a card to put it here." : "Cards in The Itinerary without a day yet. Tap one, then tap where it goes."}</p>
+      <p class="pd-hint">${slot ? "Tap a card to put it here." : "Cards in Decided without a day yet. Tap one, then tap where it goes."}</p>
       ${waiting.map((i) => row(i)).join("") || `<p class="pd-hint">Nothing waiting to be placed.</p>`}
       ${outside.length ? `<div class="pd-group">Outside the trip dates</div>${outside.map((i) => row(i, `Saved on ${outsidePlacementLabel(i).replace("&middot;", "·")}`)).join("")}` : ""}
     </div>`;
@@ -4029,7 +4076,7 @@ function todayPickSlot(btn, slot) {
   btn.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
 }
 
-// "+" with a typed title: a new card straight into The Itinerary on
+// "+" with a typed title: a new card straight into Decided on
 // this day (confirmed in round 2, interaction 8). It's an "Other" card
 // with just a title; the rest can be filled in later from its card.
 function todayQuickAdd() {
@@ -4039,7 +4086,7 @@ function todayQuickAdd() {
   if (!title || !todaySheet) return;
   const slot = todaySheet.slot || "morning";
   const idea = addIdea(trip.id, { title, activityType: "other", selected: true });
-  // addIdea always starts a card outside The Itinerary (see storage.js);
+  // addIdea always starts a card outside Decided (see storage.js);
   // this one is going straight onto the day, so it moves in here.
   updateIdea(trip.id, idea.id, { finalized: true });
   placeIdeaOnCalendar(trip.id, idea.id, todayDay, slot);
@@ -5343,7 +5390,7 @@ function calendarNightTrackHtml(weekDayKeys, trip, gaps) {
     if (!p) return;
     const options = lodgingGapOptions(run, gaps);
     const label = options.length
-      ? `${flagIconHtml("i-stop")}<span class="gap-lines"><span>Pick one</span><span class="gap-sub">${options.length} ${options.length === 1 ? "option" : "options"} in The Plan</span></span>`
+      ? `${flagIconHtml("i-stop")}<span class="gap-lines"><span>Pick one</span><span class="gap-sub">${options.length} ${options.length === 1 ? "option" : "options"} in Considering</span></span>`
       : `${flagIconHtml("i-stop")}<span>No lodging</span>`;
     // A real <button>, so it can be clicked, tapped or reached by
     // keyboard (LUV-52). Its details used to live only in a hover
@@ -5378,7 +5425,7 @@ function lodgingGapWhen(run) {
     : `the nights of ${shortDateLabel(run.start)} to ${shortDateLabel(lastNightKey)}`;
 }
 
-// Lodging cards in The Plan that could fill a run of nights with no
+// Lodging cards in Considering that could fill a run of nights with no
 // bed: dated ones whose stay overlaps any of those nights, plus undated
 // ones whose region matches where the Location row says you'll be on
 // one of those nights (LUV-51).
@@ -5443,7 +5490,7 @@ function calendarLodgingBarHtml(stay, trip, place, clipClasses) {
     </div>`;
 }
 
-// Red "Pick one" box: stays in The Itinerary that share a night, where
+// Red "Pick one" box: stays in Decided that share a night, where
 // none - or more than one - is booked (see lodgingRowItems()). One box
 // across all their nights instead of the stays stacked on top of each
 // other (Luvean's call, LUV-52). A <div> acting as a button rather than
@@ -5510,7 +5557,7 @@ function lodgingGapPopoverHtml(trip, run, gaps) {
     return `
       <div class="cal-edit-popover flag-popover" id="cal-edit-popover">
         ${head}
-        <p class="popover-hint">Nothing booked for ${when}, and nothing waiting in The Plan for it.${placesText}</p>
+        <p class="popover-hint">Nothing booked for ${when}, and nothing waiting in Considering for it.${placesText}</p>
         <div class="popover-actions">
           <button type="button" class="btn-primary" onclick="handleAddLodgingCardForGap('${trip.id}', '${run.start}', '${run.end}')">+ Add a Lodging card</button>
         </div>
@@ -5518,7 +5565,7 @@ function lodgingGapPopoverHtml(trip, run, gaps) {
   }
 
   // Only a dated option can be chosen from here: an undated one moved
-  // into The Itinerary wouldn't land on the calendar, so the sign
+  // into Decided wouldn't land on the calendar, so the sign
   // would stay.
   const rows = options.map((o) => {
     const dated = o.checkInDate && o.checkOutDate && o.checkInDate < o.checkOutDate;
@@ -5533,19 +5580,19 @@ function lodgingGapPopoverHtml(trip, run, gaps) {
   return `
     <div class="cal-edit-popover flag-popover" id="cal-edit-popover">
       ${head}
-      <p class="popover-hint">No bed chosen for ${when}.${placesText} Waiting in The Plan:</p>
+      <p class="popover-hint">No bed chosen for ${when}.${placesText} Waiting in Considering:</p>
       <div class="flag-options">${rows}</div>
       ${undatedCount ? `<p class="popover-hint flag-after-hint">${undatedHint}</p>` : ""}
     </div>`;
 }
 
 // The popup for a "Pick one" box: every stay in it, each with "Keep
-// this one" (the rest go back to The Plan) and "Open".
+// this one" (the rest go back to Considering) and "Open".
 function stayGroupPopoverHtml(trip, group) {
   const n = group.stays.length;
   const hint = group.bookedCount > 1
-    ? `${group.bookedCount} of these are booked for the same nights. Keep one; the others go back to The Plan, and their bookings will need canceling.`
-    : `${n} stays in The Itinerary share a night. Keep one; the others go back to The Plan.`;
+    ? `${group.bookedCount} of these are booked for the same nights. Keep one; the others go back to Considering, and their bookings will need canceling.`
+    : `${n} stays in Decided share a night. Keep one; the others go back to Considering.`;
   const rows = group.stays.map((s) => {
     const idea = s.idea;
     const sub = `${shortDateLabel(s.checkIn)} &rarr; ${shortDateLabel(s.checkOut)}${idea.checkInTime ? ` &middot; In ${formatTimeShort(idea.checkInTime)}` : ""} &middot; ${isStayBooked(idea) ? "Booked" : "Not booked"}`;
@@ -5572,17 +5619,17 @@ function handleOpenFlag(event, flagKey, anchorKey) {
   renderTabContent(getActiveTrip());
 }
 
-// "Choose": moves a Plan hotel into The Itinerary. Its dates place it
+// "Choose": moves a Plan hotel into Decided. Its dates place it
 // on the calendar automatically (syncAutoScheduledIdeas()), so its bar
 // replaces the sign straight away - marked "Not booked" until it is.
 function handleChooseLodgingOption(tripId, ideaId) {
   const idea = getIdeas(tripId).find((i) => i.id === ideaId);
   openFlagKey = null;
   moveIdeaToColumn(tripId, ideaId, "itinerary");
-  if (idea) showToast(`Moved "${idea.title}" into The Itinerary.`);
+  if (idea) showToast(`Moved "${idea.title}" into Decided.`);
 }
 
-// "Keep this one": every other stay in the box goes back to The Plan.
+// "Keep this one": every other stay in the box goes back to Considering.
 // moveIdeaToColumn() asks first about any with an active reservation,
 // as the board does; saying no leaves that one where it is.
 function handleKeepStay(tripId, keepId, groupKey) {
@@ -5597,10 +5644,10 @@ function handleKeepStay(tripId, keepId, groupKey) {
   renderTabContent(getActiveTrip());
 }
 
-// "+ Add a Lodging card": a Lodging card in The Plan with the missing
+// "+ Add a Lodging card": a Lodging card in Considering with the missing
 // nights and the planned place already filled in, then opened on the
 // board so the hotel's name can go straight in. Like "+ Add a
-// Transport card", the sign stays until it's in The Itinerary.
+// Transport card", the sign stays until it's in Decided.
 function handleAddLodgingCardForGap(tripId, start, end) {
   const place = plannedPlacesFor({ start, end }, getDayLocations(tripId))[0] || "";
   const idea = addIdea(tripId, {
@@ -5612,7 +5659,7 @@ function handleAddLodgingCardForGap(tripId, start, end) {
     reservationNeeded: true,
     selected: true
   });
-  showToast("Added a Lodging card to The Plan. It clears the sign once it's in The Itinerary.");
+  showToast("Added a Lodging card to Considering. It clears the sign once it's in Decided.");
   handleOpenIdeaOnBoard(idea.id);
 }
 
@@ -5705,7 +5752,7 @@ function handleUnmarkTransportSorted(tripId, key) {
   handleCloseCalendarPopover();
 }
 
-// Creates a Transport card in The Plan (selected, not yet finalized),
+// Creates a Transport card in Considering (selected, not yet finalized),
 // with from/to filled in from the two stays' regions and "needs a
 // reservation" on - the reason to add one is that something needs
 // booking. The warning stays until that card is moved into The
@@ -5727,7 +5774,7 @@ function handleAddTransportCardForGap(tripId, key) {
     selected: true
   });
   handleCloseCalendarPopover();
-  showToast(`Added "${from} → ${to}" to The Plan. The warning clears once it's in The Itinerary with a date.`);
+  showToast(`Added "${from} → ${to}" to Considering. The warning clears once it's in Decided with a date.`);
 }
 
 // A short message at the bottom of the screen that fades by itself.
