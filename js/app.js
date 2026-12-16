@@ -1164,7 +1164,7 @@ function renderTripScreen(trip) {
     <main class="screen" id="tab-content"></main>
     <nav class="tab-bar">
       <button class="tab-btn ${currentTab === "ideas" ? "active" : ""}" onclick="showTab('ideas')">Ideas</button>
-      <button class="tab-btn ${currentTab === "itinerary" ? "active" : ""}" onclick="showTab('itinerary')">Itinerary</button>
+      <button class="tab-btn ${currentTab === "itinerary" ? "active" : ""}" onclick="showTab('itinerary')">Calendar</button>
       <button class="tab-btn ${currentTab === "packing" ? "active" : ""}" onclick="showTab('packing')">Packing</button>
       <button class="tab-btn ${currentTab === "budget" ? "active" : ""}" onclick="showTab('budget')">Budget</button>
       <button class="tab-btn ${currentTab === "notes" ? "active" : ""}" onclick="showTab('notes')">Notes</button>
@@ -1345,7 +1345,7 @@ function editTripFeedbackHtml(trip, draft) {
   const count = outside.length === 1 ? "1 card on the calendar falls" : `${outside.length} cards on the calendar fall`;
   return `
     <div class="edit-notice info">
-      ${count} outside these dates. ${outside.length === 1 ? "It'll keep its day and wait" : "They'll keep their day and wait"} under <b>Outside the trip dates</b> in Itinerary Building Blocks:
+      ${count} outside these dates. ${outside.length === 1 ? "It'll keep its day and wait" : "They'll keep their day and wait"} under <b>Outside the trip dates</b> in the Calendar's Building blocks:
       <ul>${outside.map((i) => `<li>${escapeHtml(i.title)} (${outsidePlacementLabel(i)})</li>`).join("")}</ul>
     </div>`;
 }
