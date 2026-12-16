@@ -3257,3 +3257,18 @@ button.cal-gap-flag {
 .pd-card.can-over { outline: 1.5px dashed rgba(200, 95, 160, .7); outline-offset: 2px; }
 @keyframes pd-glow { 50% { background: rgba(236, 93, 140, .14); } }
 
+
+/* Add idea pill + quick add on the map (Dec 16 review). On the map the
+   pill opens quick add in a small box under it, styled like the Filters
+   popover, so adding an idea doesn't throw you back to the board. */
+.add-wrap { position: relative; }
+.add-popover {
+  position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: 320px; padding: 12px; display: grid; gap: 6px;
+  background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-lift);
+}
+.add-popover .quick-add { margin-bottom: 0; }
+.add-popover p { margin: 0 4px; }
+
+/* "On the calendar" mark on Decided cards that have a day. */
+.badge-on-cal { display: inline-flex; align-items: center; gap: 4px; background: rgba(32, 41, 106, .08); color: var(--ink); }
+.badge-on-cal .ico { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
