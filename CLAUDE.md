@@ -78,8 +78,10 @@ Project: **SetOut v1** (team LUV). Docs:
 - **SetOut — Backlog**: smaller deferred tweaks and parked ideas.
 
 Tickets track *what* and *status*. They link to the doc section for *why*
-instead of repeating it. Don't create, close, or rescope tickets without
-Luvean's go-ahead.
+instead of repeating it. Don't create or rescope tickets without Luvean's
+go-ahead. **Close a ticket yourself once its work is complete and shipped**:
+merged after "ship it" and confirmed on `origin/main` (gate step 4). If part
+of a ticket is still open, leave it open and say what's left.
 
 ## Standing rules
 
