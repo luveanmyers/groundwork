@@ -198,8 +198,8 @@ body {
   flex: none;
 }
 
-/* SetOut logo - see app.js's brandLockupSvg(). The locked lockup: the
-   dotted S is the S in "SetOut" (LUV-22, 2026-12-13). It's an inline
+/* SetOut logo - see app.js's brandLockupSvg(). The lockup is "Set" +
+   mark + "Out", matching the marketing site (LUV-84, 2026-12-16). It's an inline
    drawing, so it's sized by height and keeps its own colors. Home and
    sign-in show it bigger; every other header shows it small, above the
    screen's own title. */
