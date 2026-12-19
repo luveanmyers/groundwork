@@ -61,7 +61,7 @@ let isAddSheetOpen = false;
 // the pill, so you keep your place on the map.
 let isQuickAddOpen = false;
 let isMapQuickAddOpen = false;
-let quickAddCategory = "land";
+let quickAddCategory = "outdoors";
 let justAddedIdeaId = null;
 
 // Which placed calendar card (if any) currently has its click-to-edit
@@ -482,12 +482,16 @@ function brandLockupSvg(compact) {
    ACTIVITY_TYPES after that pass) - falls back to no icon for those
    three rather than guessing a design that hasn't been confirmed. */
 const ACTIVITY_TYPE_ICON_IDS = {
-  land: "i-land",
-  water: "i-water",
-  historical: "i-culture",
+  outdoors: "i-land",
+  culture: "i-culture",
   food: "i-food",
   exploring: "i-explore",
-  other: "i-other"
+  wellness: "i-teacup",
+  other: "i-other",
+  // Pre-LUV-73 values, only seen for the moment before a card migrates.
+  land: "i-land",
+  water: "i-water",
+  historical: "i-culture"
 };
 function activityTypeIconHtml(value) {
   const id = ACTIVITY_TYPE_ICON_IDS[value];
@@ -1826,8 +1830,9 @@ function kanbanColumnHtml(trip, columnKey, columnIdeas) {
   `;
 }
 
-// The quick-add row: a category button that cycles through the
-// categories on each click (confirmed as built in the mockup), a title
+// The quick-add row: a category button that opens a grid of the 6
+// activity groups plus a small Booking row (LUV-73; it used to cycle
+// through categories one click at a time, which didn't scale), a title
 // box, and Enter to add. The title keeps the old form's 25-character
 // limit, which keeps cards readable on the calendar.
 function quickAddFormHtml(inputId) {
@@ -1835,18 +1840,52 @@ function quickAddFormHtml(inputId) {
   return `
     <form class="quick-add" onsubmit="handleQuickAdd(event, '${inputId}')">
       <button type="button" class="qa-cat" id="${inputId}-cat" title="Category: ${escapeHtml(label)} (click to change)"
-              aria-label="Category: ${escapeHtml(label)}. Click to change." onclick="cycleQuickAddCategory('${inputId}')">${categoryTileHtml(quickAddCategory)}</button>
+              aria-label="Category: ${escapeHtml(label)}. Click to change." aria-haspopup="menu" onclick="toggleQuickAddGrid('${inputId}')">${categoryTileHtml(quickAddCategory)}</button>
       <input id="${inputId}" type="text" maxlength="25" placeholder="Add an idea…" autocomplete="off" aria-label="New idea title"
              onkeydown="if (event.key === 'Escape') { event.stopPropagation(); closeQuickAdd(); }" />
       <kbd aria-hidden="true">↵</kbd>
     </form>`;
 }
 
-// Changes only the button, not the whole board, so whatever's already
-// typed in the box stays put.
-function cycleQuickAddCategory(inputId) {
-  const values = ACTIVITY_TYPES.map((t) => t.value);
-  quickAddCategory = values[(values.indexOf(quickAddCategory) + 1) % values.length];
+// The grid is added to and removed from the page directly, not through a
+// redraw, so whatever's already typed in the box stays put.
+function quickAddGridHtml(inputId) {
+  const group = (t) => `
+    <button type="button" role="menuitem" class="${t.value === quickAddCategory ? "on" : ""}" onclick="pickQuickAddCategory('${inputId}', '${t.value}')">
+      ${categoryTileHtml(t.value)}${escapeHtml(CATEGORY_LOOK[t.value].short)}</button>`;
+  const booking = (t) => `
+    <button type="button" role="menuitem" class="${t.value === quickAddCategory ? "on" : ""}" onclick="pickQuickAddCategory('${inputId}', '${t.value}')">
+      ${boardIconSvg(CATEGORY_LOOK[t.value].icon)}${escapeHtml(t.label)}</button>`;
+  return `
+    <div class="qa-grid" role="menu" aria-label="Pick a group">
+      <div class="qa-grid-exp">${ACTIVITY_GROUPS.map(group).join("")}</div>
+      <div class="qa-grid-log"><span>Booking</span>${LOGISTICS_TYPES.map(booking).join("")}</div>
+    </div>`;
+}
+
+function closeQuickAddGrids() {
+  document.querySelectorAll(".qa-grid").forEach((g) => g.remove());
+}
+
+function toggleQuickAddGrid(inputId) {
+  const form = document.getElementById(inputId)?.closest(".quick-add");
+  if (!form) return;
+  // In the phone's add sheet the grid sits below the row (there's no room
+  // for it to float); everywhere else it drops down from the button.
+  const inSheet = !!form.closest(".add-sheet");
+  const open = inSheet ? form.nextElementSibling?.classList.contains("qa-grid") : form.querySelector(".qa-grid");
+  closeQuickAddGrids();
+  if (!open) form.insertAdjacentHTML(inSheet ? "afterend" : "beforeend", quickAddGridHtml(inputId));
+}
+
+// A click anywhere outside the grid (and its button) closes it.
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".qa-grid") && !e.target.closest(".qa-cat")) closeQuickAddGrids();
+});
+
+function pickQuickAddCategory(inputId, value) {
+  quickAddCategory = value;
+  closeQuickAddGrids();
   const btn = document.getElementById(`${inputId}-cat`);
   const label = activityTypeLabel(quickAddCategory);
   if (btn) {
@@ -1949,14 +1988,18 @@ function normalizedLinkHref(link) {
 // Each category's colored tile on cards, in quick add and in the panel.
 // Short names are for the panel's category chips.
 const CATEGORY_LOOK = {
-  land: { icon: "i-land", short: "Land" },
-  water: { icon: "i-water", short: "Water" },
-  historical: { icon: "i-culture", short: "Historical" },
-  food: { icon: "i-food", short: "Food" },
-  exploring: { icon: "i-explore", short: "Exploring" },
+  outdoors: { icon: "i-land", short: "Outdoors" },
+  food: { icon: "i-food", short: "Food & drink" },
+  culture: { icon: "i-culture", short: "Culture & arts" },
+  exploring: { icon: "i-explore", short: "Sightseeing" },
+  wellness: { icon: "i-teacup", short: "Relaxation" },
+  // Pre-LUV-73 values, only seen for the moment before a card migrates.
+  land: { icon: "i-land", short: "Outdoors" },
+  water: { icon: "i-water", short: "Outdoors" },
+  historical: { icon: "i-culture", short: "Culture & arts" },
   flight: { icon: "i-plane", short: "Flight" },
   lodging: { icon: "i-bed", short: "Lodging" },
-  transport: { icon: "i-ferry", short: "Transport" },
+  transport: { icon: "i-train", short: "Transport" },
   other: { icon: "i-other", short: "Other" }
 };
 
@@ -2138,9 +2181,22 @@ function ideaPanelHtml(trip) {
   if (currentTab !== "ideas") return "";
   const col = columnKeyForIdea(idea);
   const f = (field) => `data-field="${field}" oninput="panelInput(this)" onchange="panelCommit(this)"`;
-  const catChips = ACTIVITY_TYPES.map((t) => `
+  // LUV-73: the card's type comes first (Activity or one of the three
+  // logistics types). Only activities get a group and tags.
+  const isActivity = !isLogisticsType(idea.activityType);
+  const typePick = [{ value: "activity", label: "Activity", icon: "i-balloon" },
+    ...LOGISTICS_TYPES.map((t) => ({ ...t, icon: CATEGORY_LOOK[t.value].icon }))].map((t) => {
+    const on = t.value === "activity" ? isActivity : t.value === idea.activityType;
+    return `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" onclick="handlePanelType('${t.value}')">${boardIconSvg(t.icon)}${t.label}</button>`;
+  }).join("");
+  const catChips = ACTIVITY_GROUPS.map((t) => `
     <button type="button" class="${t.value === idea.activityType ? "on" : ""}" onclick="handlePanelCategory('${t.value}')">
-      ${categoryTileHtml(t.value)}${escapeHtml((CATEGORY_LOOK[t.value] || CATEGORY_LOOK.other).short)}</button>`).join("");
+      ${categoryTileHtml(t.value)}${escapeHtml(CATEGORY_LOOK[t.value].short)}</button>`).join("");
+  const ideaTags = idea.tags || [];
+  const tagChips = IDEA_TAGS.map((t) => {
+    const on = ideaTags.includes(t.value);
+    return `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" onclick="handlePanelTag('${t.value}')">${boardIconSvg("i-check")}${escapeHtml(t.label)}</button>`;
+  }).join("");
   const stagePick = KANBAN_COLUMN_ORDER.map((k) => `
     <button type="button" class="${k === col ? "on" : ""}" onclick="handlePanelStage('${k}')">${KANBAN_COLUMN_LABELS[k].replace("The ", "")}</button>`).join("");
   const sw = (on, onclick, label, disabled) => `
@@ -2167,7 +2223,11 @@ function ideaPanelHtml(trip) {
         <div class="pf"><span>Stage</span><div class="stage-pick">${stagePick}</div></div>
 
         <section class="pf-section"><h4>What &amp; where</h4>
-          <div class="pf"><span>Category</span><div class="cat-pick">${catChips}</div></div>
+          <div class="pf"><span>Type</span><div class="type-pick">${typePick}</div></div>
+          ${isActivity ? `
+            <div class="pf"><span>What kind</span><div class="cat-pick">${catChips}</div></div>
+            <div class="pf"><span>Tags</span><div class="tag-pick">${tagChips}</div>
+              <small class="muted">${escapeHtml(IDEA_TAGS[0].help)}</small></div>` : ""}
           <label class="pf">Region<input type="text" placeholder="e.g. Isle of Skye" value="${escapeHtml(idea.region)}" ${f("region")} /></label>
           <label class="pf">Address or meeting point
             <input type="text" placeholder="Where you physically go: the pier, not the island" value="${escapeHtml(idea.location.placeName)}"
@@ -2286,6 +2346,34 @@ function flushPanelSave() {
   // Redraw the board (the panel lives outside it, so the field you're
   // typing in is left alone).
   renderTabContent(trip);
+}
+
+// Switching to a logistics type remembers the card's group, so switching
+// back to Activity in the same session puts it back (a mis-click costs
+// nothing). Memory only: the stored card just has its activityType.
+const panelLastGroup = {};
+
+function handlePanelType(type) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === openIdeaId);
+  if (!idea) return;
+  if (type === "activity") {
+    if (!isLogisticsType(idea.activityType)) return;
+    handlePanelCategory(panelLastGroup[idea.id] || "other");
+    return;
+  }
+  if (!isLogisticsType(idea.activityType)) panelLastGroup[idea.id] = idea.activityType;
+  handlePanelCategory(type);
+}
+
+function handlePanelTag(tag) {
+  const trip = getActiveTrip();
+  const idea = getIdeas(trip.id).find((i) => i.id === openIdeaId);
+  if (!idea) return;
+  flushPanelSave();
+  const tags = idea.tags || [];
+  updateIdea(trip.id, idea.id, { tags: tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag] });
+  refreshIdeaPanel();
 }
 
 function handlePanelCategory(type) {

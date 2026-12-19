@@ -119,11 +119,29 @@ function applyRemoteList(tripId, list, docs) {
     // Run the same migrations as before on anything read in, as a
     // safety net, so a card saved by an older version of the app on
     // some other device still has every field the screens expect.
+    const before = docs;
     const temp = { ideas: { [tripId]: docs } };
     migrateIdeasInState(temp);
     docs = temp.ideas[tripId];
+    saveMigratedGroups(tripId, before, docs);
   }
   synced[list][tripId] = docs;
+}
+
+// The LUV-73 migration is the first one saved back to the database, so
+// the stored data itself is clean for taste learning later, not just the
+// copy in memory. Only the three fields that migration touches are sent,
+// and only for cards where they actually changed. Once saved, the next
+// read finds nothing to change, so this runs once per card.
+function saveMigratedGroups(tripId, before, after) {
+  after.forEach((idea, i) => {
+    const old = before[i] || {};
+    const fields = {};
+    if (old.activityType !== idea.activityType) fields.activityType = idea.activityType;
+    if (old.category === undefined) fields.category = idea.category;
+    if (!Array.isArray(old.tags)) fields.tags = idea.tags;
+    if (Object.keys(fields).length) remote("updateItem", tripId, "ideas", idea.id, fields);
+  });
 }
 
 function markSyncReady() {
@@ -430,20 +448,42 @@ function deleteNote(tripId, noteId) {
 // same way currentTab/ideaFilters in app.js are kept out of storage
 // because they're just a way of LOOKING at data, not the data itself.
 
-// activityType is a fixed list (per product-decisions.md).
-// Defined once here, as { value, label } pairs, so app.js can build
-// <select> options and render pill labels from the same source instead
-// of typing the label strings out twice and letting them drift apart.
-const ACTIVITY_TYPES = [
-  { value: "land", label: "Land Activities" },
-  { value: "water", label: "Water & Diving" },
-  { value: "historical", label: "Historical & Cultural" },
-  { value: "food", label: "Food & Wine" },
-  { value: "exploring", label: "Exploring & Sightseeing" },
+// activityType is a fixed list (per product-decisions.md). Since LUV-73
+// (2026-12-19) it holds one of two kinds of value, in one field:
+//   - a CARD TYPE for logistics (flight, lodging, transport), which
+//     drive their own fields and calendar behavior, or
+//   - an experience GROUP for everything else (an "Activity" card).
+// The field kept its old name on purpose: renaming a saved field needs a
+// migration and buys nothing a user can see. Defined once here, as
+// { value, label } pairs, so app.js builds menus and labels from the
+// same source instead of typing the strings twice and letting them drift.
+const LOGISTICS_TYPES = [
   { value: "flight", label: "Flight" },
   { value: "lodging", label: "Lodging" },
-  { value: "transport", label: "Transport (train, car, ferry, etc.)" },
+  { value: "transport", label: "Transport" }
+];
+const ACTIVITY_GROUPS = [
+  { value: "outdoors", label: "Outdoors & Active" },
+  { value: "food", label: "Food & Drink" },
+  { value: "culture", label: "Culture & Arts" },
+  // "exploring" is the stored value from before LUV-73; only the label
+  // changed, so existing cards needed no migration for this one.
+  { value: "exploring", label: "Sightseeing" },
+  { value: "wellness", label: "Relaxation & Wellness" },
   { value: "other", label: "Other" }
+];
+const ACTIVITY_TYPES = [...ACTIVITY_GROUPS, ...LOGISTICS_TYPES];
+
+function isLogisticsType(value) {
+  return LOGISTICS_TYPES.some((t) => t.value === value);
+}
+
+// Tags (LUV-73): yes/no signals that help SetOut learn what kind of trips
+// someone likes. Stored as one list on the card (tags: ["guided_tour"])
+// rather than a separate field per tag, so a future tag (kid-friendly,
+// rainy-day...) is just a new value here, not a new field and migration.
+const IDEA_TAGS = [
+  { value: "guided_tour", label: "Guided tour", help: "A guide or organized tour leads it. Helps SetOut learn what kind of trips you like." }
 ];
 
 function getIdeas(tripId) {
@@ -486,6 +526,10 @@ function addIdea(tripId, input) {
     // cards on purpose, so nothing is lost if a "guided tour" signal
     // comes back later as a tag (see Product Decisions Log).
     style: input.style || "none",
+    // Reserved for a finer category filled in later from Google place
+    // types (never picked by hand). See LUV-73.
+    category: input.category || null,
+    tags: input.tags || [],
     urgent: reservationNeeded ? (input.urgent || false) : false,
     urgencyNotes: input.urgencyNotes || "",
     reservationNeeded,
@@ -760,6 +804,25 @@ function migrateIdeasInState(state) {
         migrated = {
           ...migrated,
           location: { ...migrated.location, precision: null }
+        };
+      }
+
+      // Migration 6 (LUV-73): the old experience list became 6 groups.
+      // Land and Water both become Outdoors (Water keeps its detail in
+      // the reserved `category` field); Historical becomes Culture. Cards
+      // also gain `category` and `tags`, and cards tagged Guided in the
+      // retired Style field get the Guided tour tag so that history
+      // isn't lost. Safe to run twice: each step only fires on an old
+      // value or a missing field.
+      const oldType = { land: "outdoors", water: "outdoors", historical: "culture" }[migrated.activityType];
+      if (oldType || migrated.category === undefined || !Array.isArray(migrated.tags)) {
+        changed = true;
+        const tags = Array.isArray(migrated.tags) ? migrated.tags : (migrated.style === "guided" ? ["guided_tour"] : []);
+        migrated = {
+          ...migrated,
+          activityType: oldType || migrated.activityType,
+          category: migrated.category !== undefined ? migrated.category : (migrated.activityType === "water" ? "water_beaches" : null),
+          tags
         };
       }
 
