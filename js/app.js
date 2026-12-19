@@ -147,6 +147,9 @@ let isMenuOpen = false;
 //   "signedIn"  show the app
 let authState = "checking";
 let signedInEmail = null;
+// The Google account's name, for the sidebar's account row. Can be
+// empty (not every Google account has one), so the email stands in.
+let signedInName = null;
 // What the sign-in screen is doing: "idle", "waiting" (Google's window
 // is open) or "failed" (it closed or errored before finishing).
 let signInStatus = "idle";
@@ -171,6 +174,11 @@ function appRoot() {
 // exists - it's always reachable, and its hero banner is what shows/
 // hides depending on trip state (see renderHomeScreen below).
 function render() {
+  // The desktop sidebar sits outside #app, so it's redrawn here on every
+  // render. It hides itself until someone is signed in and trips have
+  // loaded (same gates as the screens below).
+  renderSidebar();
+
   // Nothing in the app shows until someone is signed in on this device.
   if (authState === "checking") {
     appRoot().innerHTML = "";
@@ -220,6 +228,7 @@ function render() {
 function handleAuthChange(user) {
   authState = user ? "signedIn" : "signedOut";
   signedInEmail = user ? user.email : null;
+  signedInName = user ? (user.displayName || "") : null;
   signInStatus = "idle";
   if (!user) {
     // A fresh sign-in always starts from Home, not wherever the last
@@ -270,6 +279,7 @@ async function handleSignOut() {
   }
   isMenuOpen = false;
   isAccountOpen = false;
+  isSidebarMenuOpen = false;
   if (window.setoutAuth) await window.setoutAuth.signOut();
 }
 
@@ -534,12 +544,125 @@ function menuButtonHtml() {
       </div>`
     : "";
   return `
-    <button class="icon-btn" onclick="event.stopPropagation(); toggleMenu()" aria-label="Menu">
+    <button class="icon-btn menu-btn" onclick="event.stopPropagation(); toggleMenu()" aria-label="Menu">
       ${hamburgerIconSvg()}
       ${dropdown}
     </button>
     ${isMenuOpen ? `<div class="menu-overlay" onclick="toggleMenu()"></div>` : ""}
   `;
+}
+
+/* -------------------------- Desktop sidebar (LUV-87) ------------------------- */
+// On wide screens (1024px and up) a left sidebar replaces the bottom tab
+// bar and the hamburger menu. Phones keep both, unchanged: the CSS hides
+// the sidebar below 1024px and hides the tab bar and menu above it, so
+// this code always draws the sidebar and lets the screen width decide.
+// Reviewed first as mockup/desktop-trip-nav-mockup.html.
+//
+// It holds Home, the open trip's sections and the account row. Every
+// other menu item (all trips, past trips, new trip, the coming-soon
+// features) already lives on Home, so the sidebar doesn't repeat them.
+
+// The account row's little menu (Settings, Sign out). Memory only.
+let isSidebarMenuOpen = false;
+
+const SIDEBAR_ICONS = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  ideas: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/>',
+  itinerary: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  packing: '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16"/>',
+  budget: '<path d="M4 7a2 2 0 0 1 2-2h11v4"/><rect x="4" y="7" width="16" height="12" rx="2"/><circle cx="16" cy="13" r="1.3"/>',
+  notes: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+  collapse: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M15 10l-2 2 2 2"/>',
+  expand: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M13 10l2 2-2 2"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  signout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>'
+};
+
+function sidebarIcon(name) {
+  return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${SIDEBAR_ICONS[name]}</svg>`;
+}
+
+// Same order and labels as the bottom tab bar. "itinerary" is the
+// Calendar tab's internal key (renamed on screen in LUV-85).
+const SIDEBAR_TRIP_TABS = [
+  ["ideas", "Ideas"], ["itinerary", "Calendar"], ["packing", "Packing"], ["budget", "Budget"], ["notes", "Notes"]
+];
+
+// Collapsed or open is remembered per device, like which trip is open:
+// you might want it open on a big monitor and collapsed on a laptop.
+function isSidebarCollapsed() {
+  return !!loadDeviceSettings().sidebarCollapsed;
+}
+
+function toggleSidebarCollapsed() {
+  saveDeviceSettings({ ...loadDeviceSettings(), sidebarCollapsed: !isSidebarCollapsed() });
+  isSidebarMenuOpen = false;
+  renderSidebar();
+}
+
+function toggleSidebarMenu() {
+  isSidebarMenuOpen = !isSidebarMenuOpen;
+  renderSidebar();
+}
+
+function sidebarItemHtml(icon, label, active, onclick) {
+  return `
+    <button class="sb-item ${active ? "on" : ""}" type="button" title="${label}" onclick="${onclick}" ${active ? 'aria-current="page"' : ""}>
+      ${sidebarIcon(icon)}<span class="sb-label">${label}</span>
+    </button>`;
+}
+
+function sidebarHtml() {
+  const trip = currentScreen === "trip" ? getActiveTrip() : null;
+  const email = signedInEmail || "";
+  const name = signedInName || email;
+  const initial = (name.trim()[0] || "?").toUpperCase();
+  const tripSection = trip
+    ? `<div class="sb-group">
+         <div class="sb-eyebrow">${escapeHtml(trip.name)}</div>
+         ${SIDEBAR_TRIP_TABS.map(([key, label]) => sidebarItemHtml(key, label, currentTab === key, `showTab('${key}')`)).join("")}
+       </div>`
+    : "";
+  const menu = isSidebarMenuOpen
+    ? `<div class="sb-pop" role="menu">
+         <div class="sb-pop-head"><b>${escapeHtml(name)}</b>${signedInName ? `<small>${escapeHtml(email)}</small>` : ""}</div>
+         <button class="sb-pop-item soon" type="button" role="menuitem" aria-disabled="true" title="Coming soon">${sidebarIcon("settings")}Settings<em class="sb-soon">Soon</em></button>
+         <button class="sb-pop-item" type="button" role="menuitem" onclick="handleSignOut()">${sidebarIcon("signout")}Sign out</button>
+       </div>`
+    : "";
+  return `
+    <aside class="sb" aria-label="Navigation">
+      <div class="sb-top">
+        <div class="sb-logo" onclick="goHome()" role="button" tabindex="0" aria-label="SetOut - go to Home">${brandLockupSvg(true)}</div>
+        <button class="sb-toggle" type="button" onclick="toggleSidebarCollapsed()"
+                title="${isSidebarCollapsed() ? "Expand sidebar" : "Collapse sidebar"}" aria-label="${isSidebarCollapsed() ? "Expand sidebar" : "Collapse sidebar"}">
+          ${sidebarIcon(isSidebarCollapsed() ? "expand" : "collapse")}
+        </button>
+      </div>
+      <div class="sb-group">${sidebarItemHtml("home", "Home", currentScreen === "home", "goHome()")}</div>
+      ${tripSection}
+      <div class="sb-acct-wrap">
+        ${menu}
+        <button class="sb-account" type="button" onclick="toggleSidebarMenu()" aria-haspopup="menu" aria-expanded="${isSidebarMenuOpen}" title="${escapeHtml(email)}">
+          <span class="sb-avatar">${escapeHtml(initial)}</span>
+          <span class="sb-label sb-acct-text"><b>${escapeHtml(name)}</b>${signedInName ? `<small>${escapeHtml(email)}</small>` : ""}</span>
+        </button>
+      </div>
+    </aside>
+    ${isSidebarMenuOpen ? `<div class="sb-pop-overlay" onclick="toggleSidebarMenu()"></div>` : ""}`;
+}
+
+function renderSidebar() {
+  const root = document.getElementById("sidebar-root");
+  if (!root) return;
+  const show = authState === "signedIn" && isSyncReady();
+  if (!show) isSidebarMenuOpen = false;
+  // Body classes let the CSS make room for the sidebar (and hide the
+  // tab bar and menu) only when it's really there.
+  document.body.classList.toggle("has-sidebar", show);
+  document.body.classList.toggle("sidebar-collapsed", show && isSidebarCollapsed());
+  root.innerHTML = show ? sidebarHtml() : "";
 }
 
 /* ---------------------- Sync status and account (LUV-43) ------------------ */
@@ -962,6 +1085,9 @@ function renderHomeScreen() {
   const todayKey = isoDateKey(now);
   const hero = soonestTrip(trips);
   const others = homeOtherTrips(trips, hero, todayKey);
+  // Past trips used to be reachable only from the hamburger menu. On wide
+  // screens the sidebar replaces that menu (LUV-87), so Home links to it.
+  const hasPast = trips.some((t) => tripPhase(t, todayKey) === "past");
 
   const tripsBlock = hero
     ? `${homeHeroHtml(hero, todayKey, now)}
@@ -989,7 +1115,7 @@ function renderHomeScreen() {
       </button>
     </header>
     <main class="screen home">
-      ${hero ? `<div class="home-head"><h2>Your trips</h2><button class="home-newbtn" type="button" onclick="goToScreen('newTrip')"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New trip</button></div>` : ""}
+      ${hero || hasPast ? `<div class="home-head"><h2>Your trips</h2><div class="home-head-acts">${hasPast ? `<button class="home-pastlink" type="button" onclick="goToScreen('pastTrips')">Past trips<svg class="ico" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>` : ""}${hero ? `<button class="home-newbtn" type="button" onclick="goToScreen('newTrip')"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New trip</button>` : ""}</div></div>` : ""}
       ${tripsBlock}
       <div class="home-hub">
         ${homeExpertHtml(hero, todayKey)}
@@ -1443,6 +1569,9 @@ function showTab(tab) {
   currentTab = tab;
   const trip = getActiveTrip();
   if (trip) renderTripScreen(trip);
+  // The sidebar lives outside the trip screen, so it needs its own
+  // redraw to move the highlight to the new tab.
+  renderSidebar();
 }
 
 function renderTabContent(trip) {
@@ -6247,7 +6376,10 @@ function calAutoScrollTick() {
   const edge = 70;
   const tabs = document.querySelector(".cal-week-tabs");
   const top = tabs ? tabs.getBoundingClientRect().bottom : 0;
-  const bottom = window.innerHeight - (document.querySelector(".tab-bar") ? 60 : 0);
+  // The bottom tab bar only covers the screen when it's actually shown
+  // (on wide screens the sidebar replaces it, LUV-87).
+  const tabBar = document.querySelector(".tab-bar");
+  const bottom = window.innerHeight - (tabBar && tabBar.getClientRects().length ? 60 : 0);
   let dy = 0;
   // Over the week tabs or the header, don't scroll: that's where you
   // hold a card to jump to a week, and the two would fight.

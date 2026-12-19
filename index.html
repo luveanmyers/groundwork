@@ -21,6 +21,10 @@
   <!-- Everything on screen is generated into this single div by app.js.
        See app.js's render() function for how that works. -->
   <div id="app"></div>
+  <!-- The desktop sidebar (LUV-87). Kept outside #app so a screen's
+       redraw doesn't wipe it; render() in app.js fills it. CSS shows it
+       only on wide screens - phones never see it. -->
+  <div id="sidebar-root"></div>
 
   <!-- Line-icon sprite, referenced via <use href="#i-..."> from app.js.
        Lives outside #app since app.js replaces #app's innerHTML wholesale
