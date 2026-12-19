@@ -603,6 +603,10 @@ function addIdea(tripId, input) {
     },
     createdAt: new Date().toISOString()
   };
+  // Flight and Transport cards are journeys, so the map draws a line
+  // between their two ends instead of one pin (LUV-9). Each end has the
+  // same shape as `location`. See Hard-to-Change entry 16.
+  if (isJourneyType(idea.activityType)) Object.assign(idea, emptyRouteEnds());
 
   state.ideas[tripId].push(idea);
   remote("setItem", tripId, "ideas", idea);
@@ -627,6 +631,7 @@ function updateIdea(tripId, ideaId, updates) {
   const idea = (state.ideas[tripId] || []).find((i) => i.id === ideaId);
   if (!idea) return;
   const before = { title: idea.title, region: idea.region, activityType: idea.activityType };
+  const beforeEnds = { from: idea.from, to: idea.to };
   Object.assign(idea, updates);
   // Only the fields that changed are sent, so if Dave edits a different
   // field of the same card at the same time, neither edit is lost.
@@ -642,6 +647,45 @@ function updateIdea(tripId, ideaId, updates) {
   if (inputsChanged && idea.location && idea.location.precision !== "address") {
     setIdeaLocation(tripId, ideaId, { lat: null, lng: null, geocodeStatus: "pending", precision: null });
   }
+
+  // A journey's two ends get looked up again when their text changes, or
+  // when a card becomes a Flight or Transport card for the first time.
+  if (isJourneyType(idea.activityType)) {
+    ["from", "to"].forEach((end) => {
+      const field = end === "from" ? "fromLocation" : "toLocation";
+      const becameJourney = !idea[field];
+      const textChanged = end in updates && updates[end] !== beforeEnds[end];
+      const typeChanged = "activityType" in updates && updates.activityType !== before.activityType;
+      if (becameJourney || textChanged || typeChanged) {
+        setIdeaRouteEnd(tripId, ideaId, field, { lat: null, lng: null, geocodeStatus: "pending", precision: null });
+      }
+    });
+  }
+}
+
+// Flight and Transport are the two journey types: their From and To are
+// looked up so the map can draw a line between them (LUV-9).
+function isJourneyType(value) {
+  return value === "flight" || value === "transport";
+}
+
+function emptyRouteEnds() {
+  const end = () => ({ lat: null, lng: null, geocodeStatus: "pending", precision: null });
+  return { fromLocation: end(), toLocation: end() };
+}
+
+// Same idea as setIdeaLocation below, for one end of a journey
+// ("fromLocation" or "toLocation"): only the parts that changed are
+// saved, so a found position is never wiped by an unrelated edit.
+function setIdeaRouteEnd(tripId, ideaId, field, updates) {
+  const state = loadState();
+  const idea = (state.ideas[tripId] || []).find((i) => i.id === ideaId);
+  if (!idea) return;
+  idea[field] = { ...(idea[field] || {}), ...updates };
+  const fields = {};
+  Object.keys(updates).forEach((key) => { fields[`${field}.${key}`] = updates[key]; });
+  remote("updateItem", tripId, "ideas", ideaId, fields);
+  if (updates.geocodeStatus === "pending") lookUpLocation(tripId, ideaId);
 }
 
 // Dedicated setter for the location sub-object. Pass only what changed,
@@ -823,6 +867,20 @@ function migrateIdeasInState(state) {
           activityType: oldType || migrated.activityType,
           category: migrated.category !== undefined ? migrated.category : (migrated.activityType === "water" ? "water_beaches" : null),
           tags
+        };
+      }
+
+      // Migration 7 (LUV-9): Flight and Transport cards made before route
+      // lines existed get empty route ends, marked "pending" so their From
+      // and To are looked up on the next launch. Nothing to save back: the
+      // lookup itself saves each end once it's found.
+      if (isJourneyType(migrated.activityType) && (!migrated.fromLocation || !migrated.toLocation)) {
+        changed = true;
+        const ends = emptyRouteEnds();
+        migrated = {
+          ...migrated,
+          fromLocation: migrated.fromLocation || ends.fromLocation,
+          toLocation: migrated.toLocation || ends.toLocation
         };
       }
 

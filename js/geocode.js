@@ -50,8 +50,9 @@ const GEOCODE_ENDPOINT = "https://nominatim.openstreetmap.org/search";
 const GEOCODE_MIN_GAP_MS = 1100;
 
 // Flight and Transport cards are journeys, not places: "Edinburgh ->
-// Inverness" has no single spot to pin. They're never looked up and
-// stay "pending". How the map treats them is a LUV-9 decision.
+// Inverness" has no single spot to pin. Their own pin is never looked
+// up; instead each end (From and To) is, so the map can draw the journey
+// as a line (LUV-9, decided 2026-12-19).
 const NOT_GEOCODED_TYPES = ["flight", "transport"];
 
 // Search text -> { lat, lng }, or null for "Nominatim found nothing".
@@ -71,11 +72,40 @@ function findTripAndIdea(tripId, ideaId) {
   return { trip, idea };
 }
 
-function needsLookup(idea) {
+// The card's own pin.
+function needsPlaceLookup(idea) {
   return !!idea
     && idea.location
     && idea.location.geocodeStatus === "pending"
     && !NOT_GEOCODED_TYPES.includes(idea.activityType);
+}
+
+// One end of a Flight or Transport card ("fromLocation" or "toLocation"),
+// so the map can draw the journey as a line (LUV-9). An end with no text
+// yet just waits.
+const ROUTE_ENDS = [["from", "fromLocation"], ["to", "toLocation"]];
+function needsEndLookup(idea, end, field) {
+  return !!idea
+    && NOT_GEOCODED_TYPES.includes(idea.activityType)
+    && !!idea[field]
+    && idea[field].geocodeStatus === "pending"
+    && !!(idea[end] || "").trim();
+}
+
+function needsLookup(idea) {
+  return needsPlaceLookup(idea) || ROUTE_ENDS.some(([end, field]) => needsEndLookup(idea, end, field));
+}
+
+// Searches for one end of a journey. Flight ends are usually airport
+// codes ("EDI"), which Nominatim finds far more reliably with "airport"
+// added. The trip's destination is tried as context, then left off.
+function endSearchAttempts(trip, idea, end) {
+  const text = (idea[end] || "").trim();
+  const destination = trip.destination || "";
+  const base = idea.activityType === "flight" ? `${text} airport` : text;
+  const attempts = [joinSearchParts([base, destination]), joinSearchParts([base])];
+  if (idea.activityType === "flight") attempts.push(joinSearchParts([text]));
+  return [...new Set(attempts.filter(Boolean))];
 }
 
 // Joins the non-empty pieces into one search, dropping repeats: a
@@ -169,7 +199,11 @@ async function searchNominatim(query) {
 // (see searchNominatim) so the queue stops and tries again later.
 async function geocodeOneIdea(tripId, ideaId) {
   const { trip, idea } = findTripAndIdea(tripId, ideaId);
-  if (!needsLookup(idea)) return; // deleted, already found, or a Flight/Transport card
+  if (!idea) return; // deleted
+  for (const [end, field] of ROUTE_ENDS) {
+    if (needsEndLookup(idea, end, field)) await geocodeRouteEnd(tripId, ideaId, end, field);
+  }
+  if (!needsPlaceLookup(findTripAndIdea(tripId, ideaId).idea)) return; // already found, or a journey
 
   const inputs = lookupInputs(trip, idea);
   let found = null;
@@ -183,7 +217,7 @@ async function geocodeOneIdea(tripId, ideaId) {
 
   // Check nothing changed during the search before saving.
   const now = findTripAndIdea(tripId, ideaId);
-  if (!needsLookup(now.idea)) return;
+  if (!needsPlaceLookup(now.idea)) return;
   if (lookupInputs(now.trip, now.idea) !== inputs) return geocodeOneIdea(tripId, ideaId);
 
   if (found) {
@@ -193,6 +227,26 @@ async function geocodeOneIdea(tripId, ideaId) {
     // "Not shown on map" list tells you to try a different search term.
     setIdeaLocation(tripId, ideaId, { geocodeStatus: "failed", precision: null });
   }
+  if (typeof handleLocationFound === "function") handleLocationFound();
+}
+
+// Looks up one end of a journey and saves it. Same rules as a card's own
+// pin: throws on a failed request, and starts over if the text changed
+// while the search was running.
+async function geocodeRouteEnd(tripId, ideaId, end, field) {
+  const { trip, idea } = findTripAndIdea(tripId, ideaId);
+  const text = idea[end];
+  let found = null;
+  for (const query of endSearchAttempts(trip, idea, end)) {
+    found = await searchNominatim(query);
+    if (found) break;
+  }
+  const now = findTripAndIdea(tripId, ideaId);
+  if (!now.idea || !needsEndLookup(now.idea, end, field)) return;
+  if (now.idea[end] !== text) return geocodeRouteEnd(tripId, ideaId, end, field);
+  setIdeaRouteEnd(tripId, ideaId, field, found
+    ? { lat: found.lat, lng: found.lng, geocodeStatus: "success", precision: "place" }
+    : { geocodeStatus: "failed", precision: null });
   if (typeof handleLocationFound === "function") handleLocationFound();
 }
 
@@ -240,4 +294,21 @@ window.addEventListener("online", () => {
   if (typeof isSyncReady === "function" && isSyncReady()) locateAllPending();
 });
 
-window.setoutGeocode = { locate, locateAllPending };
+// Where a trip's destination is, so an empty map can centre on it.
+// Kept in memory only (the lookup cache above), never saved: it's a
+// starting view, not part of the trip. Resolves to null when offline or
+// not found, and the map falls back to its own default view.
+const tripCentres = new Map();
+function findCentre(trip) {
+  const key = (trip.destination || "").trim();
+  if (!key) return Promise.resolve(null);
+  if (!tripCentres.has(key)) {
+    tripCentres.set(key, searchNominatim(key).catch(() => {
+      tripCentres.delete(key); // a failed request is retried next time
+      return null;
+    }));
+  }
+  return tripCentres.get(key);
+}
+
+window.setoutGeocode = { locate, locateAllPending, findCentre };
