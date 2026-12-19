@@ -1999,7 +1999,7 @@ const CATEGORY_LOOK = {
   historical: { icon: "i-culture", short: "Culture & arts" },
   flight: { icon: "i-plane", short: "Flight" },
   lodging: { icon: "i-bed", short: "Lodging" },
-  transport: { icon: "i-ferry", short: "Transport" },
+  transport: { icon: "i-train", short: "Transport" },
   other: { icon: "i-other", short: "Other" }
 };
 
