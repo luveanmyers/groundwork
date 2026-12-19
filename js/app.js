@@ -119,6 +119,10 @@ let ideasView = "board";
 let mapInViewIds = null;
 let mapHoverId = null;
 let mapDrawnTripId = null;
+// Full-screen map (Dec 19 review). In memory only and deliberately not
+// remembered: the list is how you find a card, so the map always opens
+// in the normal layout.
+let isMapFullScreen = false;
 
 // Which top-level screen is showing: "home" (the trip gallery, which
 // replaced the separate My Trips list in the LUV-22 redesign),
@@ -668,6 +672,10 @@ function renderSidebar() {
   // tab bar and menu) only when it's really there.
   document.body.classList.toggle("has-sidebar", show);
   document.body.classList.toggle("sidebar-collapsed", show && isSidebarCollapsed());
+  // Full screen only lasts while you're on the map: leaving it in any
+  // way (another tab, Board, Home, another trip) turns it off.
+  if (!(currentScreen === "trip" && currentTab === "ideas" && ideasView === "map")) isMapFullScreen = false;
+  document.body.classList.toggle("mv-full", isMapFullScreen);
   root.innerHTML = show ? sidebarHtml() : "";
 }
 
@@ -2615,6 +2623,7 @@ document.addEventListener("keydown", (event) => {
   else if (isQuickAddOpen || isMapQuickAddOpen) closeQuickAdd();
   else if (isFilterOpen) toggleIdeaFilters();
   else if (openIdeaId) closeIdeaPanel();
+  else if (isMapFullScreen) toggleMapFullScreen();
 });
 
 // Builds <option> tags from storage.js's fixed lists, so the labels only
@@ -2779,6 +2788,8 @@ function mapViewHtml(visibleIdeas) {
           ${KANBAN_COLUMN_ORDER.map((key) => chip(key, KANBAN_COLUMN_LABELS[key], stages.includes(key), true)).join("")}
         </div>
         <button type="button" class="mv-fit" onclick="fitIdeasMapToAll()">Fit all</button>
+        <button type="button" class="mv-expand" onclick="toggleMapFullScreen()" aria-pressed="${isMapFullScreen}"
+                aria-label="${isMapFullScreen ? "Exit full screen" : "Full screen map"}" title="${isMapFullScreen ? "Exit full screen (Esc)" : "Full screen"}">${mapExpandIconHtml()}</button>
         ${mapShownIdeas.some(isIdeaOnMap) ? "" : `<div class="mv-empty">Add an address or region to a card and it'll appear here.</div>`}
       </div>
     </div>
@@ -2867,6 +2878,28 @@ async function drawIdeasMap(trip) {
       renderMapList();
     }
   });
+}
+
+// Grows the map over the sidebar, header and list, inside the app
+// rather than the browser's own full-screen mode, which would also hide
+// your tabs and address bar. Only the button and a body class change,
+// so the map isn't redrawn; Google notices the new size on its own.
+function toggleMapFullScreen() {
+  isMapFullScreen = !isMapFullScreen;
+  document.body.classList.toggle("mv-full", isMapFullScreen);
+  const button = document.querySelector(".mv-expand");
+  if (button) {
+    button.innerHTML = mapExpandIconHtml();
+    button.setAttribute("aria-pressed", isMapFullScreen);
+    button.setAttribute("aria-label", isMapFullScreen ? "Exit full screen" : "Full screen map");
+    button.title = isMapFullScreen ? "Exit full screen (Esc)" : "Full screen";
+  }
+}
+
+function mapExpandIconHtml() {
+  return isMapFullScreen
+    ? `${boardIconSvg("i-collapse")}<span class="lbl">Exit full screen</span>`
+    : boardIconSvg("i-expand");
 }
 
 function fitIdeasMapToAll() {
