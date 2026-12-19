@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LUV-73: 12 groups, the Guided tour tag, and a group picker for quick add</title>
+<title>LUV-73: card type first, 6 groups, Guided tour tag</title>
 <link rel="stylesheet" href="../css/style.css">
 <style>
 /* ---- Mockup-only chrome (not part of the design) ---- */
@@ -11,15 +11,19 @@
 .mk-switch button.on { background: #fff; color: #1d1630; }
 .mk-switch .lbl { color: #8f84ad; padding: 9px 8px 9px 12px; }
 
-/* ===== New: tile colors for the 12 groups (old ones keep theirs) ===== */
+/* ===== New: tile colors for renamed/new groups ===== */
 .cat-outdoors { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); }
 .cat-culture { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
-.cat-errands { background: linear-gradient(140deg, #9DB4C4, #6A8396); }
-.cat-entertainment { background: linear-gradient(140deg, #FF7FA8, #C94BD6); }
 .cat-wellness { background: linear-gradient(140deg, #A6E3C9, #5DB8B0); }
-.cat-people { background: linear-gradient(140deg, #FFC56B, #F08A4B); }
 
-/* ===== New: Tags in the side panel ===== */
+/* ===== New: card type switch (Activity / Flight / Lodging / Transport) ===== */
+.type-pick { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-2, #F4EEF2); }
+.type-pick button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 650;
+  color: var(--ink-soft); padding: 7px 12px; border-radius: 9px; cursor: pointer; }
+.type-pick button .ico { width: 14px; height: 14px; }
+.type-pick button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(60,20,70,.15); }
+
+/* ===== New: Tags ===== */
 .tag-pick { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag-pick button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .8rem; font-weight: 650;
   color: var(--ink-soft); cursor: pointer; padding: 6px 12px; border-radius: var(--radius-pill); border: 1px dashed var(--border); background: #fff; }
@@ -27,23 +31,42 @@
 .tag-pick button.on { color: var(--accent); border: 1px solid transparent; background: var(--tint-soft); box-shadow: 0 0 0 2px rgba(200, 95, 160, .45); }
 .tag-pick button.on .ico { display: block; }
 
-/* ===== New: quick add opens a grid of the 12 groups (replaces click-to-cycle) ===== */
+/* ===== New: quick add opens the 6 groups, with bookings underneath ===== */
 .quick-add { position: relative; }
-.qa-grid { position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
-  width: 372px; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-  box-shadow: 0 18px 40px -12px rgba(60, 20, 70, .28); }
-.qa-grid button { display: flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 650;
+.qa-grid { position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); width: 410px; padding: 8px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 18px 40px -12px rgba(60, 20, 70, .28); }
+.qa-grid-exp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.qa-grid-exp button { display: flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 650;
   color: var(--ink); padding: 7px 8px; border-radius: 10px; cursor: pointer; text-align: left; white-space: nowrap; }
-.qa-grid button:hover { background: var(--tint-soft); }
-.qa-grid button.on { background: var(--tint-soft); box-shadow: inset 0 0 0 1.5px rgba(200, 95, 160, .5); }
+.qa-grid-exp button:hover { background: var(--tint-soft); }
+.qa-grid-exp button.on { background: var(--tint-soft); box-shadow: inset 0 0 0 1.5px rgba(200, 95, 160, .5); }
 .qa-grid .cat-tile { width: 24px; height: 24px; border-radius: 8px; }
 .qa-grid .cat-tile svg { width: 13px; height: 13px; }
+.qa-grid-log { display: flex; align-items: center; gap: 4px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.qa-grid-log span { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); padding: 0 6px 0 4px; }
+.qa-grid-log button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; font: inherit; font-size: .76rem; font-weight: 600;
+  color: var(--ink-soft); padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.qa-grid-log button .ico { width: 14px; height: 14px; }
+.qa-grid-log button:hover { background: var(--tint-soft); color: var(--ink); }
+
+/* ===== New: "No lodging" opens a quick add-stay popover ===== */
+.mk-pop { position: fixed; z-index: 50; width: 300px; padding: 14px; display: grid; gap: 10px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 18px 40px -12px rgba(60, 20, 70, .3); }
+.mk-pop-head { display: flex; align-items: center; gap: 10px; }
+.mk-pop-head .cat-tile { width: 30px; height: 30px; border-radius: 9px; }
+.mk-pop-head .cat-tile svg { width: 16px; height: 16px; }
+.mk-pop-head b { display: block; font-size: .9rem; } .mk-pop-head small { color: var(--ink-soft); font-size: .78rem; }
+.mk-pop-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.mk-ghost, .mk-primary { border: 0; font: inherit; font-size: .85rem; font-weight: 700; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.mk-ghost { background: none; color: var(--ink-soft); }
+.mk-primary { color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); }
 </style></head>
 <body class="has-sidebar">
-<!-- Static mockup for LUV-73. Rendered by the real app.js with the 12 groups swapped in and
-     sample Scotland cards, then frozen. New: four group icons (Errands, Arts, Rest, People: drafts
-     for LUV-21), tile colors for new groups, the Tags row, and the quick-add group grid. -->
-<template id="v-panel">
+<!-- Static mockup for LUV-73 (revised 2026-12-19: 6 experience groups + 3 logistics types).
+     Rendered by the real app.js with sample Scotland cards, then frozen. New parts: the Type
+     switch, the 6-group picker, the Tags row, the quick-add grid with a Booking row, and the
+     add-stay popover on the calendar's No lodging flag. The Rest icon is a draft for LUV-21. -->
+<template id="v-act">
   <!-- Everything on screen is generated into this single div by app.js.
        See app.js's render() function for how that works. -->
   <div id="app">
@@ -97,27 +120,14 @@
       <div class="kanban-column-header">
         <span class="kanban-column-dot" style="background:var(--stage-ideas)"></span>
         <h2>Ideas</h2>
-        <span class="kanban-column-count">4</span>
+        <span class="kanban-column-count">3</span>
       </div>
       
       <div class="kanban-dropzone" data-column="ideas">
         
-    <div class="idea-card  " data-idea-id="i3" data-column="ideas" tabindex="0" role="button" aria-label="Buy a UK SIM. Open details.">
-      <div class="idea-card-top">
-        <span class="cat-tile cat-errands " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-bag"></use></svg></span>
-        <div class="idea-card-text">
-          <div class="idea-card-title">Buy a UK SIM</div>
-          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Edinburgh</div>
-        </div>
-      </div>
-      
-      
-      
-    </div>
-  
     <div class="idea-card  " data-idea-id="i2" data-column="ideas" tabindex="0" role="button" aria-label="Sneaky Pete's gig. Open details.">
       <div class="idea-card-top">
-        <span class="cat-tile cat-entertainment " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-ticket"></use></svg></span>
+        <span class="cat-tile cat-culture " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-culture"></use></svg></span>
         <div class="idea-card-text">
           <div class="idea-card-title">Sneaky Pete's gig</div>
           <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Edinburgh</div>
@@ -161,12 +171,25 @@
       <div class="kanban-column-header">
         <span class="kanban-column-dot" style="background:var(--stage-plan)"></span>
         <h2>Considering</h2>
-        <span class="kanban-column-count">2</span>
+        <span class="kanban-column-count">3</span>
       </div>
       
       <div class="kanban-dropzone" data-column="plan">
         
-    <div class="idea-card  " data-idea-id="i4" data-column="plan" tabindex="0" role="button" aria-label="The Kitchin. Open details.">
+    <div class="idea-card  " data-idea-id="f1" data-column="plan" tabindex="0" role="button" aria-label="EDI to Inverness. Open details.">
+      <div class="idea-card-top">
+        <span class="cat-tile cat-flight " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-plane"></use></svg></span>
+        <div class="idea-card-text">
+          <div class="idea-card-title">EDI to Inverness</div>
+          <div class="idea-card-sub">EDI → INV · Jul 12 · 9:40am</div>
+        </div>
+      </div>
+      
+      
+      
+    </div>
+  
+    <div class="idea-card  " data-idea-id="i3" data-column="plan" tabindex="0" role="button" aria-label="The Kitchin. Open details.">
       <div class="idea-card-top">
         <span class="cat-tile cat-food " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-food"></use></svg></span>
         <div class="idea-card-text">
@@ -179,7 +202,7 @@
       
     </div>
   
-    <div class="idea-card  " data-idea-id="i5" data-column="plan" tabindex="0" role="button" aria-label="Spa day at Cameron House. Open details.">
+    <div class="idea-card  " data-idea-id="i4" data-column="plan" tabindex="0" role="button" aria-label="Spa day at Cameron House. Open details.">
       <div class="idea-card-top">
         <span class="cat-tile cat-wellness " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-leaf"></use></svg></span>
         <div class="idea-card-text">
@@ -199,25 +222,12 @@
       <div class="kanban-column-header">
         <span class="kanban-column-dot" style="background:var(--stage-itinerary)"></span>
         <h2>Decided</h2>
-        <span class="kanban-column-count">2</span>
+        <span class="kanban-column-count">1</span>
       </div>
       
       <div class="kanban-dropzone" data-column="itinerary">
         
-    <div class="idea-card  " data-idea-id="i6" data-column="itinerary" tabindex="0" role="button" aria-label="Dinner with Fiona. Open details.">
-      <div class="idea-card-top">
-        <span class="cat-tile cat-people " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-people"></use></svg></span>
-        <div class="idea-card-text">
-          <div class="idea-card-title">Dinner with Fiona</div>
-          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Glasgow</div>
-        </div>
-      </div>
-      
-      
-      
-    </div>
-  
-    <div class="idea-card  " data-idea-id="i7" data-column="itinerary" tabindex="0" role="button" aria-label="Edinburgh Castle. Open details.">
+    <div class="idea-card  " data-idea-id="i5" data-column="itinerary" tabindex="0" role="button" aria-label="Edinburgh Castle. Open details.">
       <div class="idea-card-top">
         <span class="cat-tile cat-culture " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-culture"></use></svg></span>
         <div class="idea-card-text">
@@ -267,33 +277,8 @@
     <button type="button" class="">Decided</button></div></div>
 
         <section class="pf-section"><h4>What &amp; where</h4>
-          <div class="pf"><span>Category</span><div class="cat-pick">
-    <button type="button" class="">
-      <span class="cat-tile cat-flight " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-plane"></use></svg></span>Flight</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-lodging " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-bed"></use></svg></span>Lodging</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-transport " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-ferry"></use></svg></span>Transport</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-errands " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-bag"></use></svg></span>Errands</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-outdoors " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-land"></use></svg></span>Outdoors</button>
-    <button type="button" class="on">
-      <span class="cat-tile cat-culture " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-culture"></use></svg></span>Culture</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-food " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-food"></use></svg></span>Food &amp; drink</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-entertainment " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-ticket"></use></svg></span>Arts</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-exploring " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-explore"></use></svg></span>Exploring</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-wellness " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-leaf"></use></svg></span>Rest</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-people " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-people"></use></svg></span>People</button>
-    <button type="button" class="">
-      <span class="cat-tile cat-other " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-other"></use></svg></span>Other</button></div></div><div class="pf"><span>Tags</span>
-  <div class="tag-pick"><button type="button" class="on" aria-pressed="true"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></svg>Guided tour</button></div>
-  <small class="muted">A guide or organized tour leads it. Helps SetOut learn what kind of trips you like.</small></div>
+          <div class="pf"><span>Type</span><div class="type-pick"><button type="button" class="on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-act"></use></svg>Activity</button><button type="button" class=""><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-plane"></use></svg>Flight</button><button type="button" class=""><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bed"></use></svg>Lodging</button><button type="button" class=""><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-ferry"></use></svg>Transport</button></div></div><div class="pf"><span>What kind</span><div class="cat-pick"><button type="button" class=""><span class="cat-tile cat-outdoors" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-land"></use></svg></span>Outdoors</button><button type="button" class=""><span class="cat-tile cat-food" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-food"></use></svg></span>Food &amp; drink</button><button type="button" class="on"><span class="cat-tile cat-culture" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-culture"></use></svg></span>Culture &amp; arts</button><button type="button" class=""><span class="cat-tile cat-exploring" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-explore"></use></svg></span>Sightseeing</button><button type="button" class=""><span class="cat-tile cat-wellness" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-leaf"></use></svg></span>Rest</button><button type="button" class=""><span class="cat-tile cat-other" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-other"></use></svg></span>Other</button></div></div><div class="pf"><span>Tags</span><div class="tag-pick"><button type="button" class="on" aria-pressed="true"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></svg>Guided tour</button></div>
+<small class="muted">A guide or organized tour leads it. Helps SetOut learn what kind of trips you like.</small></div>
           <label class="pf">Region<input type="text" placeholder="e.g. Isle of Skye" value="Edinburgh" data-field="region"></label>
           <label class="pf">Address or meeting point
             <input type="text" placeholder="Where you physically go: the pier, not the island" value="" data-field="placeName">
@@ -408,10 +393,7 @@
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M10 11v6M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></symbol>
     <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"></path></symbol>
-  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></symbol>
-<symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"></path><path d="M14 7v10" stroke-dasharray="2 2"></path></symbol>
-<symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"></path><path d="M5 19l7-7"></path></symbol>
-<symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16.5 13.6c2.6.3 4.5 2.3 4.5 5"></path></symbol></svg>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"></path><path d="M5 19l7-7"></path></symbol><symbol id="i-act" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></symbol></svg>
 
   <!-- Load order matters: storage.js defines the data functions that
        app.js calls, so it has to load first. -->
@@ -432,8 +414,363 @@
   
 
 
-</template>
-<template id="v-qa">
+</template><template id="v-flight">
+  <!-- Everything on screen is generated into this single div by app.js.
+       See app.js's render() function for how that works. -->
+  <div id="app">
+    <header class="app-header">
+      
+    <div class="header-left">
+      <div class="brand-lockup" role="button" tabindex="0" aria-label="SetOut - go to Home"><svg aria-hidden="true" focusable="false" viewBox="-40 -736 5243 872"><path fill="#1A1420" d="M331 14Q267 14 215 2Q163 -10 125 -34Q87 -59 65 -97Q43 -135 39 -185L180 -232Q183 -190 204 -162Q225 -134 260 -120Q296 -107 340 -107Q382 -107 410 -118Q439 -128 454 -144Q468 -161 468 -180Q468 -202 449 -216Q430 -231 397 -242Q364 -252 320 -262Q270 -274 222 -288Q174 -302 135 -324Q96 -347 74 -382Q51 -418 51 -472Q51 -533 82 -578Q113 -623 173 -648Q233 -674 321 -674Q408 -674 469 -649Q530 -624 563 -580Q596 -535 599 -476L455 -435Q455 -464 446 -486Q436 -508 419 -522Q402 -537 377 -544Q352 -552 320 -552Q282 -552 256 -543Q229 -534 216 -520Q203 -505 203 -486Q203 -462 224 -446Q244 -431 280 -420Q315 -410 358 -400Q401 -391 447 -378Q493 -364 533 -342Q573 -320 598 -282Q622 -245 622 -188Q622 -127 590 -82Q557 -36 492 -11Q427 14 331 14ZM951 14Q885 14 833 -4Q781 -21 744 -55Q708 -89 689 -139Q670 -189 670 -254Q670 -317 688 -370Q707 -423 742 -462Q776 -500 826 -521Q877 -542 940 -542Q1004 -542 1052 -522Q1101 -501 1132 -461Q1164 -421 1179 -364Q1194 -306 1189 -232L825 -229Q830 -168 860 -138Q895 -101 950 -101Q977 -101 995 -108Q1013 -116 1024 -128Q1036 -139 1042 -153Q1049 -167 1053 -180L1193 -150Q1185 -113 1168 -83Q1150 -53 1120 -31Q1091 -9 1050 2Q1008 14 951 14ZM829 -313 1042 -315Q1042 -340 1034 -359Q1021 -390 996 -404Q971 -419 942 -419Q907 -419 880 -400Q854 -381 839 -345Q833 -331 829 -313ZM1473 13Q1380 13 1336 -36Q1292 -86 1292 -195V-402H1217L1220 -527H1274Q1306 -528 1322 -537Q1339 -546 1343 -571L1356 -645H1447V-528H1574V-397H1447V-202Q1447 -168 1464 -152Q1480 -136 1514 -136Q1533 -136 1550 -140Q1567 -144 1578 -151V-2Q1546 8 1520 10Q1493 13 1473 13Z"></path><rect x="1767" y="-474" width="291" height="291" rx="79" fill="#20296A" transform="rotate(-18 1913 -316)"></rect><circle cx="2270" cy="-215" r="53" fill="#5c3e97"></circle><circle cx="2481" cy="-330" r="69" fill="#944f8b"></circle><circle cx="2732" cy="-417" r="85" fill="#cc6080"></circle><circle cx="3089" cy="-359" r="145" fill="none" stroke="#e8687a" stroke-width="69"></circle><path fill="#1A1420" d="M3798 14Q3726 14 3668 -8Q3610 -30 3568 -73Q3527 -116 3505 -180Q3483 -243 3483 -327Q3483 -445 3524 -522Q3566 -598 3639 -636Q3712 -674 3804 -674Q3875 -674 3933 -652Q3991 -630 4032 -587Q4074 -544 4096 -480Q4119 -415 4119 -331Q4119 -244 4095 -180Q4072 -115 4029 -72Q3987 -29 3928 -8Q3869 14 3798 14ZM3803 -112Q3852 -112 3885 -136Q3919 -161 3936 -208Q3954 -254 3954 -321Q3954 -392 3936 -442Q3918 -491 3883 -516Q3849 -542 3799 -542Q3751 -542 3717 -518Q3684 -493 3666 -446Q3648 -398 3648 -329Q3648 -277 3658 -236Q3669 -196 3688 -168Q3707 -141 3736 -126Q3766 -112 3803 -112ZM4386 14Q4292 14 4244 -50Q4197 -113 4197 -243V-528H4359V-264Q4359 -190 4381 -154Q4403 -117 4448 -117Q4475 -117 4494 -130Q4514 -144 4527 -168Q4541 -193 4547 -225Q4554 -257 4554 -295V-528H4715V0H4587L4584 -163H4564Q4549 -101 4526 -62Q4504 -22 4470 -4Q4436 14 4386 14ZM5025 13Q4932 13 4888 -36Q4844 -86 4844 -195V-402H4769L4772 -527H4826Q4858 -528 4874 -537Q4891 -546 4895 -571L4908 -645H4999V-528H5126V-397H4999V-202Q4999 -168 5015 -152Q5032 -136 5066 -136Q5085 -136 5102 -140Q5119 -144 5130 -151V-2Q5098 8 5071 10Q5045 13 5025 13Z"></path></svg></div>
+      <h1 class="page-title">Scotland</h1><div class="muted small">Edinburgh &amp; the Highlands · Jul 8, 2027 - Jul 20, 2027</div>
+      <div class="header-meta-row">
+        <button class="share-chip" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>Edit</button>
+    <button class="share-chip" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16.5 13.6c2.6.3 4.5 2.3 4.5 5"></path></svg>Shared with 1
+    </button>
+        <button class="sync-btn" type="button" aria-label="Sync status and account"><span class="sync-status synced" data-sync-status=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke-width="2.4" stroke-linejoin="round"></path></svg>Synced</span></button>
+      </div>
+    </div>
+    
+    <button class="icon-btn menu-btn" aria-label="Menu">
+      <svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      
+    </button>
+    
+  
+  
+    </header>
+    <main class="screen" id="tab-content">
+    
+    <div class="ideas-toolbar-row">
+      <div class="add-wrap">
+        <button type="button" class="pill-btn" aria-expanded="false"><svg class="ico " aria-hidden="true"><use href="#i-plus"></use></svg>Add idea</button>
+        
+      </div>
+      <div class="filter-wrap">
+        <button type="button" class="filter-btn " aria-expanded="false">
+          <svg class="ico " aria-hidden="true"><use href="#i-filter"></use></svg>Filters
+        </button>
+        
+      </div>
+      
+    <div class="view-toggle">
+      <button type="button" class="active">Board</button>
+      <button type="button" class="">Map</button>
+    </div>
+  
+    </div>
+    
+    
+  
+    <div class="kanban-board">
+    <div class="kanban-column" data-column="ideas">
+      <div class="kanban-column-header">
+        <span class="kanban-column-dot" style="background:var(--stage-ideas)"></span>
+        <h2>Ideas</h2>
+        <span class="kanban-column-count">3</span>
+      </div>
+      
+      <div class="kanban-dropzone" data-column="ideas">
+        
+    <div class="idea-card  " data-idea-id="i2" data-column="ideas" tabindex="0" role="button" aria-label="Sneaky Pete's gig. Open details.">
+      <div class="idea-card-top">
+        <span class="cat-tile cat-culture " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-culture"></use></svg></span>
+        <div class="idea-card-text">
+          <div class="idea-card-title">Sneaky Pete's gig</div>
+          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Edinburgh</div>
+        </div>
+      </div>
+      
+      
+      
+    </div>
+  
+    <div class="idea-card  " data-idea-id="i1" data-column="ideas" tabindex="0" role="button" aria-label="Old Town ghost walk. Open details.">
+      <div class="idea-card-top">
+        <span class="cat-tile cat-culture " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-culture"></use></svg></span>
+        <div class="idea-card-text">
+          <div class="idea-card-title">Old Town ghost walk</div>
+          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Edinburgh</div>
+        </div>
+      </div>
+      
+      
+      
+    </div>
+  
+    <div class="idea-card  " data-idea-id="i0" data-column="ideas" tabindex="0" role="button" aria-label="Fairy Pools hike. Open details.">
+      <div class="idea-card-top">
+        <span class="cat-tile cat-outdoors " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-land"></use></svg></span>
+        <div class="idea-card-text">
+          <div class="idea-card-title">Fairy Pools hike</div>
+          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Isle of Skye</div>
+        </div>
+      </div>
+      
+      
+      
+    </div>
+  
+      </div>
+    </div>
+  
+    <div class="kanban-column" data-column="plan">
+      <div class="kanban-column-header">
+        <span class="kanban-column-dot" style="background:var(--stage-plan)"></span>
+        <h2>Considering</h2>
+        <span class="kanban-column-count">3</span>
+      </div>
+      
+      <div class="kanban-dropzone" data-column="plan">
+        
+    <div class="idea-card is-open " data-idea-id="f1" data-column="plan" tabindex="0" role="button" aria-label="EDI to Inverness. Open details.">
+      <div class="idea-card-top">
+        <span class="cat-tile cat-flight " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-plane"></use></svg></span>
+        <div class="idea-card-text">
+          <div class="idea-card-title">EDI to Inverness</div>
+          <div class="idea-card-sub">EDI → INV · Jul 12 · 9:40am</div>
+        </div>
+      </div>
+      
+      
+      
+    </div>
+  
+    <div class="idea-card  " data-idea-id="i3" data-column="plan" tabindex="0" role="button" aria-label="The Kitchin. Open details.">
+      <div class="idea-card-top">
+        <span class="cat-tile cat-food " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-food"></use></svg></span>
+        <div class="idea-card-text">
+          <div class="idea-card-title">The Kitchin</div>
+          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Edinburgh</div>
+        </div>
+      </div>
+      
+      
+      
+    </div>
+  
+    <div class="idea-card  " data-idea-id="i4" data-column="plan" tabindex="0" role="button" aria-label="Spa day at Cameron House. Open details.">
+      <div class="idea-card-top">
+        <span class="cat-tile cat-wellness " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-leaf"></use></svg></span>
+        <div class="idea-card-text">
+          <div class="idea-card-title">Spa day at Cameron House</div>
+          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Loch Lomond</div>
+        </div>
+      </div>
+      
+      
+      
+    </div>
+  
+      </div>
+    </div>
+  
+    <div class="kanban-column" data-column="itinerary">
+      <div class="kanban-column-header">
+        <span class="kanban-column-dot" style="background:var(--stage-itinerary)"></span>
+        <h2>Decided</h2>
+        <span class="kanban-column-count">1</span>
+      </div>
+      
+      <div class="kanban-dropzone" data-column="itinerary">
+        
+    <div class="idea-card  " data-idea-id="i5" data-column="itinerary" tabindex="0" role="button" aria-label="Edinburgh Castle. Open details.">
+      <div class="idea-card-top">
+        <span class="cat-tile cat-culture " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-culture"></use></svg></span>
+        <div class="idea-card-text">
+          <div class="idea-card-title">Edinburgh Castle</div>
+          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Edinburgh</div>
+        </div>
+      </div>
+      
+      
+      
+    </div>
+  
+      </div>
+    </div>
+  </div>
+    
+  </main>
+    <nav class="tab-bar">
+      <button class="tab-btn active">Ideas</button>
+      <button class="tab-btn ">Calendar</button>
+      <button class="tab-btn ">Packing</button>
+      <button class="tab-btn ">Budget</button>
+      <button class="tab-btn ">Notes</button>
+    </nav>
+    <div id="idea-panel-root">
+    <aside id="idea-panel" class="idea-panel " role="dialog" aria-label="Idea details" data-swipe-close="closeIdeaPanel">
+      <div class="idea-panel-head">
+        <svg class="home-waves" viewBox="0 0 680 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <path d="M0 210 C120 170 210 190 300 150 C390 112 470 160 560 128 C610 112 650 118 680 112 L680 300 L0 300Z" fill="rgba(255,255,255,.14)"></path>
+  <path d="M0 245 C140 205 240 232 340 196 C430 166 520 204 600 182 C640 172 665 176 680 172 L680 300 L0 300Z" fill="rgba(255,255,255,.2)"></path>
+  <path d="M0 278 C150 252 270 268 380 242 C470 222 560 240 680 226 L680 300 L0 300Z" fill="rgba(255,255,255,.28)"></path></svg>
+        <div class="idea-panel-row">
+          <span class="cat-tile cat-flight is-big" aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-plane"></use></svg></span>
+          <input class="idea-panel-title" type="text" maxlength="25" placeholder="Name this idea" value="EDI to Inverness" data-field="title" aria-label="Title">
+          <button type="button" class="close-x" aria-label="Close"><svg class="ico " aria-hidden="true"><use href="#i-x"></use></svg></button>
+        </div>
+        <div class="idea-panel-pills">
+          <span class="pill-sky" id="panel-pill-region">Highlands</span>
+          <span class="pill-sky">Considering</span>
+        </div>
+      </div>
+
+      <div class="idea-panel-body">
+        <div class="pf"><span>Stage</span><div class="stage-pick">
+    <button type="button" class="">Ideas</button>
+    <button type="button" class="on">Considering</button>
+    <button type="button" class="">Decided</button></div></div>
+
+        <section class="pf-section"><h4>What &amp; where</h4>
+          <div class="pf"><span>Type</span><div class="type-pick"><button type="button" class=""><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-act"></use></svg>Activity</button><button type="button" class="on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-plane"></use></svg>Flight</button><button type="button" class=""><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bed"></use></svg>Lodging</button><button type="button" class=""><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-ferry"></use></svg>Transport</button></div></div>
+          <label class="pf">Region<input type="text" placeholder="e.g. Isle of Skye" value="Highlands" data-field="region"></label>
+          <label class="pf">Address or meeting point
+            <input type="text" placeholder="Where you physically go: the pier, not the island" value="" data-field="placeName">
+            <small class="muted">The map pins this spot. It shows on the card once the idea leaves Ideas.</small>
+          </label>
+        </section>
+
+        
+      <section class="pf-section"><h4>Flight details</h4>
+        <div class="pf-row">
+          <label class="pf">From<input type="text" placeholder="e.g. JFK or Mallaig" value="EDI" data-field="from"></label>
+          <label class="pf">To<input type="text" placeholder="e.g. EDI or Armadale" value="INV" data-field="to"></label>
+        </div>
+        <div class="pf-row"><label class="pf">Departure date<input type="date" value="2027-07-12" data-field="departureDate"></label><label class="pf">Departure time<input type="time" value="09:40" data-field="departureTime"></label></div>
+        
+        <div class="pf-row"><label class="pf">Arrival date<input type="date" value="2027-07-12" data-field="arrivalDate"></label><label class="pf">Arrival time<input type="time" value="10:45" data-field="arrivalTime"></label></div>
+      </section>
+
+        <section class="pf-section"><h4>Why &amp; link</h4>
+          <label class="pf">Notes<textarea placeholder="Why it's interesting, where you saw it…" data-field="description"></textarea></label>
+          <label class="pf">Link
+            <span class="pf-link"><input type="text" placeholder="e.g. threechimneys.co.uk" value="" data-field="link">
+            </span>
+          </label>
+        </section>
+
+        <section class="pf-section"><h4>Booking</h4>
+          
+    <div class="toggle-row">Needs a reservation
+      <button type="button" class="switch " aria-pressed="false" aria-label="Needs a reservation"></button>
+    </div>
+          <p class="muted small pf-note">Turn this on to track whether it's booked, how urgent it is, and the confirmation details.</p>
+        </section>
+      </div>
+
+      <div class="idea-panel-foot">
+        <span class="muted small">Saves as you type</span>
+        <button type="button" class="panel-delete"><svg class="ico " aria-hidden="true"><use href="#i-trash"></use></svg>Delete</button>
+      </div>
+    </aside></div>
+    
+    
+  </div>
+  <!-- The desktop sidebar (LUV-87). Kept outside #app so a screen's
+       redraw doesn't wipe it; render() in app.js fills it. CSS shows it
+       only on wide screens - phones never see it. -->
+  <div id="sidebar-root">
+    <aside class="sb" aria-label="Navigation">
+      <div class="sb-top">
+        <div class="sb-logo" role="button" tabindex="0" aria-label="SetOut - go to Home"><svg aria-hidden="true" focusable="false" viewBox="-40 -736 5243 872"><path fill="#1A1420" d="M331 14Q267 14 215 2Q163 -10 125 -34Q87 -59 65 -97Q43 -135 39 -185L180 -232Q183 -190 204 -162Q225 -134 260 -120Q296 -107 340 -107Q382 -107 410 -118Q439 -128 454 -144Q468 -161 468 -180Q468 -202 449 -216Q430 -231 397 -242Q364 -252 320 -262Q270 -274 222 -288Q174 -302 135 -324Q96 -347 74 -382Q51 -418 51 -472Q51 -533 82 -578Q113 -623 173 -648Q233 -674 321 -674Q408 -674 469 -649Q530 -624 563 -580Q596 -535 599 -476L455 -435Q455 -464 446 -486Q436 -508 419 -522Q402 -537 377 -544Q352 -552 320 -552Q282 -552 256 -543Q229 -534 216 -520Q203 -505 203 -486Q203 -462 224 -446Q244 -431 280 -420Q315 -410 358 -400Q401 -391 447 -378Q493 -364 533 -342Q573 -320 598 -282Q622 -245 622 -188Q622 -127 590 -82Q557 -36 492 -11Q427 14 331 14ZM951 14Q885 14 833 -4Q781 -21 744 -55Q708 -89 689 -139Q670 -189 670 -254Q670 -317 688 -370Q707 -423 742 -462Q776 -500 826 -521Q877 -542 940 -542Q1004 -542 1052 -522Q1101 -501 1132 -461Q1164 -421 1179 -364Q1194 -306 1189 -232L825 -229Q830 -168 860 -138Q895 -101 950 -101Q977 -101 995 -108Q1013 -116 1024 -128Q1036 -139 1042 -153Q1049 -167 1053 -180L1193 -150Q1185 -113 1168 -83Q1150 -53 1120 -31Q1091 -9 1050 2Q1008 14 951 14ZM829 -313 1042 -315Q1042 -340 1034 -359Q1021 -390 996 -404Q971 -419 942 -419Q907 -419 880 -400Q854 -381 839 -345Q833 -331 829 -313ZM1473 13Q1380 13 1336 -36Q1292 -86 1292 -195V-402H1217L1220 -527H1274Q1306 -528 1322 -537Q1339 -546 1343 -571L1356 -645H1447V-528H1574V-397H1447V-202Q1447 -168 1464 -152Q1480 -136 1514 -136Q1533 -136 1550 -140Q1567 -144 1578 -151V-2Q1546 8 1520 10Q1493 13 1473 13Z"></path><rect x="1767" y="-474" width="291" height="291" rx="79" fill="#20296A" transform="rotate(-18 1913 -316)"></rect><circle cx="2270" cy="-215" r="53" fill="#5c3e97"></circle><circle cx="2481" cy="-330" r="69" fill="#944f8b"></circle><circle cx="2732" cy="-417" r="85" fill="#cc6080"></circle><circle cx="3089" cy="-359" r="145" fill="none" stroke="#e8687a" stroke-width="69"></circle><path fill="#1A1420" d="M3798 14Q3726 14 3668 -8Q3610 -30 3568 -73Q3527 -116 3505 -180Q3483 -243 3483 -327Q3483 -445 3524 -522Q3566 -598 3639 -636Q3712 -674 3804 -674Q3875 -674 3933 -652Q3991 -630 4032 -587Q4074 -544 4096 -480Q4119 -415 4119 -331Q4119 -244 4095 -180Q4072 -115 4029 -72Q3987 -29 3928 -8Q3869 14 3798 14ZM3803 -112Q3852 -112 3885 -136Q3919 -161 3936 -208Q3954 -254 3954 -321Q3954 -392 3936 -442Q3918 -491 3883 -516Q3849 -542 3799 -542Q3751 -542 3717 -518Q3684 -493 3666 -446Q3648 -398 3648 -329Q3648 -277 3658 -236Q3669 -196 3688 -168Q3707 -141 3736 -126Q3766 -112 3803 -112ZM4386 14Q4292 14 4244 -50Q4197 -113 4197 -243V-528H4359V-264Q4359 -190 4381 -154Q4403 -117 4448 -117Q4475 -117 4494 -130Q4514 -144 4527 -168Q4541 -193 4547 -225Q4554 -257 4554 -295V-528H4715V0H4587L4584 -163H4564Q4549 -101 4526 -62Q4504 -22 4470 -4Q4436 14 4386 14ZM5025 13Q4932 13 4888 -36Q4844 -86 4844 -195V-402H4769L4772 -527H4826Q4858 -528 4874 -537Q4891 -546 4895 -571L4908 -645H4999V-528H5126V-397H4999V-202Q4999 -168 5015 -152Q5032 -136 5066 -136Q5085 -136 5102 -140Q5119 -144 5130 -151V-2Q5098 8 5071 10Q5045 13 5025 13Z"></path></svg></div>
+        <button class="sb-toggle" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path><path d="M15 10l-2 2 2 2"></path></svg>
+        </button>
+      </div>
+      <div class="sb-group">
+    <button class="sb-item " type="button" title="Home">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg><span class="sb-label">Home</span>
+    </button></div>
+      <div class="sb-group">
+         <div class="sb-eyebrow">Scotland</div>
+         
+    <button class="sb-item on" type="button" title="Ideas" aria-current="page">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"></path></svg><span class="sb-label">Ideas</span>
+    </button>
+    <button class="sb-item " type="button" title="Calendar">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg><span class="sb-label">Calendar</span>
+    </button>
+    <button class="sb-item " type="button" title="Packing">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2"></rect><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16"></path></svg><span class="sb-label">Packing</span>
+    </button>
+    <button class="sb-item " type="button" title="Budget">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h11v4"></path><rect x="4" y="7" width="16" height="12" rx="2"></rect><circle cx="16" cy="13" r="1.3"></circle></svg><span class="sb-label">Budget</span>
+    </button>
+    <button class="sb-item " type="button" title="Notes">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M14 3v5h5M9 13h7M9 17h5"></path></svg><span class="sb-label">Notes</span>
+    </button>
+       </div>
+      <div class="sb-acct-wrap">
+        
+        <button class="sb-account" type="button" aria-haspopup="menu" aria-expanded="false" title="luvean@gmail.com">
+          <span class="sb-avatar">L</span>
+          <span class="sb-label sb-acct-text"><b>Luvean Myers</b><small>luvean@gmail.com</small></span>
+        </button>
+      </div>
+    </aside>
+    </div>
+
+  <!-- Line-icon sprite, referenced via <use href="#i-..."> from app.js.
+       Lives outside #app since app.js replaces #app's innerHTML wholesale
+       on every render() - this block stays untouched across re-renders. -->
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-land" viewBox="0 0 24 24"><path d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"></path><circle cx="16.6" cy="6.4" r="1.5"></circle></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M2.5 10.4c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"></path><path d="M2.5 15.3c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"></path></symbol>
+    <symbol id="i-culture" viewBox="0 0 24 24"><path d="M7.5 20V6.3H9.3V8H11.1V6.3H12.9V8H14.7V6.3H16.5V20"></path><path d="M10.7 20v-2.7a1.3 1.3 0 0 1 2.6 0V20"></path><path d="M12 6.3V3.9"></path><path d="M12 3.9l2.3.9-2.3.9"></path></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M7.8 3.4h8.4c0 4.2-1.8 6.9-4.2 6.9S7.8 7.6 7.8 3.4Z"></path><path d="M12 10.3v7.9"></path><path d="M8.2 20.5h7.6"></path></symbol>
+    <symbol id="i-explore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"></circle><path d="M15.3 8.5 13 13l-4.3 2.5L11 11z"></path></symbol>
+    <!-- Today, on the trip (LUV-10): directions, copy, the Plan and Today chips. -->
+    <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"></path></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"></rect><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"></path></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"></path></symbol>
+    <!-- Building blocks chip on the phone calendar (LUV-79): stacked cards. -->
+    <symbol id="i-blocks" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2.5"></rect><path d="M6.5 6.5h11M9 3h6"></path></symbol>
+    <symbol id="i-other" viewBox="0 0 24 24"><path d="M12 3.4v17.2"></path><path d="M4 8.2l16 7.6"></path><path d="M20 8.2 4 15.8"></path></symbol>
+    <!-- Line pencil, on Location bars to show they can be clicked (LUV-52). -->
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></symbol>
+    <!-- Calendar gap flags (LUV-29): filled, so they read as signs at 14px. -->
+    <symbol id="i-stop" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"></path><rect x="6" y="10.5" width="12" height="3" rx="1" fill="#fff" stroke="none"></rect></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10.3 3.2a2 2 0 0 1 3.4 0l8.6 15a2 2 0 0 1-1.7 3H3.4a2 2 0 0 1-1.7-3z"></path><rect x="11" y="8.5" width="2" height="6.5" rx="1" fill="#fff" stroke="none"></rect><circle cx="12" cy="17.6" r="1.2" fill="#fff" stroke="none"></circle></symbol>
+    <!-- Home (LUV-22 redesign, step 2) -->
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"></path></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"></path></symbol>
+    <!-- Ideas board (LUV-22 redesign, step 3): category tiles for the
+         three logistics types, plus the board's small UI icons. -->
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14l-6 2 1-3 5-3V5a2 2 0 0 1 4 0v5l5 3 1 3-6-2v4l2 2h-8l2-2z"></path></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"></path><path d="M3 15h18v4"></path><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"></path><circle cx="7" cy="11.5" r="1.8"></circle></symbol>
+    <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"></path><path d="M6 15V10h12v5"></path><path d="M9 10V7h6v3"></path></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M10 11v6M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"></path></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"></path><path d="M5 19l7-7"></path></symbol><symbol id="i-act" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></symbol></svg>
+
+  <!-- Load order matters: storage.js defines the data functions that
+       app.js calls, so it has to load first. -->
+  
+  <!-- Map lookups (LUV-8). Only storage.js calls it, so it loads right
+       after it. -->
+  
+  
+  <!-- Sign-in and sync (LUV-40, LUV-41). firebase-config.js picks the
+       Firebase project (dev everywhere except the real site). auth.js is
+       a module because Firebase's SDK is; it imports firebase-init.js
+       (starts Firebase once) and sync.js (keeps trips in step between
+       devices). They load after storage.js and app.js because they call
+       functions defined there. If auth.js can't load at all (first launch
+       with no signal), handleAuthLoadFailed() shows the sign-in screen's
+       offline message instead of a blank page. -->
+  
+  
+
+
+</template><template id="v-qa">
   <!-- Everything on screen is generated into this single div by app.js.
        See app.js's render() function for how that works. -->
   <div id="app">
@@ -487,32 +824,19 @@
       <div class="kanban-column-header">
         <span class="kanban-column-dot" style="background:var(--stage-ideas)"></span>
         <h2>Ideas</h2>
-        <span class="kanban-column-count">4</span>
+        <span class="kanban-column-count">3</span>
       </div>
       
     <form class="quick-add">
       <button type="button" class="qa-cat" id="qa-input-cat" title="Category: Outdoors &amp; Active (click to change)" aria-label="Category: Outdoors &amp; Active. Click to change."><span class="cat-tile cat-outdoors " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-land"></use></svg></span></button>
       <input id="qa-input" type="text" maxlength="25" placeholder="Add an idea…" autocomplete="off" aria-label="New idea title">
       <kbd aria-hidden="true">↵</kbd>
-    <div class="qa-grid" role="menu" aria-label="Pick a group"><button type="button" class=""><span class="cat-tile cat-flight" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-plane"></use></svg></span>Flight</button><button type="button" class=""><span class="cat-tile cat-lodging" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bed"></use></svg></span>Lodging</button><button type="button" class=""><span class="cat-tile cat-transport" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-ferry"></use></svg></span>Transport</button><button type="button" class=""><span class="cat-tile cat-errands" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bag"></use></svg></span>Errands</button><button type="button" class="on"><span class="cat-tile cat-outdoors" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-land"></use></svg></span>Outdoors</button><button type="button" class=""><span class="cat-tile cat-culture" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-culture"></use></svg></span>Culture</button><button type="button" class=""><span class="cat-tile cat-food" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-food"></use></svg></span>Food &amp; drink</button><button type="button" class=""><span class="cat-tile cat-entertainment" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-ticket"></use></svg></span>Arts</button><button type="button" class=""><span class="cat-tile cat-exploring" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-explore"></use></svg></span>Exploring</button><button type="button" class=""><span class="cat-tile cat-wellness" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-leaf"></use></svg></span>Rest</button><button type="button" class=""><span class="cat-tile cat-people" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-people"></use></svg></span>People</button><button type="button" class=""><span class="cat-tile cat-other" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-other"></use></svg></span>Other</button></div></form>
+    <div class="qa-grid" role="menu"><div class="qa-grid-exp"><button type="button" class="on"><span class="cat-tile cat-outdoors" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-land"></use></svg></span>Outdoors</button><button type="button" class=""><span class="cat-tile cat-food" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-food"></use></svg></span>Food &amp; drink</button><button type="button" class=""><span class="cat-tile cat-culture" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-culture"></use></svg></span>Culture &amp; arts</button><button type="button" class=""><span class="cat-tile cat-exploring" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-explore"></use></svg></span>Sightseeing</button><button type="button" class=""><span class="cat-tile cat-wellness" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-leaf"></use></svg></span>Rest</button><button type="button" class=""><span class="cat-tile cat-other" aria-hidden="true"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-other"></use></svg></span>Other</button></div><div class="qa-grid-log"><span>Booking</span><button type="button" title="Flight"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-plane"></use></svg>Flight</button><button type="button" title="Lodging"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bed"></use></svg>Lodging</button><button type="button" title="Transport"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-ferry"></use></svg>Transport</button></div></div></form>
       <div class="kanban-dropzone" data-column="ideas">
         
-    <div class="idea-card  " data-idea-id="i3" data-column="ideas" tabindex="0" role="button" aria-label="Buy a UK SIM. Open details.">
-      <div class="idea-card-top">
-        <span class="cat-tile cat-errands " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-bag"></use></svg></span>
-        <div class="idea-card-text">
-          <div class="idea-card-title">Buy a UK SIM</div>
-          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Edinburgh</div>
-        </div>
-      </div>
-      
-      
-      
-    </div>
-  
     <div class="idea-card  " data-idea-id="i2" data-column="ideas" tabindex="0" role="button" aria-label="Sneaky Pete's gig. Open details.">
       <div class="idea-card-top">
-        <span class="cat-tile cat-entertainment " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-ticket"></use></svg></span>
+        <span class="cat-tile cat-culture " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-culture"></use></svg></span>
         <div class="idea-card-text">
           <div class="idea-card-title">Sneaky Pete's gig</div>
           <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Edinburgh</div>
@@ -556,12 +880,25 @@
       <div class="kanban-column-header">
         <span class="kanban-column-dot" style="background:var(--stage-plan)"></span>
         <h2>Considering</h2>
-        <span class="kanban-column-count">2</span>
+        <span class="kanban-column-count">3</span>
       </div>
       
       <div class="kanban-dropzone" data-column="plan">
         
-    <div class="idea-card  " data-idea-id="i4" data-column="plan" tabindex="0" role="button" aria-label="The Kitchin. Open details.">
+    <div class="idea-card  " data-idea-id="f1" data-column="plan" tabindex="0" role="button" aria-label="EDI to Inverness. Open details.">
+      <div class="idea-card-top">
+        <span class="cat-tile cat-flight " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-plane"></use></svg></span>
+        <div class="idea-card-text">
+          <div class="idea-card-title">EDI to Inverness</div>
+          <div class="idea-card-sub">EDI → INV · Jul 12 · 9:40am</div>
+        </div>
+      </div>
+      
+      
+      
+    </div>
+  
+    <div class="idea-card  " data-idea-id="i3" data-column="plan" tabindex="0" role="button" aria-label="The Kitchin. Open details.">
       <div class="idea-card-top">
         <span class="cat-tile cat-food " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-food"></use></svg></span>
         <div class="idea-card-text">
@@ -574,7 +911,7 @@
       
     </div>
   
-    <div class="idea-card  " data-idea-id="i5" data-column="plan" tabindex="0" role="button" aria-label="Spa day at Cameron House. Open details.">
+    <div class="idea-card  " data-idea-id="i4" data-column="plan" tabindex="0" role="button" aria-label="Spa day at Cameron House. Open details.">
       <div class="idea-card-top">
         <span class="cat-tile cat-wellness " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-leaf"></use></svg></span>
         <div class="idea-card-text">
@@ -594,25 +931,12 @@
       <div class="kanban-column-header">
         <span class="kanban-column-dot" style="background:var(--stage-itinerary)"></span>
         <h2>Decided</h2>
-        <span class="kanban-column-count">2</span>
+        <span class="kanban-column-count">1</span>
       </div>
       
       <div class="kanban-dropzone" data-column="itinerary">
         
-    <div class="idea-card  " data-idea-id="i6" data-column="itinerary" tabindex="0" role="button" aria-label="Dinner with Fiona. Open details.">
-      <div class="idea-card-top">
-        <span class="cat-tile cat-people " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-people"></use></svg></span>
-        <div class="idea-card-text">
-          <div class="idea-card-title">Dinner with Fiona</div>
-          <div class="idea-card-sub"><svg class="ico " aria-hidden="true"><use href="#i-pin"></use></svg>Glasgow</div>
-        </div>
-      </div>
-      
-      
-      
-    </div>
-  
-    <div class="idea-card  " data-idea-id="i7" data-column="itinerary" tabindex="0" role="button" aria-label="Edinburgh Castle. Open details.">
+    <div class="idea-card  " data-idea-id="i5" data-column="itinerary" tabindex="0" role="button" aria-label="Edinburgh Castle. Open details.">
       <div class="idea-card-top">
         <span class="cat-tile cat-culture " aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-culture"></use></svg></span>
         <div class="idea-card-text">
@@ -721,10 +1045,7 @@
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M10 11v6M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></symbol>
     <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"></path></symbol>
-  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></symbol>
-<symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"></path><path d="M14 7v10" stroke-dasharray="2 2"></path></symbol>
-<symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"></path><path d="M5 19l7-7"></path></symbol>
-<symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16.5 13.6c2.6.3 4.5 2.3 4.5 5"></path></symbol></svg>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"></path><path d="M5 19l7-7"></path></symbol><symbol id="i-act" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></symbol></svg>
 
   <!-- Load order matters: storage.js defines the data functions that
        app.js calls, so it has to load first. -->
@@ -745,20 +1066,373 @@
   
 
 
-</template>
+</template><template id="v-cal">
+  <!-- Everything on screen is generated into this single div by app.js.
+       See app.js's render() function for how that works. -->
+  <div id="app">
+    <header class="app-header">
+      
+    <div class="header-left">
+      <div class="brand-lockup" role="button" tabindex="0" aria-label="SetOut - go to Home"><svg aria-hidden="true" focusable="false" viewBox="-40 -736 5243 872"><path fill="#1A1420" d="M331 14Q267 14 215 2Q163 -10 125 -34Q87 -59 65 -97Q43 -135 39 -185L180 -232Q183 -190 204 -162Q225 -134 260 -120Q296 -107 340 -107Q382 -107 410 -118Q439 -128 454 -144Q468 -161 468 -180Q468 -202 449 -216Q430 -231 397 -242Q364 -252 320 -262Q270 -274 222 -288Q174 -302 135 -324Q96 -347 74 -382Q51 -418 51 -472Q51 -533 82 -578Q113 -623 173 -648Q233 -674 321 -674Q408 -674 469 -649Q530 -624 563 -580Q596 -535 599 -476L455 -435Q455 -464 446 -486Q436 -508 419 -522Q402 -537 377 -544Q352 -552 320 -552Q282 -552 256 -543Q229 -534 216 -520Q203 -505 203 -486Q203 -462 224 -446Q244 -431 280 -420Q315 -410 358 -400Q401 -391 447 -378Q493 -364 533 -342Q573 -320 598 -282Q622 -245 622 -188Q622 -127 590 -82Q557 -36 492 -11Q427 14 331 14ZM951 14Q885 14 833 -4Q781 -21 744 -55Q708 -89 689 -139Q670 -189 670 -254Q670 -317 688 -370Q707 -423 742 -462Q776 -500 826 -521Q877 -542 940 -542Q1004 -542 1052 -522Q1101 -501 1132 -461Q1164 -421 1179 -364Q1194 -306 1189 -232L825 -229Q830 -168 860 -138Q895 -101 950 -101Q977 -101 995 -108Q1013 -116 1024 -128Q1036 -139 1042 -153Q1049 -167 1053 -180L1193 -150Q1185 -113 1168 -83Q1150 -53 1120 -31Q1091 -9 1050 2Q1008 14 951 14ZM829 -313 1042 -315Q1042 -340 1034 -359Q1021 -390 996 -404Q971 -419 942 -419Q907 -419 880 -400Q854 -381 839 -345Q833 -331 829 -313ZM1473 13Q1380 13 1336 -36Q1292 -86 1292 -195V-402H1217L1220 -527H1274Q1306 -528 1322 -537Q1339 -546 1343 -571L1356 -645H1447V-528H1574V-397H1447V-202Q1447 -168 1464 -152Q1480 -136 1514 -136Q1533 -136 1550 -140Q1567 -144 1578 -151V-2Q1546 8 1520 10Q1493 13 1473 13Z"></path><rect x="1767" y="-474" width="291" height="291" rx="79" fill="#20296A" transform="rotate(-18 1913 -316)"></rect><circle cx="2270" cy="-215" r="53" fill="#5c3e97"></circle><circle cx="2481" cy="-330" r="69" fill="#944f8b"></circle><circle cx="2732" cy="-417" r="85" fill="#cc6080"></circle><circle cx="3089" cy="-359" r="145" fill="none" stroke="#e8687a" stroke-width="69"></circle><path fill="#1A1420" d="M3798 14Q3726 14 3668 -8Q3610 -30 3568 -73Q3527 -116 3505 -180Q3483 -243 3483 -327Q3483 -445 3524 -522Q3566 -598 3639 -636Q3712 -674 3804 -674Q3875 -674 3933 -652Q3991 -630 4032 -587Q4074 -544 4096 -480Q4119 -415 4119 -331Q4119 -244 4095 -180Q4072 -115 4029 -72Q3987 -29 3928 -8Q3869 14 3798 14ZM3803 -112Q3852 -112 3885 -136Q3919 -161 3936 -208Q3954 -254 3954 -321Q3954 -392 3936 -442Q3918 -491 3883 -516Q3849 -542 3799 -542Q3751 -542 3717 -518Q3684 -493 3666 -446Q3648 -398 3648 -329Q3648 -277 3658 -236Q3669 -196 3688 -168Q3707 -141 3736 -126Q3766 -112 3803 -112ZM4386 14Q4292 14 4244 -50Q4197 -113 4197 -243V-528H4359V-264Q4359 -190 4381 -154Q4403 -117 4448 -117Q4475 -117 4494 -130Q4514 -144 4527 -168Q4541 -193 4547 -225Q4554 -257 4554 -295V-528H4715V0H4587L4584 -163H4564Q4549 -101 4526 -62Q4504 -22 4470 -4Q4436 14 4386 14ZM5025 13Q4932 13 4888 -36Q4844 -86 4844 -195V-402H4769L4772 -527H4826Q4858 -528 4874 -537Q4891 -546 4895 -571L4908 -645H4999V-528H5126V-397H4999V-202Q4999 -168 5015 -152Q5032 -136 5066 -136Q5085 -136 5102 -140Q5119 -144 5130 -151V-2Q5098 8 5071 10Q5045 13 5025 13Z"></path></svg></div>
+      <h1 class="page-title">Scotland</h1><div class="muted small">Edinburgh &amp; the Highlands · Jul 8, 2027 - Jul 20, 2027</div>
+      <div class="header-meta-row">
+        <button class="share-chip" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>Edit</button>
+    <button class="share-chip" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16.5 13.6c2.6.3 4.5 2.3 4.5 5"></path></svg>Shared with 1
+    </button>
+        <button class="sync-btn" type="button" aria-label="Sync status and account"><span class="sync-status synced" data-sync-status=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke-width="2.4" stroke-linejoin="round"></path></svg>Synced</span></button>
+      </div>
+    </div>
+    
+    <button class="icon-btn menu-btn" aria-label="Menu">
+      <svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      
+    </button>
+    
+  
+  
+    </header>
+    <main class="screen" id="tab-content">
+    <div class="calendar-layout">
+      <div class="calendar-sidebar">
+        <h2>Building blocks</h2>
+        <div class="muted small">Cards in Decided without a day yet. Drag one onto the calendar, or drag a placed card back here to take it off. Click any card for its details.</div>
+        
+    <div class="calendar-sidebar-card" title="Edinburgh Castle" tabindex="0" role="button">
+      <span class="cat-tile cat-culture is-small" aria-hidden="true"><svg class="ico " aria-hidden="true"><use href="#i-culture"></use></svg></span>
+      <div class="row-title">Edinburgh Castle</div>
+    </div>
+  
+        
+      </div>
+      <div class="calendar-main">
+        <nav class="cal-week-tabs" aria-label="Weeks">
+      <button type="button" class="cal-week-tab is-active" data-week-tab="0" title="Has nights with no lodging">
+        <span class="wk">Week 1</span><span class="rng">Jul 8 – 10</span><span class="wk-dot" aria-label="Has nights with no lodging"></span>
+      </button>
+      <button type="button" class="cal-week-tab" data-week-tab="1" title="Has nights with no lodging">
+        <span class="wk">Week 2</span><span class="rng">Jul 11 – 17</span><span class="wk-dot" aria-label="Has nights with no lodging"></span>
+      </button>
+      <button type="button" class="cal-week-tab" data-week-tab="2" title="Has nights with no lodging">
+        <span class="wk">Week 3</span><span class="rng">Jul 18 – 20</span><span class="wk-dot" aria-label="Has nights with no lodging"></span>
+      </button></nav>
+        <div class="calendar-grid-wrap">
+          
+    <div class="cal-week-block" id="cal-week-0" data-week="0">
+      <div class="cal-grid">
+        <div class="cal-corner" style="grid-row:1; grid-column:1;"></div>
+        
+      <div class="cal-day-header outside-trip" style="grid-row:1; grid-column:2;">
+        Jul 4
+        <span class="dow">Sun</span>
+      </div>
+      <div class="cal-day-header outside-trip" style="grid-row:1; grid-column:3;">
+        Jul 5
+        <span class="dow">Mon</span>
+      </div>
+      <div class="cal-day-header outside-trip" style="grid-row:1; grid-column:4;">
+        Jul 6
+        <span class="dow">Tue</span>
+      </div>
+      <div class="cal-day-header outside-trip" style="grid-row:1; grid-column:5;">
+        Jul 7
+        <span class="dow">Wed</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:6;">
+        Jul 8
+        <span class="dow">Thu</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:7;">
+        Jul 9
+        <span class="dow">Fri</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:8;">
+        Jul 10
+        <span class="dow">Sat</span>
+      </div>
+        <div class="cal-row-label" style="grid-row:2; grid-column:1;">Location</div><div class="cal-cell outside-trip cal-location-outside" style="grid-row:2; grid-column:2;"></div><div class="cal-cell outside-trip cal-location-outside" style="grid-row:2; grid-column:3;"></div><div class="cal-cell outside-trip cal-location-outside" style="grid-row:2; grid-column:4;"></div><div class="cal-cell outside-trip cal-location-outside" style="grid-row:2; grid-column:5;"></div>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:6;" title="Plan where you'll be on Jul 8">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:7;" title="Plan where you'll be on Jul 9">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:8;" title="Plan where you'll be on Jul 10">
+        <span class="loc-add">+ Place</span>
+      </button>
+        <div class="cal-row-label" style="grid-row:3; grid-column:1;">All day</div><div class="cal-cell outside-trip" style="grid-row:3; grid-column:2;"></div><div class="cal-cell outside-trip" style="grid-row:3; grid-column:3;"></div><div class="cal-cell outside-trip" style="grid-row:3; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:3; grid-column:5;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-08" style="grid-row:3; grid-column:6;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-09" style="grid-row:3; grid-column:7;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-10" style="grid-row:3; grid-column:8;"></div><div class="cal-row-label" style="grid-row:4; grid-column:1;">Morning</div><div class="cal-cell outside-trip" style="grid-row:4; grid-column:2;"></div><div class="cal-cell outside-trip" style="grid-row:4; grid-column:3;"></div><div class="cal-cell outside-trip" style="grid-row:4; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:4; grid-column:5;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-08" style="grid-row:4; grid-column:6;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-09" style="grid-row:4; grid-column:7;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-10" style="grid-row:4; grid-column:8;"></div><div class="cal-row-label" style="grid-row:5; grid-column:1;">Midday</div><div class="cal-cell outside-trip" style="grid-row:5; grid-column:2;"></div><div class="cal-cell outside-trip" style="grid-row:5; grid-column:3;"></div><div class="cal-cell outside-trip" style="grid-row:5; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:5; grid-column:5;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-08" style="grid-row:5; grid-column:6;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-09" style="grid-row:5; grid-column:7;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-10" style="grid-row:5; grid-column:8;"></div><div class="cal-row-label" style="grid-row:6; grid-column:1;">Afternoon</div><div class="cal-cell outside-trip" style="grid-row:6; grid-column:2;"></div><div class="cal-cell outside-trip" style="grid-row:6; grid-column:3;"></div><div class="cal-cell outside-trip" style="grid-row:6; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:6; grid-column:5;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-08" style="grid-row:6; grid-column:6;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-09" style="grid-row:6; grid-column:7;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-10" style="grid-row:6; grid-column:8;"></div><div class="cal-row-label" style="grid-row:7; grid-column:1;">Evening</div><div class="cal-cell outside-trip" style="grid-row:7; grid-column:2;"></div><div class="cal-cell outside-trip" style="grid-row:7; grid-column:3;"></div><div class="cal-cell outside-trip" style="grid-row:7; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:7; grid-column:5;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-08" style="grid-row:7; grid-column:6;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-09" style="grid-row:7; grid-column:7;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-10" style="grid-row:7; grid-column:8;"></div><div class="cal-row-label" style="grid-row:8; grid-column:1;">Lodging</div><div class="cal-cell outside-trip" style="grid-row:8; grid-column:2;"></div><div class="cal-cell outside-trip" style="grid-row:8; grid-column:3;"></div><div class="cal-cell outside-trip" style="grid-row:8; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:8; grid-column:5;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-08" style="grid-row:8; grid-column:6;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-09" style="grid-row:8; grid-column:7;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-10" style="grid-row:8; grid-column:8;"></div>
+        
+    <div class="cal-night-track" style="grid-row:8; grid-column:2 / span 7;">
+      
+      <button type="button" class="cal-gap-flag stay-continues" style="grid-row:1; grid-column:10 / 15;" data-popover-anchor="gap-2027-07-08-2027-07-04" aria-label="No lodging: the nights of Jul 8 to Jul 19. Show details.">
+        <svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stop"></use></svg><span>No lodging</span>
+      </button>
+    </div>
+      </div>
+    </div>
+  
+    <div class="cal-week-block" id="cal-week-1" data-week="1">
+      <div class="cal-grid">
+        <div class="cal-corner" style="grid-row:1; grid-column:1;"></div>
+        
+      <div class="cal-day-header" style="grid-row:1; grid-column:2;">
+        Jul 11
+        <span class="dow">Sun</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:3;">
+        Jul 12
+        <span class="dow">Mon</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:4;">
+        Jul 13
+        <span class="dow">Tue</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:5;">
+        Jul 14
+        <span class="dow">Wed</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:6;">
+        Jul 15
+        <span class="dow">Thu</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:7;">
+        Jul 16
+        <span class="dow">Fri</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:8;">
+        Jul 17
+        <span class="dow">Sat</span>
+      </div>
+        <div class="cal-row-label" style="grid-row:2; grid-column:1;">Location</div>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:2;" title="Plan where you'll be on Jul 11">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:3;" title="Plan where you'll be on Jul 12">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:4;" title="Plan where you'll be on Jul 13">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:5;" title="Plan where you'll be on Jul 14">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:6;" title="Plan where you'll be on Jul 15">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:7;" title="Plan where you'll be on Jul 16">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:8;" title="Plan where you'll be on Jul 17">
+        <span class="loc-add">+ Place</span>
+      </button>
+        <div class="cal-row-label" style="grid-row:3; grid-column:1;">All day</div><div class="cal-cell" data-slot="allday" data-day="2027-07-11" style="grid-row:3; grid-column:2;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-12" style="grid-row:3; grid-column:3;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-13" style="grid-row:3; grid-column:4;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-14" style="grid-row:3; grid-column:5;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-15" style="grid-row:3; grid-column:6;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-16" style="grid-row:3; grid-column:7;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-17" style="grid-row:3; grid-column:8;"></div><div class="cal-row-label" style="grid-row:4; grid-column:1;">Morning</div><div class="cal-cell" data-slot="morning" data-day="2027-07-11" style="grid-row:4; grid-column:2;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-12" style="grid-row:4; grid-column:3;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-13" style="grid-row:4; grid-column:4;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-14" style="grid-row:4; grid-column:5;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-15" style="grid-row:4; grid-column:6;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-16" style="grid-row:4; grid-column:7;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-17" style="grid-row:4; grid-column:8;"></div><div class="cal-row-label" style="grid-row:5; grid-column:1;">Midday</div><div class="cal-cell" data-slot="midday" data-day="2027-07-11" style="grid-row:5; grid-column:2;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-12" style="grid-row:5; grid-column:3;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-13" style="grid-row:5; grid-column:4;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-14" style="grid-row:5; grid-column:5;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-15" style="grid-row:5; grid-column:6;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-16" style="grid-row:5; grid-column:7;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-17" style="grid-row:5; grid-column:8;"></div><div class="cal-row-label" style="grid-row:6; grid-column:1;">Afternoon</div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-11" style="grid-row:6; grid-column:2;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-12" style="grid-row:6; grid-column:3;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-13" style="grid-row:6; grid-column:4;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-14" style="grid-row:6; grid-column:5;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-15" style="grid-row:6; grid-column:6;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-16" style="grid-row:6; grid-column:7;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-17" style="grid-row:6; grid-column:8;"></div><div class="cal-row-label" style="grid-row:7; grid-column:1;">Evening</div><div class="cal-cell" data-slot="evening" data-day="2027-07-11" style="grid-row:7; grid-column:2;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-12" style="grid-row:7; grid-column:3;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-13" style="grid-row:7; grid-column:4;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-14" style="grid-row:7; grid-column:5;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-15" style="grid-row:7; grid-column:6;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-16" style="grid-row:7; grid-column:7;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-17" style="grid-row:7; grid-column:8;"></div><div class="cal-row-label" style="grid-row:8; grid-column:1;">Lodging</div><div class="cal-cell" data-slot="lodging" data-day="2027-07-11" style="grid-row:8; grid-column:2;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-12" style="grid-row:8; grid-column:3;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-13" style="grid-row:8; grid-column:4;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-14" style="grid-row:8; grid-column:5;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-15" style="grid-row:8; grid-column:6;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-16" style="grid-row:8; grid-column:7;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-17" style="grid-row:8; grid-column:8;"></div>
+        
+    <div class="cal-night-track" style="grid-row:8; grid-column:2 / span 7;">
+      
+      <button type="button" class="cal-gap-flag stay-starts-earlier stay-continues" style="grid-row:1; grid-column:1 / 15;" data-popover-anchor="gap-2027-07-08-2027-07-11" aria-label="No lodging: the nights of Jul 8 to Jul 19. Show details.">
+        <svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stop"></use></svg><span>No lodging</span>
+      </button>
+    </div>
+      </div>
+    </div>
+  
+    <div class="cal-week-block" id="cal-week-2" data-week="2">
+      <div class="cal-grid">
+        <div class="cal-corner" style="grid-row:1; grid-column:1;"></div>
+        
+      <div class="cal-day-header" style="grid-row:1; grid-column:2;">
+        Jul 18
+        <span class="dow">Sun</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:3;">
+        Jul 19
+        <span class="dow">Mon</span>
+      </div>
+      <div class="cal-day-header" style="grid-row:1; grid-column:4;">
+        Jul 20
+        <span class="dow">Tue</span>
+      </div>
+      <div class="cal-day-header outside-trip" style="grid-row:1; grid-column:5;">
+        Jul 21
+        <span class="dow">Wed</span>
+      </div>
+      <div class="cal-day-header outside-trip" style="grid-row:1; grid-column:6;">
+        Jul 22
+        <span class="dow">Thu</span>
+      </div>
+      <div class="cal-day-header outside-trip" style="grid-row:1; grid-column:7;">
+        Jul 23
+        <span class="dow">Fri</span>
+      </div>
+      <div class="cal-day-header outside-trip" style="grid-row:1; grid-column:8;">
+        Jul 24
+        <span class="dow">Sat</span>
+      </div>
+        <div class="cal-row-label" style="grid-row:2; grid-column:1;">Location</div>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:2;" title="Plan where you'll be on Jul 18">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:3;" title="Plan where you'll be on Jul 19">
+        <span class="loc-add">+ Place</span>
+      </button>
+      <button type="button" class="cal-cell cal-location-cell" style="grid-row:2; grid-column:4;" title="Plan where you'll be on Jul 20">
+        <span class="loc-add">+ Place</span>
+      </button><div class="cal-cell outside-trip cal-location-outside" style="grid-row:2; grid-column:5;"></div><div class="cal-cell outside-trip cal-location-outside" style="grid-row:2; grid-column:6;"></div><div class="cal-cell outside-trip cal-location-outside" style="grid-row:2; grid-column:7;"></div><div class="cal-cell outside-trip cal-location-outside" style="grid-row:2; grid-column:8;"></div>
+        <div class="cal-row-label" style="grid-row:3; grid-column:1;">All day</div><div class="cal-cell" data-slot="allday" data-day="2027-07-18" style="grid-row:3; grid-column:2;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-19" style="grid-row:3; grid-column:3;"></div><div class="cal-cell" data-slot="allday" data-day="2027-07-20" style="grid-row:3; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:3; grid-column:5;"></div><div class="cal-cell outside-trip" style="grid-row:3; grid-column:6;"></div><div class="cal-cell outside-trip" style="grid-row:3; grid-column:7;"></div><div class="cal-cell outside-trip" style="grid-row:3; grid-column:8;"></div><div class="cal-row-label" style="grid-row:4; grid-column:1;">Morning</div><div class="cal-cell" data-slot="morning" data-day="2027-07-18" style="grid-row:4; grid-column:2;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-19" style="grid-row:4; grid-column:3;"></div><div class="cal-cell" data-slot="morning" data-day="2027-07-20" style="grid-row:4; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:4; grid-column:5;"></div><div class="cal-cell outside-trip" style="grid-row:4; grid-column:6;"></div><div class="cal-cell outside-trip" style="grid-row:4; grid-column:7;"></div><div class="cal-cell outside-trip" style="grid-row:4; grid-column:8;"></div><div class="cal-row-label" style="grid-row:5; grid-column:1;">Midday</div><div class="cal-cell" data-slot="midday" data-day="2027-07-18" style="grid-row:5; grid-column:2;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-19" style="grid-row:5; grid-column:3;"></div><div class="cal-cell" data-slot="midday" data-day="2027-07-20" style="grid-row:5; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:5; grid-column:5;"></div><div class="cal-cell outside-trip" style="grid-row:5; grid-column:6;"></div><div class="cal-cell outside-trip" style="grid-row:5; grid-column:7;"></div><div class="cal-cell outside-trip" style="grid-row:5; grid-column:8;"></div><div class="cal-row-label" style="grid-row:6; grid-column:1;">Afternoon</div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-18" style="grid-row:6; grid-column:2;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-19" style="grid-row:6; grid-column:3;"></div><div class="cal-cell" data-slot="afternoon" data-day="2027-07-20" style="grid-row:6; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:6; grid-column:5;"></div><div class="cal-cell outside-trip" style="grid-row:6; grid-column:6;"></div><div class="cal-cell outside-trip" style="grid-row:6; grid-column:7;"></div><div class="cal-cell outside-trip" style="grid-row:6; grid-column:8;"></div><div class="cal-row-label" style="grid-row:7; grid-column:1;">Evening</div><div class="cal-cell" data-slot="evening" data-day="2027-07-18" style="grid-row:7; grid-column:2;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-19" style="grid-row:7; grid-column:3;"></div><div class="cal-cell" data-slot="evening" data-day="2027-07-20" style="grid-row:7; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:7; grid-column:5;"></div><div class="cal-cell outside-trip" style="grid-row:7; grid-column:6;"></div><div class="cal-cell outside-trip" style="grid-row:7; grid-column:7;"></div><div class="cal-cell outside-trip" style="grid-row:7; grid-column:8;"></div><div class="cal-row-label" style="grid-row:8; grid-column:1;">Lodging</div><div class="cal-cell" data-slot="lodging" data-day="2027-07-18" style="grid-row:8; grid-column:2;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-19" style="grid-row:8; grid-column:3;"></div><div class="cal-cell" data-slot="lodging" data-day="2027-07-20" style="grid-row:8; grid-column:4;"></div><div class="cal-cell outside-trip" style="grid-row:8; grid-column:5;"></div><div class="cal-cell outside-trip" style="grid-row:8; grid-column:6;"></div><div class="cal-cell outside-trip" style="grid-row:8; grid-column:7;"></div><div class="cal-cell outside-trip" style="grid-row:8; grid-column:8;"></div>
+        
+    <div class="cal-night-track" style="grid-row:8; grid-column:2 / span 7;">
+      
+      <button type="button" class="cal-gap-flag stay-starts-earlier" style="grid-row:1; grid-column:1 / 6;" data-popover-anchor="gap-2027-07-08-2027-07-18" aria-label="No lodging: the nights of Jul 8 to Jul 19. Show details.">
+        <svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stop"></use></svg><span>No lodging</span>
+      </button>
+    </div>
+      </div>
+    </div>
+  
+        </div>
+      </div>
+      
+      
+      
+      
+      <datalist id="location-suggestions">
+        <option value="Edinburgh"></option><option value="Highlands"></option><option value="Isle of Skye"></option><option value="Loch Lomond"></option>
+      </datalist>
+    </div>
+  </main>
+    <nav class="tab-bar">
+      <button class="tab-btn ">Ideas</button>
+      <button class="tab-btn active">Calendar</button>
+      <button class="tab-btn ">Packing</button>
+      <button class="tab-btn ">Budget</button>
+      <button class="tab-btn ">Notes</button>
+    </nav>
+    <div id="idea-panel-root"></div>
+    
+    
+  </div>
+  <!-- The desktop sidebar (LUV-87). Kept outside #app so a screen's
+       redraw doesn't wipe it; render() in app.js fills it. CSS shows it
+       only on wide screens - phones never see it. -->
+  <div id="sidebar-root">
+    <aside class="sb" aria-label="Navigation">
+      <div class="sb-top">
+        <div class="sb-logo" role="button" tabindex="0" aria-label="SetOut - go to Home"><svg aria-hidden="true" focusable="false" viewBox="-40 -736 5243 872"><path fill="#1A1420" d="M331 14Q267 14 215 2Q163 -10 125 -34Q87 -59 65 -97Q43 -135 39 -185L180 -232Q183 -190 204 -162Q225 -134 260 -120Q296 -107 340 -107Q382 -107 410 -118Q439 -128 454 -144Q468 -161 468 -180Q468 -202 449 -216Q430 -231 397 -242Q364 -252 320 -262Q270 -274 222 -288Q174 -302 135 -324Q96 -347 74 -382Q51 -418 51 -472Q51 -533 82 -578Q113 -623 173 -648Q233 -674 321 -674Q408 -674 469 -649Q530 -624 563 -580Q596 -535 599 -476L455 -435Q455 -464 446 -486Q436 -508 419 -522Q402 -537 377 -544Q352 -552 320 -552Q282 -552 256 -543Q229 -534 216 -520Q203 -505 203 -486Q203 -462 224 -446Q244 -431 280 -420Q315 -410 358 -400Q401 -391 447 -378Q493 -364 533 -342Q573 -320 598 -282Q622 -245 622 -188Q622 -127 590 -82Q557 -36 492 -11Q427 14 331 14ZM951 14Q885 14 833 -4Q781 -21 744 -55Q708 -89 689 -139Q670 -189 670 -254Q670 -317 688 -370Q707 -423 742 -462Q776 -500 826 -521Q877 -542 940 -542Q1004 -542 1052 -522Q1101 -501 1132 -461Q1164 -421 1179 -364Q1194 -306 1189 -232L825 -229Q830 -168 860 -138Q895 -101 950 -101Q977 -101 995 -108Q1013 -116 1024 -128Q1036 -139 1042 -153Q1049 -167 1053 -180L1193 -150Q1185 -113 1168 -83Q1150 -53 1120 -31Q1091 -9 1050 2Q1008 14 951 14ZM829 -313 1042 -315Q1042 -340 1034 -359Q1021 -390 996 -404Q971 -419 942 -419Q907 -419 880 -400Q854 -381 839 -345Q833 -331 829 -313ZM1473 13Q1380 13 1336 -36Q1292 -86 1292 -195V-402H1217L1220 -527H1274Q1306 -528 1322 -537Q1339 -546 1343 -571L1356 -645H1447V-528H1574V-397H1447V-202Q1447 -168 1464 -152Q1480 -136 1514 -136Q1533 -136 1550 -140Q1567 -144 1578 -151V-2Q1546 8 1520 10Q1493 13 1473 13Z"></path><rect x="1767" y="-474" width="291" height="291" rx="79" fill="#20296A" transform="rotate(-18 1913 -316)"></rect><circle cx="2270" cy="-215" r="53" fill="#5c3e97"></circle><circle cx="2481" cy="-330" r="69" fill="#944f8b"></circle><circle cx="2732" cy="-417" r="85" fill="#cc6080"></circle><circle cx="3089" cy="-359" r="145" fill="none" stroke="#e8687a" stroke-width="69"></circle><path fill="#1A1420" d="M3798 14Q3726 14 3668 -8Q3610 -30 3568 -73Q3527 -116 3505 -180Q3483 -243 3483 -327Q3483 -445 3524 -522Q3566 -598 3639 -636Q3712 -674 3804 -674Q3875 -674 3933 -652Q3991 -630 4032 -587Q4074 -544 4096 -480Q4119 -415 4119 -331Q4119 -244 4095 -180Q4072 -115 4029 -72Q3987 -29 3928 -8Q3869 14 3798 14ZM3803 -112Q3852 -112 3885 -136Q3919 -161 3936 -208Q3954 -254 3954 -321Q3954 -392 3936 -442Q3918 -491 3883 -516Q3849 -542 3799 -542Q3751 -542 3717 -518Q3684 -493 3666 -446Q3648 -398 3648 -329Q3648 -277 3658 -236Q3669 -196 3688 -168Q3707 -141 3736 -126Q3766 -112 3803 -112ZM4386 14Q4292 14 4244 -50Q4197 -113 4197 -243V-528H4359V-264Q4359 -190 4381 -154Q4403 -117 4448 -117Q4475 -117 4494 -130Q4514 -144 4527 -168Q4541 -193 4547 -225Q4554 -257 4554 -295V-528H4715V0H4587L4584 -163H4564Q4549 -101 4526 -62Q4504 -22 4470 -4Q4436 14 4386 14ZM5025 13Q4932 13 4888 -36Q4844 -86 4844 -195V-402H4769L4772 -527H4826Q4858 -528 4874 -537Q4891 -546 4895 -571L4908 -645H4999V-528H5126V-397H4999V-202Q4999 -168 5015 -152Q5032 -136 5066 -136Q5085 -136 5102 -140Q5119 -144 5130 -151V-2Q5098 8 5071 10Q5045 13 5025 13Z"></path></svg></div>
+        <button class="sb-toggle" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path><path d="M15 10l-2 2 2 2"></path></svg>
+        </button>
+      </div>
+      <div class="sb-group">
+    <button class="sb-item " type="button" title="Home">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg><span class="sb-label">Home</span>
+    </button></div>
+      <div class="sb-group">
+         <div class="sb-eyebrow">Scotland</div>
+         
+    <button class="sb-item " type="button" title="Ideas">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"></path></svg><span class="sb-label">Ideas</span>
+    </button>
+    <button class="sb-item on" type="button" title="Calendar" aria-current="page">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg><span class="sb-label">Calendar</span>
+    </button>
+    <button class="sb-item " type="button" title="Packing">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2"></rect><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16"></path></svg><span class="sb-label">Packing</span>
+    </button>
+    <button class="sb-item " type="button" title="Budget">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h11v4"></path><rect x="4" y="7" width="16" height="12" rx="2"></rect><circle cx="16" cy="13" r="1.3"></circle></svg><span class="sb-label">Budget</span>
+    </button>
+    <button class="sb-item " type="button" title="Notes">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M14 3v5h5M9 13h7M9 17h5"></path></svg><span class="sb-label">Notes</span>
+    </button>
+       </div>
+      <div class="sb-acct-wrap">
+        
+        <button class="sb-account" type="button" aria-haspopup="menu" aria-expanded="false" title="luvean@gmail.com">
+          <span class="sb-avatar">L</span>
+          <span class="sb-label sb-acct-text"><b>Luvean Myers</b><small>luvean@gmail.com</small></span>
+        </button>
+      </div>
+    </aside>
+    </div>
+
+  <!-- Line-icon sprite, referenced via <use href="#i-..."> from app.js.
+       Lives outside #app since app.js replaces #app's innerHTML wholesale
+       on every render() - this block stays untouched across re-renders. -->
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-land" viewBox="0 0 24 24"><path d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"></path><circle cx="16.6" cy="6.4" r="1.5"></circle></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M2.5 10.4c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"></path><path d="M2.5 15.3c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"></path></symbol>
+    <symbol id="i-culture" viewBox="0 0 24 24"><path d="M7.5 20V6.3H9.3V8H11.1V6.3H12.9V8H14.7V6.3H16.5V20"></path><path d="M10.7 20v-2.7a1.3 1.3 0 0 1 2.6 0V20"></path><path d="M12 6.3V3.9"></path><path d="M12 3.9l2.3.9-2.3.9"></path></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M7.8 3.4h8.4c0 4.2-1.8 6.9-4.2 6.9S7.8 7.6 7.8 3.4Z"></path><path d="M12 10.3v7.9"></path><path d="M8.2 20.5h7.6"></path></symbol>
+    <symbol id="i-explore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"></circle><path d="M15.3 8.5 13 13l-4.3 2.5L11 11z"></path></symbol>
+    <!-- Today, on the trip (LUV-10): directions, copy, the Plan and Today chips. -->
+    <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"></path></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"></rect><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"></path></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"></path></symbol>
+    <!-- Building blocks chip on the phone calendar (LUV-79): stacked cards. -->
+    <symbol id="i-blocks" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2.5"></rect><path d="M6.5 6.5h11M9 3h6"></path></symbol>
+    <symbol id="i-other" viewBox="0 0 24 24"><path d="M12 3.4v17.2"></path><path d="M4 8.2l16 7.6"></path><path d="M20 8.2 4 15.8"></path></symbol>
+    <!-- Line pencil, on Location bars to show they can be clicked (LUV-52). -->
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></symbol>
+    <!-- Calendar gap flags (LUV-29): filled, so they read as signs at 14px. -->
+    <symbol id="i-stop" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"></path><rect x="6" y="10.5" width="12" height="3" rx="1" fill="#fff" stroke="none"></rect></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10.3 3.2a2 2 0 0 1 3.4 0l8.6 15a2 2 0 0 1-1.7 3H3.4a2 2 0 0 1-1.7-3z"></path><rect x="11" y="8.5" width="2" height="6.5" rx="1" fill="#fff" stroke="none"></rect><circle cx="12" cy="17.6" r="1.2" fill="#fff" stroke="none"></circle></symbol>
+    <!-- Home (LUV-22 redesign, step 2) -->
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"></path></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"></path></symbol>
+    <!-- Ideas board (LUV-22 redesign, step 3): category tiles for the
+         three logistics types, plus the board's small UI icons. -->
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14l-6 2 1-3 5-3V5a2 2 0 0 1 4 0v5l5 3 1 3-6-2v4l2 2h-8l2-2z"></path></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"></path><path d="M3 15h18v4"></path><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"></path><circle cx="7" cy="11.5" r="1.8"></circle></symbol>
+    <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"></path><path d="M6 15V10h12v5"></path><path d="M9 10V7h6v3"></path></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M10 11v6M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"></path></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"></path><path d="M5 19l7-7"></path></symbol><symbol id="i-act" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></symbol></svg>
+
+  <!-- Load order matters: storage.js defines the data functions that
+       app.js calls, so it has to load first. -->
+  
+  <!-- Map lookups (LUV-8). Only storage.js calls it, so it loads right
+       after it. -->
+  
+  
+  <!-- Sign-in and sync (LUV-40, LUV-41). firebase-config.js picks the
+       Firebase project (dev everywhere except the real site). auth.js is
+       a module because Firebase's SDK is; it imports firebase-init.js
+       (starts Firebase once) and sync.js (keeps trips in step between
+       devices). They load after storage.js and app.js because they call
+       functions defined there. If auth.js can't load at all (first launch
+       with no signal), handleAuthLoadFailed() shows the sign-in screen's
+       offline message instead of a blank page. -->
+  
+  
+
+
+<div class="mk-pop" style="left:570px; top:908px">
+  <div class="mk-pop-head"><span class="cat-tile cat-lodging"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bed"></use></svg></span><div><b>No lodging</b><small>Nights of Jul 8 and Jul 9</small></div></div>
+  <label class="pf">Where are you staying?<input type="text" placeholder="e.g. The Balmoral"></label>
+  <div class="mk-pop-acts"><button class="mk-ghost">Not now</button><button class="mk-primary">Add stay</button></div>
+  <small class="muted">Creates a Lodging card in Decided, already on these nights.</small></div></template>
 <div id="mk-root"></div>
-<div class="mk-switch"><span class="lbl">LUV-73</span>
-  <button data-v="v-panel" class="on">Side panel</button><button data-v="v-qa">Quick add</button></div>
+<div class="mk-switch"><span class="lbl">LUV-73</span><button data-v="v-act" class=on>Activity card</button><button data-v="v-flight">Flight card</button><button data-v="v-qa">Quick add</button><button data-v="v-cal">Calendar: No lodging</button></div>
 <script>
 const root = document.getElementById('mk-root');
 function show(id) { root.innerHTML = document.getElementById(id).innerHTML;
   document.querySelectorAll('.mk-switch button').forEach(b => b.classList.toggle('on', b.dataset.v === id));
-  root.querySelectorAll('.cat-pick button, .qa-grid button').forEach(b => b.addEventListener('click', () => {
+  root.querySelectorAll('.cat-pick button, .qa-grid-exp button, .type-pick button').forEach(b => b.addEventListener('click', () => {
     b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
-  root.querySelectorAll('.tag-pick button').forEach(b => b.addEventListener('click', () => {
-    b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); }));
+  const pop = root.querySelector('.mk-pop');
+  if (pop) {
+    const flag = [...root.querySelectorAll('.cal-grid *, [class*=cal] *')].find(e => e.children.length < 3 && /^\s*No lodging\s*$/.test(e.textContent));
+    if (flag) { const r = flag.getBoundingClientRect(); pop.style.left = Math.max(12, r.left + r.width / 2 - 150) + 'px'; pop.style.top = (r.bottom + 8) + 'px'; }
+  }
+  root.querySelectorAll('.tag-pick button').forEach(b => b.addEventListener('click', () => b.classList.toggle('on')));
 }
 document.querySelectorAll('.mk-switch button').forEach(b => b.addEventListener('click', () => show(b.dataset.v)));
-show('v-panel');
+show('v-act');
 </script>
 </body></html>
