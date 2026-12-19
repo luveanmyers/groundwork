@@ -823,6 +823,11 @@ button.primary:active {
 .cat-lodging { background: linear-gradient(140deg, #8C8CF7, #5E5BD8); }
 .cat-transport { background: linear-gradient(140deg, #4FC6D8, #3A8FC4); }
 .cat-other { background: linear-gradient(140deg, #B9AEBF, #8B8094); }
+/* LUV-73 groups. Outdoors and Culture reuse the old Land and Historical
+   colors, since that's what most of their cards were. */
+.cat-outdoors { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); }
+.cat-culture { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
+.cat-wellness { background: linear-gradient(140deg, #A6E3C9, #5DB8B0); }
 
 /* Toolbar: Add idea, Filters, Board/Map */
 .ideas-toolbar-row .pill-btn .ico, .filter-btn .ico { width: 16px; height: 16px; }
@@ -1455,6 +1460,9 @@ body.is-dragging-card, body.is-dragging-card * { cursor: grabbing !important; }
 .home-track i.cat-historical { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
 .home-track i.cat-food { background: linear-gradient(140deg, #FFB25E, #F2736A); }
 .home-track i.cat-exploring { background: linear-gradient(140deg, #FF8FB8, #E5508D); }
+.home-track i.cat-outdoors { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); }
+.home-track i.cat-culture { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
+.home-track i.cat-wellness { background: linear-gradient(140deg, #A6E3C9, #5DB8B0); }
 .home-cbar .n { color: var(--ink-soft); text-align: right; }
 .home-foot { font-size: 0.72rem; color: var(--ink-soft); margin-top: 10px; }
 
@@ -3378,3 +3386,53 @@ button.cal-gap-flag {
   body.sidebar-collapsed .sb-pop { right: auto; left: calc(100% + 10px); bottom: 0; width: 230px; }
   body.sidebar-collapsed .sb-pop-head { display: flex; }
 }
+
+/* ============================================================================
+   Card type, groups and tags (LUV-73)
+   ============================================================================ */
+/* Side panel: the Type switch (Activity / Flight / Lodging / Transport),
+   then the 6 groups and the Tags row for activities only. Confirmed in
+   mockup/groups-and-tags-mockup.html. */
+.type-pick { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-2); }
+.type-pick button {
+  display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 650;
+  color: var(--ink-soft); padding: 7px 12px; border-radius: 9px; cursor: pointer;
+}
+.type-pick button .ico { width: 15px; height: 15px; stroke-width: 1.7; }
+.type-pick button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(60, 20, 70, .15); }
+
+.tag-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-pick button {
+  display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .8rem; font-weight: 650; color: var(--ink-soft);
+  cursor: pointer; padding: 6px 12px; border-radius: var(--radius-pill); border: 1px dashed var(--border); background: #fff;
+}
+.tag-pick button .ico { width: 13px; height: 13px; display: none; }
+.tag-pick button.on { color: var(--accent); border: 1px solid transparent; background: var(--tint-soft); box-shadow: 0 0 0 2px rgba(200, 95, 160, .45); }
+.tag-pick button.on .ico { display: block; }
+
+/* Quick add: the group grid that drops down from the category button */
+.quick-add { position: relative; }
+.qa-grid {
+  position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); width: 410px; max-width: calc(100vw - 32px); padding: 8px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 18px 40px -12px rgba(60, 20, 70, .28);
+}
+.qa-grid-exp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.qa-grid-exp button {
+  display: flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 650;
+  color: var(--ink); padding: 7px 8px; border-radius: 10px; cursor: pointer; text-align: left; white-space: nowrap;
+}
+.qa-grid-exp button:hover { background: var(--tint-soft); }
+.qa-grid button.on { background: var(--tint-soft); box-shadow: inset 0 0 0 1.5px rgba(200, 95, 160, .5); }
+.qa-grid .cat-tile { width: 24px; height: 24px; border-radius: 8px; }
+.qa-grid .cat-tile .ico { width: 13px; height: 13px; }
+.qa-grid-log { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.qa-grid-log span { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); padding: 0 6px 0 4px; }
+.qa-grid-log button {
+  display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; font: inherit; font-size: .76rem; font-weight: 600;
+  color: var(--ink-soft); padding: 6px 8px; border-radius: 8px; cursor: pointer;
+}
+.qa-grid-log button .ico { width: 14px; height: 14px; }
+.qa-grid-log button:hover { background: var(--tint-soft); color: var(--ink); }
+/* In the phone's add sheet the grid sits in the sheet instead of floating */
+.add-sheet .qa-grid { position: static; width: auto; margin-top: 8px; box-shadow: none; }
+.add-sheet .qa-grid-exp { grid-template-columns: repeat(2, 1fr); }
