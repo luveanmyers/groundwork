@@ -3266,3 +3266,115 @@ button.cal-gap-flag {
 /* "On the calendar" mark on Decided cards that have a day. */
 .badge-on-cal { display: inline-flex; align-items: center; gap: 4px; background: rgba(32, 41, 106, .08); color: var(--ink); }
 .badge-on-cal .ico { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* ============================================================================
+   Desktop sidebar (LUV-87)
+   ============================================================================ */
+/* On screens 1024px and wider, a left sidebar replaces the bottom tab bar
+   and the hamburger menu. Below that width it's hidden and nothing else
+   changes, so phones keep the bottom bar and the menu. Confirmed in
+   mockup/desktop-trip-nav-mockup.html. The body gets .has-sidebar only
+   when someone is signed in and isn't on Home (see renderSidebar() in
+   app.js). */
+
+.home-head-acts { display: flex; align-items: center; gap: 10px; }
+.home-pastlink {
+  display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--ink-soft); padding: 8px 6px;
+}
+.home-pastlink:hover { color: var(--accent); }
+.home-pastlink .ico { width: 15px; height: 15px; }
+
+.sb { display: none; }
+
+@media (min-width: 1024px) {
+  body.has-sidebar { --sb-w: 232px; }
+  body.has-sidebar.sidebar-collapsed { --sb-w: 68px; }
+
+  /* Make room, and retire the phone-style navigation */
+  body.has-sidebar #app { padding-left: var(--sb-w); }
+  body.has-sidebar .tab-bar,
+  body.has-sidebar .app-header .menu-btn,
+  body.has-sidebar .app-header .header-left > .brand-lockup { display: none; }
+
+  .sb {
+    position: fixed; top: 0; left: 0; bottom: 0; width: var(--sb-w); z-index: 8;
+    display: flex; flex-direction: column; gap: 14px; padding: 18px 12px 14px;
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-right: 1px solid var(--border);
+  }
+  .sb-top { display: flex; align-items: center; justify-content: space-between; min-height: 34px; padding: 0 0 4px 10px; }
+  .sb-logo { line-height: 0; cursor: pointer; }
+  .sb-logo svg { height: 22px; width: auto; }
+  .sb-toggle {
+    border: 0; background: none; color: var(--ink-soft); width: 34px; height: 34px; border-radius: 10px;
+    display: grid; place-items: center; cursor: pointer; flex: none;
+  }
+  .sb-toggle:hover { background: var(--tint-soft); color: var(--ink); }
+  .sb-group { display: flex; flex-direction: column; gap: 2px; }
+  .sb-eyebrow {
+    font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--ink-faint); padding: 0 12px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sb-item {
+    display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: none; font: inherit;
+    font-size: .9rem; font-weight: 600; color: var(--ink-soft); padding: 9px 12px; border-radius: 12px;
+    cursor: pointer; text-align: left; white-space: nowrap;
+  }
+  .sb-item:hover { background: var(--tint-soft); color: var(--ink); }
+  .sb-item.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
+
+  /* Account row and its menu, which opens upward */
+  .sb-acct-wrap { margin-top: auto; position: relative; }
+  .sb-account {
+    width: 100%; display: flex; align-items: center; gap: 10px; border: 0; border-top: 1px solid var(--border);
+    background: none; font: inherit; text-align: left; padding: 14px 8px 2px; cursor: pointer; color: var(--ink);
+    white-space: nowrap;
+  }
+  .sb-avatar {
+    width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 700; font-size: .85rem; color: #fff; background: var(--brand-grad);
+  }
+  .sb-acct-text { display: flex; flex-direction: column; min-width: 0; }
+  .sb-acct-text b { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; }
+  .sb-acct-text small { font-size: .75rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; }
+  .sb-pop {
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 2; padding: 6px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: 0 18px 40px -12px rgba(60, 20, 70, .28);
+  }
+  /* Clicking anywhere else closes the menu. It sits outside the sidebar
+     (and just under it), because the sidebar's blur would otherwise trap
+     a fixed layer inside the sidebar's own box. */
+  .sb-pop-overlay { position: fixed; inset: 0; z-index: 7; }
+  .sb-pop-head {
+    display: none; flex-direction: column; padding: 8px 10px 10px;
+    border-bottom: 1px solid var(--border); margin-bottom: 4px;
+  }
+  .sb-pop-head b { font-size: .85rem; }
+  .sb-pop-head small { font-size: .75rem; color: var(--ink-soft); }
+  .sb-pop-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; font: inherit;
+    font-size: .88rem; font-weight: 600; color: var(--ink); padding: 9px 10px; border-radius: 10px; cursor: pointer; text-align: left;
+  }
+  .sb-pop-item:hover { background: var(--tint-soft); }
+  .sb-pop-item.soon { color: var(--ink-faint); cursor: default; }
+  .sb-pop-item.soon:hover { background: none; }
+  .sb-soon {
+    margin-left: auto; font-style: normal; font-size: .65rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .06em; padding: 3px 7px; border-radius: 999px; background: var(--tint-soft); color: var(--accent);
+  }
+
+  /* Collapsed: an icon column. Labels hide; hovering an icon shows its
+     name (the title attribute). The account menu opens to the side and
+     repeats the name, since only the initial shows. */
+  body.sidebar-collapsed .sb-label,
+  body.sidebar-collapsed .sb-logo { display: none; }
+  body.sidebar-collapsed .sb-top { padding: 0; justify-content: center; }
+  body.sidebar-collapsed .sb-eyebrow { font-size: 0; height: 1px; padding: 0; margin: 6px 10px; border-top: 1px solid var(--border); }
+  body.sidebar-collapsed .sb-item { justify-content: center; padding: 10px 0; }
+  body.sidebar-collapsed .sb-account { justify-content: center; padding: 14px 0 2px; }
+  body.sidebar-collapsed .sb-pop { right: auto; left: calc(100% + 10px); bottom: 0; width: 230px; }
+  body.sidebar-collapsed .sb-pop-head { display: flex; }
+}
