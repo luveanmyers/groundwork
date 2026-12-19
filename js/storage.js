@@ -430,7 +430,7 @@ function deleteNote(tripId, noteId) {
 // same way currentTab/ideaFilters in app.js are kept out of storage
 // because they're just a way of LOOKING at data, not the data itself.
 
-// activityType and style are both fixed lists (per product-decisions.md).
+// activityType is a fixed list (per product-decisions.md).
 // Defined once here, as { value, label } pairs, so app.js can build
 // <select> options and render pill labels from the same source instead
 // of typing the label strings out twice and letting them drift apart.
@@ -444,14 +444,6 @@ const ACTIVITY_TYPES = [
   { value: "lodging", label: "Lodging" },
   { value: "transport", label: "Transport (train, car, ferry, etc.)" },
   { value: "other", label: "Other" }
-];
-
-const IDEA_STYLES = [
-  { value: "guided", label: "Guided" },
-  { value: "self_guided", label: "Self-guided" },
-  { value: "official_route", label: "Official route" },
-  { value: "casual", label: "Casual" },
-  { value: "none", label: "None/not applicable" }
 ];
 
 function getIdeas(tripId) {
@@ -488,6 +480,11 @@ function addIdea(tripId, input) {
     link: input.link || "",
     region: input.region || "",
     activityType: input.activityType || "other",
+    // `style` (guided / self-guided / ...) was removed from every screen
+    // on 2026-12-19: its options overlapped, so it didn't tell us much.
+    // The field is still written and old values are left on existing
+    // cards on purpose, so nothing is lost if a "guided tour" signal
+    // comes back later as a tag (see Product Decisions Log).
     style: input.style || "none",
     urgent: reservationNeeded ? (input.urgent || false) : false,
     urgencyNotes: input.urgencyNotes || "",

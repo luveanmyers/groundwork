@@ -36,7 +36,6 @@ let currentTab = TRIP_START_TAB;
 function defaultIdeaFilters() {
   return {
     activityType: "all",
-    style: "all",
     region: "all",
     stage: "all",
     reservation: "all",
@@ -1468,8 +1467,8 @@ function renderTabContent(trip) {
 
 /* ------------------------------ Ideas tab ------------------------------- */
 // The ideation board: a 3-column kanban board (Ideas / Considering /
-// Decided). Card data shape and the fixed ACTIVITY_TYPES /
-// IDEA_STYLES lists live in storage.js. See product-decisions.md for
+// Decided). Card data shape and the fixed ACTIVITY_TYPES list
+// live in storage.js. See product-decisions.md for
 // what each field means and mockup/kanban-mockup.html (now retired)
 // for how this board was reviewed before being built for real.
 
@@ -1600,11 +1599,6 @@ function ideaFilterPopoverHtml(allIdeas) {
           <option value="all">All categories</option>
           ${activityTypeOptionsHtml(ideaFilters.activityType)}
         </select></label>
-      <label class="filter-field"><span>Style</span>
-        <select onchange="handleIdeaFilterChange('style', this.value)">
-          <option value="all">All styles</option>
-          ${ideaStyleOptionsHtml(ideaFilters.style)}
-        </select></label>
       <label class="filter-field"><span>Region</span>
         <select onchange="handleIdeaFilterChange('region', this.value)">
           <option value="all">All regions</option>
@@ -1652,14 +1646,13 @@ function isAnyIdeaFilterActive() {
 
 // How many filters are on, for the number on the Filters button.
 function activeIdeaFilterCount() {
-  return ["activityType", "style", "region", "stage", "reservation"].filter((k) => ideaFilters[k] !== "all").length
+  return ["activityType", "region", "stage", "reservation"].filter((k) => ideaFilters[k] !== "all").length
     + (ideaFilters.urgentOnly ? 1 : 0);
 }
 
 function applyIdeaFilters(ideas) {
   return ideas.filter((idea) => {
     if (ideaFilters.activityType !== "all" && idea.activityType !== ideaFilters.activityType) return false;
-    if (ideaFilters.style !== "all" && idea.style !== ideaFilters.style) return false;
     if (ideaFilters.region !== "all" && idea.region !== ideaFilters.region) return false;
     if (ideaFilters.stage !== "all" && columnKeyForIdea(idea) !== ideaFilters.stage) return false;
     if (ideaFilters.reservation === "not_needed" && idea.reservationNeeded) return false;
@@ -1924,7 +1917,6 @@ function kanbanCardHtml(trip, idea, columnKey) {
   const isReserved = idea.reservationNeeded && idea.reserved;
   const logistics = cardLogisticsLine(idea);
   const badges = [
-    idea.style && idea.style !== "none" ? `<span class="badge-flag badge-soft">${escapeHtml(ideaStyleLabel(idea.style))}</span>` : "",
     idea.urgent ? `<span class="badge-flag badge-urgent">Urgent</span>` : "",
     needsReservationFlag ? `<span class="badge-flag badge-reservation-needed">Needs reservation</span>` : "",
     isReserved ? `<span class="badge-flag badge-reserved">Reserved</span>` : "",
@@ -2043,10 +2035,7 @@ function ideaPanelHtml(trip) {
 
         <section class="pf-section"><h4>What &amp; where</h4>
           <div class="pf"><span>Category</span><div class="cat-pick">${catChips}</div></div>
-          <div class="pf-row">
-            <label class="pf">Region<input type="text" placeholder="e.g. Isle of Skye" value="${escapeHtml(idea.region)}" ${f("region")} /></label>
-            <label class="pf">Style<select data-field="style" onchange="panelCommit(this)">${ideaStyleOptionsHtml(idea.style)}</select></label>
-          </div>
+          <label class="pf">Region<input type="text" placeholder="e.g. Isle of Skye" value="${escapeHtml(idea.region)}" ${f("region")} /></label>
           <label class="pf">Address or meeting point
             <input type="text" placeholder="Where you physically go: the pier, not the island" value="${escapeHtml(idea.location.placeName)}"
                    data-field="placeName" onchange="panelCommit(this)" />
@@ -2427,19 +2416,8 @@ function activityTypeOptionsHtml(selectedValue) {
   ).join("");
 }
 
-function ideaStyleOptionsHtml(selectedValue) {
-  return IDEA_STYLES.map(
-    (s) => `<option value="${s.value}" ${s.value === selectedValue ? "selected" : ""}>${escapeHtml(s.label)}</option>`
-  ).join("");
-}
-
 function activityTypeLabel(value) {
   const match = ACTIVITY_TYPES.find((t) => t.value === value);
-  return match ? match.label : value;
-}
-
-function ideaStyleLabel(value) {
-  const match = IDEA_STYLES.find((s) => s.value === value);
   return match ? match.label : value;
 }
 
@@ -2667,7 +2645,6 @@ function mapPlottedCardsHtml(plotted) {
       </div>
       <div class="maplist-card-pills">
         <span class="pill pill-activity">${activityTypeIconHtml(idea.activityType)}${escapeHtml(activityTypeLabel(idea.activityType))}</span>
-        <span class="pill pill-style">${escapeHtml(ideaStyleLabel(idea.style))}</span>
         ${idea.urgent ? `<span class="badge-flag badge-urgent">Urgent</span>` : ""}
         ${idea.reservationNeeded && !idea.reserved ? `<span class="badge-flag badge-reservation-needed">Needs reservation</span>` : ""}
         ${idea.reservationNeeded && idea.reserved ? `<span class="badge-flag badge-reserved">Reserved</span>` : ""}
@@ -2698,7 +2675,6 @@ function mapDemoPlottedCardsHtml(demoPlotted) {
       </div>
       <div class="maplist-card-pills">
         <span class="pill pill-activity">${activityTypeIconHtml(idea.activityType)}${escapeHtml(activityTypeLabel(idea.activityType))}</span>
-        <span class="pill pill-style">${escapeHtml(ideaStyleLabel(idea.style))}</span>
         ${idea.urgent ? `<span class="badge-flag badge-urgent">Urgent</span>` : ""}
         ${idea.reservationNeeded && !idea.reserved ? `<span class="badge-flag badge-reservation-needed">Needs reservation</span>` : ""}
         ${idea.reservationNeeded && idea.reserved ? `<span class="badge-flag badge-reserved">Reserved</span>` : ""}

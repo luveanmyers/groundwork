@@ -500,12 +500,6 @@ button.primary:active {
   border: 1px solid var(--tint);
 }
 
-.pill-style {
-  background: rgba(154, 91, 224, 0.14);
-  color: var(--accent-2);
-  border: 1px solid rgba(154, 91, 224, 0.3);
-}
-
 /* Small read-only status badges shown on the card's second line
    (moved off the title row in LUV-46) - urgent, needs-reservation, and reserved. Display only; the
    actual controls that CHANGE these values are the .toggle-pill /
