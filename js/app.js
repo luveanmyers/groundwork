@@ -37,7 +37,6 @@ function defaultIdeaFilters() {
   return {
     activityType: "all",
     region: "all",
-    stage: "all",
     reservation: "all",
     urgentOnly: false
   };
@@ -112,15 +111,14 @@ function isCalendarPopoverOpen() {
 // treatment as everything else in this block.
 let ideasView = "board";
 
-// --- TEMPORARY: demo pin preview (delete this whole block once Phase 2
-// wires up real geocoding + real pin positions) ---
-// Lets the pin/hover/click/scroll-sync interaction be evaluated now,
-// against fake positions, without waiting on real geocoding. Off by
-// default; never persisted; never written to idea.location - purely a
-// render-time overlay. See product-decisions.md's "Map view" section.
-let mapDemoPinsEnabled = false;
-let mapActiveIdeaId = null;
-let mapClickedIdeaId = null;
+// Map view (LUV-9). Which cards are inside the map's current view
+// (null until the map reports, meaning "show everything"), which card
+// the mouse is over, and the trip the map last drew - switching trips
+// re-fits the map. Which stages show is remembered per device instead:
+// see mapStagesFor() below.
+let mapInViewIds = null;
+let mapHoverId = null;
+let mapDrawnTripId = null;
 
 // Which top-level screen is showing: "home" (the trip gallery, which
 // replaced the separate My Trips list in the LUV-22 redesign),
@@ -1599,6 +1597,7 @@ function renderTabContent(trip) {
   if (currentTab === "itinerary" && isCalendarPopoverOpen()) positionCalendarPopover();
   if (currentTab === "itinerary") watchCalendarWeeks();
   if (currentTab === "itinerary" && isPhoneCalendar()) restorePhoneStrip();
+  if (currentTab === "ideas" && ideasView === "map") drawIdeasMap(trip);
   wireSwipeToClose();
 }
 
@@ -1661,8 +1660,9 @@ function ideasTabHtml(trip) {
 
   // Filtered once here, then handed to whichever view is showing - the
   // Board and Map views share one filtered list rather than each doing
-  // their own filtering, so a filter (including the stage filter) does
-  // the same thing no matter which view you're looking at it through.
+  // their own filtering, so a filter does the same thing no matter
+  // which view you're looking at it through. (Stage isn't a filter: the
+  // board shows stages as columns, and the map has its own stage switch.)
   const visibleIdeas = applyIdeaFilters(allIdeas);
   const boardOrMap = ideasView === "map" ? mapViewHtml(visibleIdeas) : kanbanBoardHtml(trip, visibleIdeas);
 
@@ -1714,16 +1714,6 @@ function sortColumnIdeas(columnKey, ideas) {
   return columnKey === "ideas" ? sorted.reverse() : sorted;
 }
 
-// <option> tags for the stage filter, built from the same
-// KANBAN_COLUMN_ORDER/KANBAN_COLUMN_LABELS the board itself uses, so
-// there's exactly one place ("Ideas" / "Considering" / "The
-// Itinerary" wording) to change if that ever changes.
-function stageOptionsHtml(selectedValue) {
-  return KANBAN_COLUMN_ORDER.map(
-    (key) => `<option value="${key}" ${key === selectedValue ? "selected" : ""}>${KANBAN_COLUMN_LABELS[key]}</option>`
-  ).join("");
-}
-
 /* ---- Filters popover ---- */
 // The same six filters as before, now tucked into a popover under the
 // Filters button (confirmed in round 2) instead of a bar that was
@@ -1740,11 +1730,6 @@ function ideaFilterPopoverHtml(allIdeas) {
         <select onchange="handleIdeaFilterChange('region', this.value)">
           <option value="all">All regions</option>
           ${regionOptionsHtml(allIdeas, ideaFilters.region)}
-        </select></label>
-      <label class="filter-field"><span>Stage</span>
-        <select onchange="handleIdeaFilterChange('stage', this.value)">
-          <option value="all">All stages</option>
-          ${stageOptionsHtml(ideaFilters.stage)}
         </select></label>
       <label class="filter-field"><span>Reservation</span>
         <select onchange="handleIdeaFilterChange('reservation', this.value)">
@@ -1783,7 +1768,7 @@ function isAnyIdeaFilterActive() {
 
 // How many filters are on, for the number on the Filters button.
 function activeIdeaFilterCount() {
-  return ["activityType", "region", "stage", "reservation"].filter((k) => ideaFilters[k] !== "all").length
+  return ["activityType", "region", "reservation"].filter((k) => ideaFilters[k] !== "all").length
     + (ideaFilters.urgentOnly ? 1 : 0);
 }
 
@@ -1791,7 +1776,6 @@ function applyIdeaFilters(ideas) {
   return ideas.filter((idea) => {
     if (ideaFilters.activityType !== "all" && idea.activityType !== ideaFilters.activityType) return false;
     if (ideaFilters.region !== "all" && idea.region !== ideaFilters.region) return false;
-    if (ideaFilters.stage !== "all" && columnKeyForIdea(idea) !== ideaFilters.stage) return false;
     if (ideaFilters.reservation === "not_needed" && idea.reservationNeeded) return false;
     if (ideaFilters.reservation === "needs_reservation" && !(idea.reservationNeeded && !idea.reserved)) return false;
     if (ideaFilters.reservation === "reserved" && !(idea.reservationNeeded && idea.reserved)) return false;
@@ -2088,7 +2072,10 @@ function dateRangeNoteHtml(trip, values) {
 // One card on the board. Clicking it opens the side panel; pressing and
 // moving it drags it (see the drag section below). Everything you can
 // change lives in the panel, so the card itself only shows.
-function kanbanCardHtml(trip, idea, columnKey) {
+// On the map's list (options.onMap) a card opens on click and can't be
+// dragged, since there are no columns to drop it in; it can also carry
+// one extra line (the "Approximate" tag).
+function kanbanCardHtml(trip, idea, columnKey, options = {}) {
   const needsReservationFlag = idea.reservationNeeded && !idea.reserved;
   const isReserved = idea.reservationNeeded && idea.reserved;
   const logistics = cardLogisticsLine(idea);
@@ -2112,7 +2099,7 @@ function kanbanCardHtml(trip, idea, columnKey) {
   return `
     <div class="${classes}" data-idea-id="${idea.id}" data-column="${columnKey}" tabindex="0" role="button"
          aria-label="${escapeHtml(idea.title || "Untitled idea")}. Open details."
-         onpointerdown="ideaPointerDown(event)" onkeydown="ideaCardKey(event, '${idea.id}')">
+         ${options.onMap ? `onclick="openIdeaPanel('${idea.id}')"` : `onpointerdown="ideaPointerDown(event)"`} onkeydown="ideaCardKey(event, '${idea.id}')">
       <div class="idea-card-top">
         ${categoryTileHtml(idea.activityType)}
         <div class="idea-card-text">
@@ -2121,6 +2108,7 @@ function kanbanCardHtml(trip, idea, columnKey) {
         </div>
       </div>
       ${address}
+      ${options.extraHtml || ""}
       ${badges ? `<div class="idea-card-badges">${badges}</div>` : ""}
       ${sparse ? `<div class="idea-card-hint">Just a title for now · ${window.matchMedia("(hover: none)").matches ? "tap" : "click"} to add details</div>` : ""}
     </div>
@@ -2694,254 +2682,224 @@ function handleToggleReserved(tripId, ideaId, currentlyReserved) {
 }
 
 /* ------------------------------- Map view -------------------------------- */
-// The "Map" half of the Board/Map toggle above. Reviewed first as a
-// mockup (mockup/map-table-mockup.html) - see product-decisions.md's
-// "Map view" section for the full review history and what was decided
-// at each step.
+// The "Map" half of the Board/Map toggle (LUV-9). Reviewed in
+// mockup/map-view-mockup.html; the decisions and their reasons are in
+// the Product Decisions Log, "Map view".
 //
-// Deliberately built strictly from real data: an idea only counts as
-// really "plotted" once geocode() has actually succeeded for it. Real
-// geocoding (Nominatim, in js/geocode.js) landed in LUV-8, so ideas
-// now move from "Not shown on map" to the plotted list as their
-// lookups finish. Real pins on a real map (Leaflet, renderMap()) are
-// still to come in LUV-9.
+// Two halves:
+//   - the list on the left, built here like the rest of the app;
+//   - the Google map on the right, drawn by js/map.js. This file never
+//     talks to Google: it hands map.js plain pins and journeys, and
+//     map.js calls back when you hover, click or move the map.
 //
-// The pin rendering + hover/click sync with the list (the interaction
-// from the Zillow reference this feature is modeled on) WAS originally
-// deferred entirely, on the theory that there was nothing real to sync
-// with yet. On review, the call was made to build that interaction now
-// against deliberately fake positions (the "demo pins" toggle below),
-// specifically so the feel of it can be evaluated before real
-// geocoding exists - not to fake real results. See the
-// mapDemoPinsEnabled block above and everything marked TEMPORARY below.
-function mapViewHtml(visibleIdeas) {
-  const realPlotted = visibleIdeas.filter((idea) => idea.location.geocodeStatus === "success");
-  const notYetLocated = visibleIdeas.filter((idea) => idea.location.geocodeStatus !== "success");
+// The list follows the map: pan or zoom and the list narrows to what's
+// in view, with a "Show all" to zoom back out to everything.
 
-  // TEMPORARY: when the demo toggle is on, every not-yet-located idea
-  // gets a fake position and moves into the interactive demo-pin
-  // rendering instead of the plain "not shown on map" list. Delete
-  // this branching (and go back to always using notYetLocated as
-  // "unplotted") once Phase 2 makes real positions available.
-  const demoPlotted = mapDemoPinsEnabled
-    ? notYetLocated.map((idea) => ({ idea, ...fakeDemoPosition(idea.id) }))
-    : [];
-  const unplotted = mapDemoPinsEnabled ? [] : notYetLocated;
+const MAP_SECTION_ORDER = ["itinerary", "plan", "ideas"]; // Decided first: it's what you're actually doing
 
-  const emptyNote = realPlotted.length === 0
-    ? `No ideas have a confirmed location yet. Toggle "Preview with demo positions" below to try the pin interaction with placeholder positions.`
-    : `${realPlotted.length} idea(s) have a confirmed location, but real pin rendering isn't wired up yet - that lands with the Leaflet/Nominatim work.`;
-
-  return `
-    <div class="map-view-controls">
-      <label class="demo-pins-toggle">
-        <input type="checkbox" ${mapDemoPinsEnabled ? "checked" : ""} onchange="toggleMapDemoPins()" />
-        Preview with demo positions
-      </label>
-      ${mapDemoPinsEnabled
-        ? `<span class="demo-pins-banner">Demo positions - not real locations. Temporary, for evaluating the pin interaction only; removed once real geocoding lands.</span>`
-        : ""}
-    </div>
-    <div class="map-view">
-      <div class="map-list-pane" id="map-list-pane">
-        ${mapPlottedCardsHtml(realPlotted)}
-        ${mapDemoPlottedCardsHtml(demoPlotted)}
-        ${mapUnplottedHtml(unplotted)}
-      </div>
-      <div class="map-pane">
-        <div class="map-legend">
-          ${KANBAN_COLUMN_ORDER.map((key) => `
-            <div class="map-legend-row">
-              <span class="map-legend-dot" style="background:var(--stage-${key});"></span> ${KANBAN_COLUMN_LABELS[key]}
-            </div>
-          `).join("")}
-        </div>
-        <div class="map-pins" id="map-pins">${mapPinsHtml(demoPlotted)}</div>
-        ${realPlotted.length === 0 && demoPlotted.length === 0 ? `<p class="muted small map-empty-note">${emptyNote}</p>` : ""}
-        <div class="map-caption">Real Leaflet/OpenStreetMap rendering + real pin positions go here once geocode()/renderMap() are wired up - see product-decisions.md.</div>
-      </div>
-    </div>
-  `;
+// Which stages the map shows, remembered per trip on this device.
+// An empty list means All. Kept on the device, not in the trip, because
+// it's how you like to look at the map, not part of the plan: Dave can
+// look at Ideas while you look at Decided.
+function mapStagesFor(tripId) {
+  const saved = (loadDeviceSettings().mapStages || {})[tripId];
+  return Array.isArray(saved) ? saved.filter((k) => KANBAN_COLUMN_ORDER.includes(k)) : [];
 }
 
-// TEMPORARY: deterministic fake pin position for the demo-pin preview
-// only. Hashes the idea's id to a repeatable (but arbitrary) spot
-// within the map pane, away from the very edges. Never derived from,
-// or written back to, idea.location - purely a rendering-layer
-// stand-in. Delete alongside the rest of the demo-pin block once
-// Phase 2's real geocode()/renderMap() positioning lands.
-function fakeDemoPosition(id) {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+// The confirmed rules: All is on its own; the three stages combine.
+// Clicking a stage while All is on shows just that stage; clicking more
+// adds them; turning the last one off, or turning all three on, is the
+// same as All.
+function toggleMapStage(key) {
+  const trip = getActiveTrip();
+  let stages = mapStagesFor(trip.id);
+  if (key === "all") stages = [];
+  else if (stages.includes(key)) stages = stages.filter((k) => k !== key);
+  else stages = [...stages, key];
+  if (stages.length === KANBAN_COLUMN_ORDER.length) stages = [];
+  const settings = loadDeviceSettings();
+  saveDeviceSettings({ ...settings, mapStages: { ...(settings.mapStages || {}), [trip.id]: stages } });
+  // A new selection re-fits the map to what's now showing.
+  mapInViewIds = null;
+  if (window.setoutMap) window.setoutMap.refitNextDraw();
+  renderTabContent(trip);
+}
+
+function isJourneyIdea(idea) {
+  return idea.activityType === "flight" || idea.activityType === "transport";
+}
+
+// Whether a card has something to draw. A journey needs both ends; it
+// never uses its own pin (see Hard-to-Change entry 16).
+function isIdeaOnMap(idea) {
+  if (isJourneyIdea(idea)) {
+    return !!(idea.fromLocation && idea.toLocation
+      && idea.fromLocation.geocodeStatus === "success" && idea.toLocation.geocodeStatus === "success");
   }
-  const x = 15 + (hash % 71); // 15-85
-  const y = 15 + (Math.floor(hash / 71) % 71); // 15-85
-  return { x, y };
+  return idea.location.geocodeStatus === "success";
 }
 
-// TEMPORARY: flips the demo-pin preview on/off. Clears any hover/click
-// state so switching modes never leaves a stale pin or card looking
-// "active" for an idea that's no longer plotted.
-function toggleMapDemoPins() {
-  mapDemoPinsEnabled = !mapDemoPinsEnabled;
-  mapActiveIdeaId = null;
-  mapClickedIdeaId = null;
-  renderTabContent(getActiveTrip());
+// Why a card isn't on the map, in words.
+function mapMissingReason(idea) {
+  if (isJourneyIdea(idea)) {
+    if (!idea.from || !idea.to) return "Add where it leaves from and where it goes to draw it.";
+    const ends = [idea.fromLocation, idea.toLocation];
+    return ends.some((e) => e && e.geocodeStatus === "failed")
+      ? "Couldn't find one of its stops. Check From and To."
+      : "Still looking up its stops&hellip;";
+  }
+  return idea.location.geocodeStatus === "failed"
+    ? "Couldn't find this place. Add an address to pin it."
+    : "Still looking up this place&hellip;";
 }
 
-// Hover sync: entering either a list card or a pin lights up both.
-// Leaving clears the hover UNLESS that idea is "clicked active"
-// (toggleMapClicked), which persists until something else is clicked.
-// Same pattern confirmed in the mockup review.
-function setMapActive(id) {
-  mapActiveIdeaId = id || mapClickedIdeaId;
-  document.querySelectorAll(".maplist-card.is-demo").forEach((el) => el.classList.toggle("is-active", el.dataset.id === mapActiveIdeaId));
-  document.querySelectorAll(".map-pin").forEach((el) => el.classList.toggle("is-active", el.dataset.id === mapActiveIdeaId));
-}
+// The cards this view works with: the Filters applied (visibleIdeas),
+// then the stage switch. Remembered for the list, which redraws on its
+// own when the map moves.
+let mapShownIdeas = [];
 
-function toggleMapClicked(id) {
-  mapClickedIdeaId = mapClickedIdeaId === id ? null : id;
-  setMapActive(mapClickedIdeaId);
-}
+function mapViewHtml(visibleIdeas) {
+  const trip = getActiveTrip();
+  const stages = mapStagesFor(trip.id);
+  mapShownIdeas = stages.length ? visibleIdeas.filter((idea) => stages.includes(columnKeyForIdea(idea))) : visibleIdeas;
 
-// Only scrolls the list pane if the matching card isn't already fully
-// visible, and does it smoothly - confirmed in the mockup review.
-function scrollMapListIntoViewIfNeeded(id) {
-  const pane = document.getElementById("map-list-pane");
-  if (!pane) return;
-  const el = pane.querySelector(`.maplist-card[data-id="${id}"]`);
-  if (!el) return;
-  const paneRect = pane.getBoundingClientRect();
-  const elRect = el.getBoundingClientRect();
-  const fullyVisible = elRect.top >= paneRect.top && elRect.bottom <= paneRect.bottom;
-  if (!fullyVisible) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
+  const count = (key) => visibleIdeas.filter((idea) => columnKeyForIdea(idea) === key).length;
+  const chip = (key, label, on, dot) => `
+    <button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" onclick="toggleMapStage('${key}')">
+      ${dot ? `<span class="dot" style="background:var(--stage-${key})"></span>` : ""}${label}<span class="n">${key === "all" ? visibleIdeas.length : count(key)}</span>
+    </button>`;
 
-// Pin-specific handlers (vs. the plain hover/click used by list cards)
-// - only pins need the scroll-catch-up behavior, since a list card
-// you're already hovering is by definition already visible.
-function handleMapPinHover(id) {
-  setMapActive(id);
-  scrollMapListIntoViewIfNeeded(id);
-}
-
-function handleMapPinLeave() {
-  setMapActive(null);
-}
-
-function handleMapPinClick(id) {
-  toggleMapClicked(id);
-  if (mapClickedIdeaId === id) scrollMapListIntoViewIfNeeded(id);
-}
-
-function handleMapCardHover(id) {
-  setMapActive(id);
-}
-
-function handleMapCardLeave() {
-  setMapActive(null);
-}
-
-function handleMapCardClick(id) {
-  toggleMapClicked(id);
-}
-
-// Plain read-only cards for ideas that DO have a *real* confirmed
-// location - no hover/click behavior yet, since real pin positions
-// aren't built (only the demo-pin preview has positions to sync
-// with). Just enough to see the data flowing correctly once some real
-// geocoding succeeds. See mapDemoPlottedCardsHtml() for the
-// interactive demo-pin equivalent.
-function mapPlottedCardsHtml(plotted) {
-  if (!plotted.length) return "";
-  return plotted.map((idea) => `
-    <div class="maplist-card" data-id="${idea.id}">
-      <div class="maplist-card-top">
-        <div>
-          <div class="maplist-card-title">${escapeHtml(idea.title)}</div>
-          <div class="maplist-card-region">${escapeHtml(idea.region)} &middot; ${KANBAN_COLUMN_LABELS[columnKeyForIdea(idea)]}</div>
-        </div>
-        <span class="maplist-stage-dot" style="background:var(--stage-${columnKeyForIdea(idea)});"></span>
-      </div>
-      <div class="maplist-card-pills">
-        <span class="pill pill-activity">${activityTypeIconHtml(idea.activityType)}${escapeHtml(activityTypeLabel(idea.activityType))}</span>
-        ${idea.urgent ? `<span class="badge-flag badge-urgent">Urgent</span>` : ""}
-        ${idea.reservationNeeded && !idea.reserved ? `<span class="badge-flag badge-reservation-needed">Needs reservation</span>` : ""}
-        ${idea.reservationNeeded && idea.reserved ? `<span class="badge-flag badge-reserved">Reserved</span>` : ""}
-      </div>
-    </div>
-  `).join("");
-}
-
-// TEMPORARY: interactive cards for ideas plotted with a fake demo
-// position (see mapDemoPinsEnabled / fakeDemoPosition). Structurally
-// the same as mapPlottedCardsHtml's real cards, but wired for
-// hover/click sync with a pin and visually flagged as "demo" so it's
-// never mistaken for a real result. Delete alongside the rest of the
-// demo-pin block once Phase 2 wires up real pin positions for real
-// plotted ideas too (at which point mapPlottedCardsHtml gets this
-// interactivity instead).
-function mapDemoPlottedCardsHtml(demoPlotted) {
-  if (!demoPlotted.length) return "";
-  return demoPlotted.map(({ idea }) => `
-    <div class="maplist-card is-demo ${idea.id === mapActiveIdeaId ? "is-active" : ""}" data-id="${idea.id}"
-         onmouseenter="handleMapCardHover('${idea.id}')" onmouseleave="handleMapCardLeave()" onclick="handleMapCardClick('${idea.id}')">
-      <div class="maplist-card-top">
-        <div>
-          <div class="maplist-card-title">${escapeHtml(idea.title)} <span class="demo-tag">demo</span></div>
-          <div class="maplist-card-region">${escapeHtml(idea.region)} &middot; ${KANBAN_COLUMN_LABELS[columnKeyForIdea(idea)]}</div>
-        </div>
-        <span class="maplist-stage-dot" style="background:var(--stage-${columnKeyForIdea(idea)});"></span>
-      </div>
-      <div class="maplist-card-pills">
-        <span class="pill pill-activity">${activityTypeIconHtml(idea.activityType)}${escapeHtml(activityTypeLabel(idea.activityType))}</span>
-        ${idea.urgent ? `<span class="badge-flag badge-urgent">Urgent</span>` : ""}
-        ${idea.reservationNeeded && !idea.reserved ? `<span class="badge-flag badge-reservation-needed">Needs reservation</span>` : ""}
-        ${idea.reservationNeeded && idea.reserved ? `<span class="badge-flag badge-reserved">Reserved</span>` : ""}
-      </div>
-    </div>
-  `).join("");
-}
-
-// TEMPORARY: pins for demo-positioned ideas only (see
-// mapDemoPinsEnabled). Delete alongside the rest of the demo-pin block
-// once Phase 2 wires up real pin positions.
-function mapPinsHtml(demoPlotted) {
-  if (!demoPlotted.length) return "";
-  return demoPlotted.map(({ idea, x, y }) => `
-    <div class="map-pin is-demo ${idea.id === mapActiveIdeaId ? "is-active" : ""}" data-id="${idea.id}"
-         style="left:${x}%; top:${y}%;"
-         onmouseenter="handleMapPinHover('${idea.id}')" onmouseleave="handleMapPinLeave()" onclick="handleMapPinClick('${idea.id}')">
-      <span class="map-pin-label">${escapeHtml(idea.title)}</span>
-      <span class="map-pin-dot" style="background:var(--stage-${columnKeyForIdea(idea)});"></span>
-    </div>
-  `).join("");
-}
-
-// Ideas with no confirmed location yet - either still pending (never
-// geocoded) or the lookup failed. Shown separately rather than hidden,
-// with a different message for each reason, per the mockup review.
-// (When the demo-pin toggle is on, this list is empty - those ideas
-// moved into the interactive demo section above instead.)
-function mapUnplottedHtml(unplotted) {
-  if (!unplotted.length) return "";
   return `
-    <div class="not-on-map">
-      <h4>Not shown on map (${unplotted.length})</h4>
-      ${unplotted.map((idea) => `
-        <div class="not-on-map-card">
-          <strong>${escapeHtml(idea.title)}</strong> &middot; ${escapeHtml(idea.region)}
-          <div class="not-on-map-reason ${idea.location.geocodeStatus === "failed" ? "is-failed" : ""}">
-            ${idea.location.geocodeStatus === "failed"
-              ? "Location not found - edit the idea to try a different search term."
-              : "Still looking up this location&hellip;"}
-          </div>
+    <div class="mv">
+      <div class="mv-list" id="mv-list">${mapListHtml()}</div>
+      <div class="mv-map">
+        <div class="mv-gslot" id="mv-gslot"></div>
+        <div class="mv-chips" role="group" aria-label="Show stage">
+          ${chip("all", "All", stages.length === 0, false)}
+          ${KANBAN_COLUMN_ORDER.map((key) => chip(key, KANBAN_COLUMN_LABELS[key], stages.includes(key), true)).join("")}
         </div>
-      `).join("")}
+        <button type="button" class="mv-fit" onclick="fitIdeasMapToAll()">Fit all</button>
+        ${mapShownIdeas.some(isIdeaOnMap) ? "" : `<div class="mv-empty">Add an address or region to a card and it'll appear here.</div>`}
+      </div>
     </div>
   `;
 }
+
+// The list: cards in view on the map, grouped by stage, then anything
+// that can't be drawn yet.
+function mapListHtml() {
+  const trip = getActiveTrip();
+  const onMap = mapShownIdeas.filter(isIdeaOnMap);
+  const missing = mapShownIdeas.filter((idea) => !isIdeaOnMap(idea));
+  const inView = mapInViewIds ? onMap.filter((idea) => mapInViewIds.includes(idea.id)) : onMap;
+  const narrowed = inView.length < onMap.length;
+
+  const card = (idea) => kanbanCardHtml(trip, idea, columnKeyForIdea(idea), {
+    onMap: true,
+    // Found only by its region, so the pin sits at the region's middle.
+    extraHtml: !isJourneyIdea(idea) && idea.location.precision === "region"
+      ? `<span class="mv-approx">Approximate · region only</span>` : ""
+  });
+  const sections = MAP_SECTION_ORDER.map((key) => {
+    const ideas = inView.filter((idea) => columnKeyForIdea(idea) === key);
+    if (!ideas.length) return "";
+    return `<div class="mv-sec"><h4>${KANBAN_COLUMN_LABELS[key]}<span>${ideas.length}</span></h4>${ideas.map(card).join("")}</div>`;
+  }).join("");
+
+  return `
+    ${narrowed ? `<div class="mv-follow"><span>Showing <b>${inView.length}</b> in this area</span><button type="button" onclick="fitIdeasMapToAll()">Show all ${onMap.length}</button></div>` : ""}
+    ${sections}
+    ${narrowed && !inView.length ? `<p class="mv-nothing">Nothing in this part of the map.</p>` : ""}
+    ${!mapShownIdeas.length ? `<p class="mv-nothing">No cards in ${mapStagesFor(trip.id).length ? "these stages" : "this trip"} yet.</p>` : ""}
+    ${missing.length ? `
+      <div class="mv-sec mv-missing"><h4>Not on the map<span>${missing.length}</span></h4>
+        ${missing.map((idea) => `${card(idea)}<p class="mv-hint">${mapMissingReason(idea)}</p>`).join("")}
+      </div>` : ""}
+  `;
+}
+
+function renderMapList() {
+  const list = document.getElementById("mv-list");
+  if (list) list.innerHTML = mapListHtml();
+  markMapHover();
+}
+
+// Hands the cards to map.js as pins and journeys.
+async function drawIdeasMap(trip) {
+  const slot = document.getElementById("mv-gslot");
+  if (!slot || !window.setoutMap) return;
+  if (mapDrawnTripId !== trip.id) {
+    mapDrawnTripId = trip.id;
+    mapInViewIds = null;
+    window.setoutMap.refitNextDraw();
+  }
+  const onMap = mapShownIdeas.filter(isIdeaOnMap);
+  const pins = onMap.filter((idea) => !isJourneyIdea(idea)).map((idea) => ({
+    id: idea.id,
+    lat: idea.location.lat,
+    lng: idea.location.lng,
+    rough: idea.location.precision === "region",
+    title: escapeHtml(idea.title || "Untitled idea"),
+    titleText: idea.title || "Untitled idea",
+    html: categoryTileHtml(idea.activityType)
+  }));
+  const routes = onMap.filter(isJourneyIdea).map((idea) => ({
+    id: idea.id,
+    kind: idea.activityType,
+    from: { lat: idea.fromLocation.lat, lng: idea.fromLocation.lng },
+    to: { lat: idea.toLocation.lat, lng: idea.toLocation.lng },
+    fromLabel: escapeHtml(idea.from),
+    toLabel: escapeHtml(idea.to),
+    title: escapeHtml(idea.title || `${idea.from} → ${idea.to}`),
+    titleText: idea.title || "",
+    html: boardIconSvg(idea.activityType === "flight" ? "i-plane" : "i-train")
+  }));
+  // With nothing to draw, the map centres on the trip's destination.
+  const fallback = onMap.length || !window.setoutGeocode ? null : await window.setoutGeocode.findCentre(trip);
+  if (!slot.isConnected) return;
+  window.setoutMap.render(slot, { pins, routes, fallback }, {
+    onClick: (id) => openIdeaPanel(id),
+    onHover: (id) => { mapHoverId = id; markMapHover(id); },
+    onView: (ids, allInView) => {
+      const next = allInView ? null : ids;
+      if (JSON.stringify(next) === JSON.stringify(mapInViewIds)) return;
+      mapInViewIds = next;
+      renderMapList();
+    }
+  });
+}
+
+function fitIdeasMapToAll() {
+  if (window.setoutMap) window.setoutMap.fit();
+}
+
+// Hovering a card lights up its pin; hovering a pin lights up its card
+// (and scrolls the list to it if it's out of sight).
+function markMapHover(scrollToId) {
+  document.querySelectorAll("#mv-list .idea-card").forEach((el) => el.classList.toggle("is-hover", el.dataset.ideaId === mapHoverId));
+  if (!scrollToId) return;
+  const list = document.getElementById("mv-list");
+  const el = list && list.querySelector(`.idea-card[data-idea-id="${scrollToId}"]`);
+  if (!el) return;
+  const a = list.getBoundingClientRect();
+  const b = el.getBoundingClientRect();
+  if (b.top < a.top || b.bottom > a.bottom) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+document.addEventListener("mouseover", (event) => {
+  const card = event.target.closest && event.target.closest("#mv-list .idea-card");
+  const id = card ? card.dataset.ideaId : null;
+  if (id === mapHoverId) return;
+  if (!card && !event.target.closest?.("#mv-list")) return;
+  mapHoverId = id;
+  markMapHover();
+  if (window.setoutMap) window.setoutMap.highlight(id);
+});
+
+// The map came back online: draw it.
+window.addEventListener("online", () => {
+  if (currentScreen === "trip" && currentTab === "ideas" && ideasView === "map") renderTabContent(getActiveTrip());
+});
 
 /* ---------------------------- Itinerary tab ---------------------------- */
 // Building-view calendar (LUV-6). Phase 3, Step 3: drag-and-drop
