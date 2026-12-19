@@ -1050,7 +1050,21 @@ body.is-dragging-card, body.is-dragging-card * { cursor: grabbing !important; }
 .mv-chips button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(60,20,70,.15); }
 .mv-chips button.on .dot { opacity: 1; }
 .mv-chips button.on .n { color: var(--ink-soft); }
-.mv-fit { position: absolute; top: 14px; right: 60px; z-index: 2; border: 0; background: #fff; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: .8rem; font-weight: 650; box-shadow: var(--shadow-card); cursor: pointer; }
+.mv-fit { position: absolute; top: 14px; right: 62px; z-index: 2; border: 0; background: #fff; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: .8rem; font-weight: 650; box-shadow: var(--shadow-card); cursor: pointer; }
+
+/* Full screen: the map grows over the sidebar, header and list. The
+   card side panel (z-index 40) still opens on top of it. */
+.mv-expand { position: absolute; top: 14px; right: 14px; z-index: 2; height: 36px; min-width: 38px; padding: 0 10px; border: 0; background: #fff; border-radius: 12px;
+  box-shadow: var(--shadow-card); display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink); cursor: pointer;
+  font: inherit; font-size: .8rem; font-weight: 650; }
+.mv-expand .ico { width: 18px; height: 18px; }
+body.mv-full .mv-map { position: fixed; inset: 12px; z-index: 36; animation: mv-grow .28s cubic-bezier(.2,.8,.2,1); }
+body.mv-full::before { content: ""; position: fixed; inset: 0; z-index: 35; background: rgba(26, 20, 32, .35); }
+body.mv-full .mv-fit { right: 184px; }
+@keyframes mv-grow { from { transform: scale(.96); opacity: .6; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { body.mv-full .mv-map { animation: none; } }
+/* Desktop only for now; the phone map comes in LUV-15. */
+@media (max-width: 1023px) { .mv-expand { display: none; } .mv-fit { right: 14px; } }
 
 /* A card's pin: its group tile with a little point under it. */
 .gpin { position: relative; display: grid; justify-items: center; cursor: pointer; transition: transform .2s; transform-origin: 50% 100%; }
