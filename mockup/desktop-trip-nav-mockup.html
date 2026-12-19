@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Desktop trip navigation: header tabs (A) vs sidebar (B)</title>
+<title>Desktop sidebar: replaces the bottom tabs and the menu</title>
 <link rel="stylesheet" href="../css/style.css">
 <style>
-/* ---- Mockup-only chrome: the A / B switcher (not part of the design) ---- */
+/* ---- Mockup-only chrome: the state switcher (not part of the design) ---- */
 .mk-switch { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 100;
   display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: #1d1630; box-shadow: 0 10px 30px rgba(0,0,0,.25);
   font: 600 13px/1 Inter, system-ui, sans-serif; }
@@ -11,45 +11,63 @@
 .mk-switch button.on { background: #fff; color: #1d1630; }
 .mk-switch .lbl { color: #8f84ad; padding: 9px 8px 9px 12px; }
 
-/* Hide both new navs unless their option is on */
-.mk-a, .mk-b { display: none; }
+/* ===== Today: sidebar hidden ===== */
+body.now .sb { display: none; }
 
-/* ===== Option A: tabs in the header (desktop) ===== */
-body.opt-a .tab-bar { display: none; }
-body.opt-a .mk-a { display: flex; gap: 4px; position: absolute; left: 50%; top: 22px; transform: translateX(-50%); padding: 4px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-card); }
-.mk-a-btn { border: 0; background: none; font: inherit; font-size: .9rem; font-weight: 600; color: var(--ink-soft);
-  padding: 8px 16px; border-radius: var(--radius-pill); cursor: pointer; }
-.mk-a-btn:hover { color: var(--ink); }
-.mk-a-btn.on { color: var(--on-accent, #fff); background: var(--brand-grad); box-shadow: var(--btn-shadow); }
+/* ===== New: the sidebar replaces the bottom bar and the hamburger (desktop only) ===== */
+body:not(.now) .tab-bar,
+body:not(.now) .app-header .icon-btn[aria-label="Menu"],
+body:not(.now) .app-header .brand-lockup { display: none; }
+body:not(.now) #app { padding-left: var(--sb-w); transition: padding-left .2s ease; }
+body { --sb-w: 232px; }
+body.collapsed { --sb-w: 68px; }
 
-/* ===== Option B: left sidebar (desktop) ===== */
-body.opt-b .tab-bar { display: none; }
-body.opt-b #app { padding-left: 220px; }
-body.opt-b .app-header .brand-lockup { display: none; }
-body.opt-b .mk-b { display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0; width: 220px; z-index: 6;
-  padding: 22px 14px; background: color-mix(in srgb, var(--surface) 72%, transparent);
-  border-right: 1px solid var(--border); backdrop-filter: blur(12px); }
-.mk-b-logo { padding: 2px 10px 22px; line-height: 0; }
-.mk-b-logo svg { height: 22px; width: auto; }
-.mk-b-trip { padding: 0 10px 12px; font-weight: 700; font-size: .95rem; color: var(--ink); }
-.mk-b-eyebrow { display: block; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint, #9a8fa6); margin-bottom: 3px; }
-.mk-b nav { display: flex; flex-direction: column; gap: 2px; }
-.mk-b-btn { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: none; font: inherit;
-  font-size: .92rem; font-weight: 600; color: var(--ink-soft); padding: 10px 12px; border-radius: 12px; cursor: pointer; text-align: left; }
-.mk-b-btn:hover { background: var(--tint-soft); color: var(--ink); }
-.mk-b-btn.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
-.mk-b-btn.on .ico { color: var(--accent); }
-.mk-b-foot { margin-top: auto; border-top: 1px solid var(--border); padding-top: 10px; }
+.sb { position: fixed; top: 0; left: 0; bottom: 0; width: var(--sb-w); z-index: 6; overflow: hidden auto;
+  display: flex; flex-direction: column; gap: 14px; padding: 18px 12px 14px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent); backdrop-filter: blur(12px);
+  border-right: 1px solid var(--border); transition: width .2s ease; }
+.sb-top { display: flex; align-items: center; justify-content: space-between; min-height: 34px; padding: 0 0 4px 10px; }
+.sb-logo { line-height: 0; }
+.sb-logo svg { height: 22px; width: auto; }
+.sb-toggle, .sb-expand { border: 0; background: none; color: var(--ink-soft); width: 34px; height: 34px; border-radius: 10px;
+  display: grid; place-items: center; cursor: pointer; flex: none; }
+.sb-toggle:hover, .sb-expand:hover { background: var(--tint-soft); color: var(--ink); }
+.sb-expand { display: none; }
+.sb-group { display: flex; flex-direction: column; gap: 2px; }
+.sb-eyebrow { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--ink-faint, #9a8fa6); padding: 0 12px 4px; white-space: nowrap; }
+.sb-item { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: none; font: inherit;
+  font-size: .9rem; font-weight: 600; color: var(--ink-soft); padding: 9px 12px; border-radius: 12px; cursor: pointer;
+  text-align: left; white-space: nowrap; }
+.sb-item:hover { background: var(--tint-soft); color: var(--ink); }
+.sb-item.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
+.sb-item.soon { color: var(--ink-faint, #9a8fa6); cursor: default; }
+.sb-item.soon:hover { background: none; }
+.sb-soon { margin-left: auto; font-style: normal; font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  padding: 3px 7px; border-radius: 999px; background: var(--tint-soft); color: var(--accent); }
+.sb-account { margin-top: auto; display: flex; align-items: center; gap: 10px; border: 0; border-top: 1px solid var(--border);
+  background: none; font: inherit; text-align: left; padding: 14px 8px 2px; cursor: pointer; color: var(--ink); white-space: nowrap; }
+.sb-avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; font-size: .85rem; color: #fff; background: var(--brand-grad); }
+.sb-acct-text { display: flex; flex-direction: column; min-width: 0; }
+.sb-acct-text b { font-size: .85rem; }
+.sb-acct-text small { font-size: .75rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; }
+
+/* ----- Collapsed: an icon rail. Labels hide; hovering an icon shows its name. ----- */
+body.collapsed .sb-label, body.collapsed .sb-soon, body.collapsed .sb-logo, body.collapsed .sb-toggle { display: none; }
+body.collapsed .sb-expand { display: grid; }
+body.collapsed .sb-top { padding: 0; justify-content: center; }
+body.collapsed .sb-eyebrow { visibility: hidden; height: 1px; padding: 0; margin: 6px 10px; border-top: 1px solid var(--border); }
+body.collapsed .sb-item { justify-content: center; padding: 10px 0; }
+body.collapsed .sb-account { justify-content: center; padding: 14px 0 2px; }
 </style></head>
-<body class="opt-a">
-<!-- Static mockup, LUV ticket pending. Markup is the real app's Ideas board, rendered by
-     app.js with sample Scotland cards, then frozen. Only the .mk-* parts are new. -->
+<body class="">
+<!-- Static mockup. Markup is the real app's Ideas board, rendered by app.js with sample
+     Scotland cards, then frozen. Only the .sb-* sidebar and the switcher are new. -->
 
   <!-- Everything on screen is generated into this single div by app.js.
        See app.js's render() function for how that works. -->
-  <aside class="mk-b"><div class="mk-b-logo"><svg aria-hidden="true" focusable="false" viewBox="-40 -736 5243 872"><path fill="#1A1420" d="M331 14Q267 14 215 2Q163 -10 125 -34Q87 -59 65 -97Q43 -135 39 -185L180 -232Q183 -190 204 -162Q225 -134 260 -120Q296 -107 340 -107Q382 -107 410 -118Q439 -128 454 -144Q468 -161 468 -180Q468 -202 449 -216Q430 -231 397 -242Q364 -252 320 -262Q270 -274 222 -288Q174 -302 135 -324Q96 -347 74 -382Q51 -418 51 -472Q51 -533 82 -578Q113 -623 173 -648Q233 -674 321 -674Q408 -674 469 -649Q530 -624 563 -580Q596 -535 599 -476L455 -435Q455 -464 446 -486Q436 -508 419 -522Q402 -537 377 -544Q352 -552 320 -552Q282 -552 256 -543Q229 -534 216 -520Q203 -505 203 -486Q203 -462 224 -446Q244 -431 280 -420Q315 -410 358 -400Q401 -391 447 -378Q493 -364 533 -342Q573 -320 598 -282Q622 -245 622 -188Q622 -127 590 -82Q557 -36 492 -11Q427 14 331 14ZM951 14Q885 14 833 -4Q781 -21 744 -55Q708 -89 689 -139Q670 -189 670 -254Q670 -317 688 -370Q707 -423 742 -462Q776 -500 826 -521Q877 -542 940 -542Q1004 -542 1052 -522Q1101 -501 1132 -461Q1164 -421 1179 -364Q1194 -306 1189 -232L825 -229Q830 -168 860 -138Q895 -101 950 -101Q977 -101 995 -108Q1013 -116 1024 -128Q1036 -139 1042 -153Q1049 -167 1053 -180L1193 -150Q1185 -113 1168 -83Q1150 -53 1120 -31Q1091 -9 1050 2Q1008 14 951 14ZM829 -313 1042 -315Q1042 -340 1034 -359Q1021 -390 996 -404Q971 -419 942 -419Q907 -419 880 -400Q854 -381 839 -345Q833 -331 829 -313ZM1473 13Q1380 13 1336 -36Q1292 -86 1292 -195V-402H1217L1220 -527H1274Q1306 -528 1322 -537Q1339 -546 1343 -571L1356 -645H1447V-528H1574V-397H1447V-202Q1447 -168 1464 -152Q1480 -136 1514 -136Q1533 -136 1550 -140Q1567 -144 1578 -151V-2Q1546 8 1520 10Q1493 13 1473 13Z"></path><rect x="1767" y="-474" width="291" height="291" rx="79" fill="#20296A" transform="rotate(-18 1913 -316)"></rect><circle cx="2270" cy="-215" r="53" fill="#5c3e97"></circle><circle cx="2481" cy="-330" r="69" fill="#944f8b"></circle><circle cx="2732" cy="-417" r="85" fill="#cc6080"></circle><circle cx="3089" cy="-359" r="145" fill="none" stroke="#e8687a" stroke-width="69"></circle><path fill="#1A1420" d="M3798 14Q3726 14 3668 -8Q3610 -30 3568 -73Q3527 -116 3505 -180Q3483 -243 3483 -327Q3483 -445 3524 -522Q3566 -598 3639 -636Q3712 -674 3804 -674Q3875 -674 3933 -652Q3991 -630 4032 -587Q4074 -544 4096 -480Q4119 -415 4119 -331Q4119 -244 4095 -180Q4072 -115 4029 -72Q3987 -29 3928 -8Q3869 14 3798 14ZM3803 -112Q3852 -112 3885 -136Q3919 -161 3936 -208Q3954 -254 3954 -321Q3954 -392 3936 -442Q3918 -491 3883 -516Q3849 -542 3799 -542Q3751 -542 3717 -518Q3684 -493 3666 -446Q3648 -398 3648 -329Q3648 -277 3658 -236Q3669 -196 3688 -168Q3707 -141 3736 -126Q3766 -112 3803 -112ZM4386 14Q4292 14 4244 -50Q4197 -113 4197 -243V-528H4359V-264Q4359 -190 4381 -154Q4403 -117 4448 -117Q4475 -117 4494 -130Q4514 -144 4527 -168Q4541 -193 4547 -225Q4554 -257 4554 -295V-528H4715V0H4587L4584 -163H4564Q4549 -101 4526 -62Q4504 -22 4470 -4Q4436 14 4386 14ZM5025 13Q4932 13 4888 -36Q4844 -86 4844 -195V-402H4769L4772 -527H4826Q4858 -528 4874 -537Q4891 -546 4895 -571L4908 -645H4999V-528H5126V-397H4999V-202Q4999 -168 5015 -152Q5032 -136 5066 -136Q5085 -136 5102 -140Q5119 -144 5130 -151V-2Q5098 8 5071 10Q5045 13 5025 13Z"></path></svg></div><nav aria-label="Trip sections"><button class="mk-b-btn on"><svg class="ico" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg><span>Ideas</span></button><button class="mk-b-btn"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Calendar</span></button><button class="mk-b-btn"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16"/></svg><span>Packing</span></button><button class="mk-b-btn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h11v4"/><rect x="4" y="7" width="16" height="12" rx="2"/><circle cx="16" cy="13" r="1.3"/></svg><span>Budget</span></button><button class="mk-b-btn"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Notes</span></button></nav><div class="mk-b-foot"><button class="mk-b-btn"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg><span>All trips</span></button></div></aside><div id="app">
+  <aside class="sb" aria-label="Navigation"><div class="sb-top"><div class="sb-logo"><svg aria-hidden="true" focusable="false" viewBox="-40 -736 5243 872"><path fill="#1A1420" d="M331 14Q267 14 215 2Q163 -10 125 -34Q87 -59 65 -97Q43 -135 39 -185L180 -232Q183 -190 204 -162Q225 -134 260 -120Q296 -107 340 -107Q382 -107 410 -118Q439 -128 454 -144Q468 -161 468 -180Q468 -202 449 -216Q430 -231 397 -242Q364 -252 320 -262Q270 -274 222 -288Q174 -302 135 -324Q96 -347 74 -382Q51 -418 51 -472Q51 -533 82 -578Q113 -623 173 -648Q233 -674 321 -674Q408 -674 469 -649Q530 -624 563 -580Q596 -535 599 -476L455 -435Q455 -464 446 -486Q436 -508 419 -522Q402 -537 377 -544Q352 -552 320 -552Q282 -552 256 -543Q229 -534 216 -520Q203 -505 203 -486Q203 -462 224 -446Q244 -431 280 -420Q315 -410 358 -400Q401 -391 447 -378Q493 -364 533 -342Q573 -320 598 -282Q622 -245 622 -188Q622 -127 590 -82Q557 -36 492 -11Q427 14 331 14ZM951 14Q885 14 833 -4Q781 -21 744 -55Q708 -89 689 -139Q670 -189 670 -254Q670 -317 688 -370Q707 -423 742 -462Q776 -500 826 -521Q877 -542 940 -542Q1004 -542 1052 -522Q1101 -501 1132 -461Q1164 -421 1179 -364Q1194 -306 1189 -232L825 -229Q830 -168 860 -138Q895 -101 950 -101Q977 -101 995 -108Q1013 -116 1024 -128Q1036 -139 1042 -153Q1049 -167 1053 -180L1193 -150Q1185 -113 1168 -83Q1150 -53 1120 -31Q1091 -9 1050 2Q1008 14 951 14ZM829 -313 1042 -315Q1042 -340 1034 -359Q1021 -390 996 -404Q971 -419 942 -419Q907 -419 880 -400Q854 -381 839 -345Q833 -331 829 -313ZM1473 13Q1380 13 1336 -36Q1292 -86 1292 -195V-402H1217L1220 -527H1274Q1306 -528 1322 -537Q1339 -546 1343 -571L1356 -645H1447V-528H1574V-397H1447V-202Q1447 -168 1464 -152Q1480 -136 1514 -136Q1533 -136 1550 -140Q1567 -144 1578 -151V-2Q1546 8 1520 10Q1493 13 1473 13Z"></path><rect x="1767" y="-474" width="291" height="291" rx="79" fill="#20296A" transform="rotate(-18 1913 -316)"></rect><circle cx="2270" cy="-215" r="53" fill="#5c3e97"></circle><circle cx="2481" cy="-330" r="69" fill="#944f8b"></circle><circle cx="2732" cy="-417" r="85" fill="#cc6080"></circle><circle cx="3089" cy="-359" r="145" fill="none" stroke="#e8687a" stroke-width="69"></circle><path fill="#1A1420" d="M3798 14Q3726 14 3668 -8Q3610 -30 3568 -73Q3527 -116 3505 -180Q3483 -243 3483 -327Q3483 -445 3524 -522Q3566 -598 3639 -636Q3712 -674 3804 -674Q3875 -674 3933 -652Q3991 -630 4032 -587Q4074 -544 4096 -480Q4119 -415 4119 -331Q4119 -244 4095 -180Q4072 -115 4029 -72Q3987 -29 3928 -8Q3869 14 3798 14ZM3803 -112Q3852 -112 3885 -136Q3919 -161 3936 -208Q3954 -254 3954 -321Q3954 -392 3936 -442Q3918 -491 3883 -516Q3849 -542 3799 -542Q3751 -542 3717 -518Q3684 -493 3666 -446Q3648 -398 3648 -329Q3648 -277 3658 -236Q3669 -196 3688 -168Q3707 -141 3736 -126Q3766 -112 3803 -112ZM4386 14Q4292 14 4244 -50Q4197 -113 4197 -243V-528H4359V-264Q4359 -190 4381 -154Q4403 -117 4448 -117Q4475 -117 4494 -130Q4514 -144 4527 -168Q4541 -193 4547 -225Q4554 -257 4554 -295V-528H4715V0H4587L4584 -163H4564Q4549 -101 4526 -62Q4504 -22 4470 -4Q4436 14 4386 14ZM5025 13Q4932 13 4888 -36Q4844 -86 4844 -195V-402H4769L4772 -527H4826Q4858 -528 4874 -537Q4891 -546 4895 -571L4908 -645H4999V-528H5126V-397H4999V-202Q4999 -168 5015 -152Q5032 -136 5066 -136Q5085 -136 5102 -140Q5119 -144 5130 -151V-2Q5098 8 5071 10Q5045 13 5025 13Z"></path></svg></div><button class="sb-toggle" title="Collapse sidebar" aria-label="Collapse sidebar"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M15 10l-2 2 2 2"/></svg></button><button class="sb-expand" title="Expand sidebar" aria-label="Expand sidebar"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M13 10l2 2-2 2"/></svg></button></div><div class="sb-group"><div class="sb-eyebrow">Scotland</div><button class="sb-item on" title="Ideas"><svg class="ico" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg><span class="sb-label">Ideas</span></button><button class="sb-item" title="Calendar"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span class="sb-label">Calendar</span></button><button class="sb-item" title="Packing"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16"/></svg><span class="sb-label">Packing</span></button><button class="sb-item" title="Budget"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h11v4"/><rect x="4" y="7" width="16" height="12" rx="2"/><circle cx="16" cy="13" r="1.3"/></svg><span class="sb-label">Budget</span></button><button class="sb-item" title="Notes"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span class="sb-label">Notes</span></button></div><div class="sb-group"><div class="sb-eyebrow">Your trips</div><button class="sb-item" title="All trips"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="7" y1="14" x2="12" y2="14"/></svg><span class="sb-label">All trips</span></button><button class="sb-item" title="Past trips"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span class="sb-label">Past trips</span></button><button class="sb-item" title="New trip"><svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span class="sb-label">New trip</span></button></div><div class="sb-group"><div class="sb-eyebrow">Coming soon</div><button class="sb-item soon" title="Ask an expert"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span class="sb-label">Ask an expert</span><em class=sb-soon>Soon</em></button><button class="sb-item soon" title="Travel stats"><svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="19" x2="4" y2="10"/><line x1="12" y1="19" x2="12" y2="4"/><line x1="20" y1="19" x2="20" y2="14"/></svg><span class="sb-label">Travel stats</span><em class=sb-soon>Soon</em></button><button class="sb-item soon" title="Tips &amp; articles"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2z"/><path d="M20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 0 2-2z"/></svg><span class="sb-label">Tips &amp; articles</span><em class=sb-soon>Soon</em></button></div><button class="sb-account" title="Sync and account"><span class="sb-avatar">L</span><span class="sb-label sb-acct-text"><b>Luvean</b><small>luvean@gmail.com</small></span></button></aside><div id="app">
     <header class="app-header">
       
     <div class="header-left">
@@ -64,7 +82,7 @@ body.opt-b .mk-b { display: flex; flex-direction: column; position: fixed; top: 
       </div>
     </div>
     
-    <nav class="mk-a" aria-label="Trip sections"><button class="mk-a-btn on">Ideas</button><button class="mk-a-btn">Calendar</button><button class="mk-a-btn">Packing</button><button class="mk-a-btn">Budget</button><button class="mk-a-btn">Notes</button></nav><button class="icon-btn" aria-label="Menu">
+    <button class="icon-btn" aria-label="Menu">
       <svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
       
     </button>
@@ -308,16 +326,15 @@ body.opt-b .mk-b { display: flex; flex-direction: column; position: fixed; top: 
 
 
 
-<div class="mk-switch" role="tablist"><span class="lbl">Desktop nav</span>
-  <button data-o="opt-now">Today</button><button data-o="opt-a" class="on">A · Header tabs</button><button data-o="opt-b">B · Sidebar</button></div>
+<div class="mk-switch"><span class="lbl">Desktop</span>
+  <button data-o="now">Today</button><button data-o="" class="on">Sidebar open</button><button data-o="collapsed">Sidebar collapsed</button></div>
 <script>
-document.querySelectorAll('.mk-switch button').forEach(b => b.addEventListener('click', () => {
-  document.body.className = b.dataset.o;
-  document.querySelectorAll('.mk-switch button').forEach(x => x.classList.toggle('on', x === b));
-}));
-document.querySelectorAll('.mk-a-btn, .mk-b nav .mk-b-btn').forEach(b => b.addEventListener('click', () => {
-  const group = b.parentElement.querySelectorAll(b.className.includes('mk-a') ? '.mk-a-btn' : '.mk-b-btn');
-  group.forEach(x => x.classList.toggle('on', x === b));
-}));
+const sw = document.querySelectorAll('.mk-switch button');
+function setState(o) { document.body.className = o; sw.forEach(x => x.classList.toggle('on', x.dataset.o === o)); }
+sw.forEach(b => b.addEventListener('click', () => setState(b.dataset.o)));
+document.querySelector('.sb-toggle').addEventListener('click', () => setState('collapsed'));
+document.querySelector('.sb-expand').addEventListener('click', () => setState(''));
+document.querySelectorAll('.sb-group:first-of-type .sb-item').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.sb-item').forEach(x => x.classList.toggle('on', x === b)); }));
 </script>
 </body></html>
