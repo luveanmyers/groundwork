@@ -3274,7 +3274,8 @@ button.cal-gap-flag {
    and the hamburger menu. Below that width it's hidden and nothing else
    changes, so phones keep the bottom bar and the menu. Confirmed in
    mockup/desktop-trip-nav-mockup.html. The body gets .has-sidebar only
-   when someone is signed in (see renderSidebar() in app.js). */
+   when someone is signed in and isn't on Home (see renderSidebar() in
+   app.js). */
 
 .home-head-acts { display: flex; align-items: center; gap: 10px; }
 .home-pastlink {
@@ -3295,11 +3296,6 @@ button.cal-gap-flag {
   body.has-sidebar .tab-bar,
   body.has-sidebar .app-header .menu-btn,
   body.has-sidebar .app-header .header-left > .brand-lockup { display: none; }
-  /* Home: the sidebar already shows the logo and who's signed in, so
-     Home's header keeps only the sync status (still always visible). */
-  body.has-sidebar .app-header h1.brand-lockup,
-  body.has-sidebar .account-btn .account-email { display: none; }
-  body.has-sidebar .app-header:has(h1.brand-lockup) { justify-content: flex-end; padding-top: 14px; padding-bottom: 0; }
 
   .sb {
     position: fixed; top: 0; left: 0; bottom: 0; width: var(--sb-w); z-index: 8;

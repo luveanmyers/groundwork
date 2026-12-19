@@ -174,18 +174,15 @@ function appRoot() {
 // exists - it's always reachable, and its hero banner is what shows/
 // hides depending on trip state (see renderHomeScreen below).
 function render() {
-  // The desktop sidebar sits outside #app, so it's redrawn here on every
-  // render. It hides itself until someone is signed in and trips have
-  // loaded (same gates as the screens below).
-  renderSidebar();
-
   // Nothing in the app shows until someone is signed in on this device.
   if (authState === "checking") {
     appRoot().innerHTML = "";
+    renderSidebar();
     return;
   }
   if (authState === "signedOut") {
     renderSignInScreen();
+    renderSidebar();
     return;
   }
   // Signed in, but trips haven't finished loading from the device's
@@ -193,6 +190,7 @@ function render() {
   // empty "no trips" Home before the real ones arrive.
   if (!isSyncReady()) {
     appRoot().innerHTML = "";
+    renderSidebar();
     return;
   }
 
@@ -217,6 +215,10 @@ function render() {
   // The account panel can open from any screen, so it's added here, on
   // top of whichever one was just drawn.
   if (isAccountOpen) appRoot().insertAdjacentHTML("beforeend", accountPanelHtml());
+
+  // The desktop sidebar sits outside #app, so it's redrawn here, after
+  // the screen is chosen (a trip that vanished falls back to Home above).
+  renderSidebar();
 }
 
 /* ---------------------------- Sign-in (LUV-40) --------------------------- */
@@ -562,6 +564,8 @@ function menuButtonHtml() {
 // It holds Home, the open trip's sections and the account row. Every
 // other menu item (all trips, past trips, new trip, the coming-soon
 // features) already lives on Home, so the sidebar doesn't repeat them.
+// Home itself has no sidebar (Luvean, 2026-12-19): Home already IS the
+// navigation, so a sidebar there would only repeat it.
 
 // The account row's little menu (Settings, Sign out). Memory only.
 let isSidebarMenuOpen = false;
@@ -640,7 +644,7 @@ function sidebarHtml() {
           ${sidebarIcon(isSidebarCollapsed() ? "expand" : "collapse")}
         </button>
       </div>
-      <div class="sb-group">${sidebarItemHtml("home", "Home", currentScreen === "home", "goHome()")}</div>
+      <div class="sb-group">${sidebarItemHtml("home", "Home", false, "goHome()")}</div>
       ${tripSection}
       <div class="sb-acct-wrap">
         ${menu}
@@ -656,7 +660,7 @@ function sidebarHtml() {
 function renderSidebar() {
   const root = document.getElementById("sidebar-root");
   if (!root) return;
-  const show = authState === "signedIn" && isSyncReady();
+  const show = authState === "signedIn" && isSyncReady() && currentScreen !== "home";
   if (!show) isSidebarMenuOpen = false;
   // Body classes let the CSS make room for the sidebar (and hide the
   // tab bar and menu) only when it's really there.
