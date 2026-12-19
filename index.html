@@ -79,6 +79,11 @@
        after it. -->
   <script src="js/geocode.js"></script>
   <script src="js/app.js"></script>
+  <!-- The Ideas map (LUV-9). map.js is the only file that talks to
+       Google Maps; it loads Google's code itself, the first time the
+       Map view opens, so the rest of the app never waits for it. -->
+  <script src="js/maps-config.js"></script>
+  <script src="js/map.js"></script>
   <!-- Sign-in and sync (LUV-40, LUV-41). firebase-config.js picks the
        Firebase project (dev everywhere except the real site). auth.js is
        a module because Firebase's SDK is; it imports firebase-init.js
