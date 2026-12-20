@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SetOut - Phone Ideas board, round 2 (LUV-15)</title>
+<!--
+  LUV-15 round 2: direction A (one stage at a time), with every tap from
+  the confirmed interaction list working. On a computer it shows the phone
+  in a frame beside the numbered list; on a phone it opens full screen.
+  Uses the real style.css and icon sprite. Anything new is in the PREVIEW
+  ONLY blocks and moves into style.css when built. Nothing here is saved.
+-->
+<link rel="stylesheet" href="../css/style.css"><style>/* ---------- Phone screen (PREVIEW ONLY: new styles for LUV-15) ---------- */
+body.screen-frame { height: 100vh; overflow: hidden; background: var(--canvas); position: relative; }
+.ph-head { display: flex; align-items: center; justify-content: space-between; padding: 54px 18px 12px; }
+.ph-title { font-family: var(--font-display); font-weight: 750; font-size: 1.35rem; }
+.ph-acts { display: flex; gap: 8px; }
+.ph-ic, .ph-add { width: 40px; height: 40px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; color: var(--ink); }
+.ph-add { border: 0; background: var(--brand-grad); color: #fff; box-shadow: var(--btn-shadow); }
+.ph-seg { display: flex; gap: 4px; margin: 0 14px 12px; padding: 4px; border-radius: 16px; background: rgba(255,255,255,.6); border: 1px solid var(--border); }
+.ph-seg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 650; color: var(--ink-soft); padding: 9px 4px; border-radius: 12px; }
+.ph-seg button b { font-size: .72rem; color: var(--ink-faint); }
+.ph-seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
+.ph-seg i, .ph-sec h3 i, .ph-chips i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.ph-body { height: calc(100vh - 106px - 58px - 60px); overflow: auto; padding: 0 14px 90px; }
+body.c .ph-body { height: auto; }
+.ph-cards { display: grid; gap: 10px; }
+.ph-hint { text-align: center; font-size: .75rem; color: var(--ink-faint); margin: 14px 0; }
+.ph-sec { margin-bottom: 14px; }
+.ph-sec h3 { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; font-size: .95rem; }
+.ph-sec h3 .n { font-size: .75rem; color: var(--ink-soft); font-weight: 600; }
+.ph-sec h3 .ico { margin-left: auto; transform: rotate(90deg); color: var(--ink-faint); width: 16px; height: 16px; }
+.ph-sec.is-closed h3 { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.6); border: 1px solid var(--border); }
+.ph-sec.is-closed h3 .ico { transform: none; }
+.ph-swipe { position: relative; border-radius: 18px; background: var(--stage-plan); overflow: hidden; }
+.ph-swipe .idea-card { transform: translateX(-96px); }
+.ph-swipe-act { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: #fff; font-weight: 700; font-size: .82rem; display: flex; gap: 4px; align-items: center; }
+.ph-pill { position: absolute; left: 50%; bottom: calc(58px + 18px); transform: translateX(-50%); z-index: 20; display: inline-flex; align-items: center; gap: 8px;
+  border: 0; font: inherit; font-size: .95rem; font-weight: 650; padding: 12px 20px; border-radius: 999px; background: var(--ink); color: #fff; box-shadow: 0 16px 30px -10px rgba(26,20,32,.55); }
+.ph-pill .ico { width: 18px; height: 18px; }
+.ph-map { position: absolute; left: 0; right: 0; top: 106px; bottom: 58px; overflow: hidden;
+  background: radial-gradient(220px 160px at 30% 40%, #dfecd9, transparent 70%), radial-gradient(260px 180px at 80% 70%, #d8e6f3, transparent 70%), #f2efe9; }
+.ph-pin { position: absolute; width: 30px; height: 30px; border-radius: 10px; border: 2px solid #fff; }
+.ph-pin .ico { width: 19px; height: 19px; }
+.ph-chips { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; overflow-x: auto; }
+.ph-chips button { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 0; background: #fff; font: inherit; font-size: .78rem; font-weight: 650; padding: 8px 12px; border-radius: 999px; box-shadow: var(--shadow-card); color: var(--ink); }
+.ph-chips button.on { background: var(--ink); color: #fff; }
+.ph-preview { position: absolute; left: 12px; right: 12px; bottom: 74px; }
+.ph-preview-hint { display: block; text-align: center; font-size: .7rem; color: var(--ink-soft); margin-top: 6px; }
+.ph-sheet { position: absolute; left: 0; right: 0; bottom: 58px; height: 190px; z-index: 15; padding: 8px 14px 14px; overflow: hidden;
+  background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -20px 40px -20px rgba(20,16,40,.35); }
+.ph-sheet.is-up { height: 610px; }
+.ph-sheet .grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 0 auto 10px; }
+.ph-sheet-h { display: flex; align-items: baseline; justify-content: space-between; font-weight: 750; margin: 0 2px 12px; }
+.tab-bar { position: absolute; }
+
+/* ---------- Host page (scaffolding only) ---------- */
+body.host { background: var(--canvas); background-attachment: fixed; }
+.host-wrap { max-width: 1200px; margin: 0 auto; padding: 28px 24px 60px; display: flex; gap: 40px; align-items: flex-start; }
+.host-phone { width: 414px; height: 868px; border-radius: 56px; padding: 12px; background: #111; box-shadow: 0 40px 80px -30px rgba(20,10,40,.45); flex: none; position: sticky; top: 24px; }
+.host-phone iframe { width: 390px; height: 844px; border: 0; border-radius: 44px; display: block; background: #fff; }
+.host-notes { flex: 1; font-size: .88rem; line-height: 1.5; }
+.host-notes h1 { font-size: 1.4rem; margin: 0 0 6px; }
+.host-notes h2 { font-size: 1rem; margin: 18px 0 6px; }
+.host-notes ol { margin: 0; padding-left: 22px; }
+.host-notes li { margin-bottom: 5px; }
+
+/* ---------- Round 2 additions (PREVIEW ONLY) ---------- */
+.ph-ic { position: relative; cursor: pointer; }
+.ph-add { cursor: pointer; }
+.ph-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent-vivid); color: #fff; font-size: .68rem; font-weight: 800; display: grid; place-items: center; }
+.ph-seg button { cursor: pointer; }
+.ph-body { touch-action: pan-y; }
+.ph-body .idea-card { cursor: pointer; }
+.ph-empty { text-align: center; color: var(--ink-soft); font-size: .88rem; padding: 40px 20px; }
+.ph-chips button { cursor: pointer; }
+.ph-pin { cursor: pointer; transition: transform .2s cubic-bezier(.34,1.56,.64,1); }
+.ph-pin.on { transform: scale(1.25); z-index: 3; }
+.ph-fit { position: absolute; top: 56px; right: 10px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; box-shadow: var(--shadow-card); display: grid; place-items: center; color: var(--ink); cursor: pointer; }
+.ph-preview { cursor: pointer; animation: sheet-up .35s cubic-bezier(.34,1.56,.64,1); }
+.ph-pill { cursor: pointer; }
+.ph-toast { position: absolute; left: 50%; bottom: calc(58px + 76px); transform: translateX(-50%); z-index: 30; white-space: nowrap;
+  background: var(--ink); color: #fff; font-size: .82rem; padding: 10px 16px; border-radius: 999px; }
+.ph-toast button { margin-left: 12px; font: inherit; font-weight: 800; color: #FFB08A; background: none; border: 0; cursor: pointer; padding: 0; }
+.idea-panel { position: absolute; z-index: 40; }
+.ph-gmaps { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border-radius: 14px;
+  border: 1px solid var(--border); background: #fff; font: inherit; font-size: .9rem; font-weight: 700; color: var(--accent); cursor: pointer; margin: 4px 0 14px; }
+.add-sheet, .sheet-scrim { position: absolute; }
+</style></head>
+<body class="host"><svg style="display:none" aria-hidden="true">
+    <symbol id="i-land" viewBox="0 0 24 24"><path d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"/><circle cx="16.6" cy="6.4" r="1.5"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M2.5 10.4c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"/><path d="M2.5 15.3c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"/></symbol>
+    <symbol id="i-culture" viewBox="0 0 24 24"><path d="M7.5 20V6.3H9.3V8H11.1V6.3H12.9V8H14.7V6.3H16.5V20"/><path d="M10.7 20v-2.7a1.3 1.3 0 0 1 2.6 0V20"/><path d="M12 6.3V3.9"/><path d="M12 3.9l2.3.9-2.3.9"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M7.8 3.4h8.4c0 4.2-1.8 6.9-4.2 6.9S7.8 7.6 7.8 3.4Z"/><path d="M12 10.3v7.9"/><path d="M8.2 20.5h7.6"/></symbol>
+    <symbol id="i-explore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M15.3 8.5 13 13l-4.3 2.5L11 11z"/></symbol>
+    <!-- Today, on the trip (LUV-10): directions, copy, the Plan and Today chips. -->
+    <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+    <!-- Building blocks chip on the phone calendar (LUV-79): stacked cards. -->
+    <symbol id="i-blocks" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M6.5 6.5h11M9 3h6"/></symbol>
+    <!-- LUV-73 (2026-12-19): Relaxation group and the Activity card type,
+         picked from mockup/icon-options-mockup.html. -->
+    <symbol id="i-teacup" viewBox="0 0 24 24"><path d="M5 10h11v3.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11.2h1.3a2.1 2.1 0 0 1 0 4.2H16"/><path d="M9 3.8c-.7.8-.7 1.6 0 2.4s.7 1.6 0 2.4M12.5 3.8c-.7.8-.7 1.6 0 2.4s.7 1.6 0 2.4"/></symbol>
+    <symbol id="i-balloon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6c0 3.4 3.3 5.9 5 7h2c1.7-1.1 5-3.6 5-7a6 6 0 0 0-6-6z"/><path d="M12 3c-1.6 2-2.3 4.3-2.3 6.5S10.6 14.4 11 16M12 3c1.6 2 2.3 4.3 2.3 6.5S13.4 14.4 13 16"/><rect x="10.3" y="18" width="3.4" height="3" rx=".6"/><path d="M11 16v2M13 16v2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <!-- Transport (2026-12-19): a train replaces the ferry, which was too
+         specific for the trains and rental cars most trips use. -->
+    <!-- Full-screen map button (LUV-9) -->
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+    <symbol id="i-train" viewBox="0 0 24 24"><rect x="6" y="3.5" width="12" height="13" rx="3"/><path d="M6 10h12"/><circle cx="9.2" cy="13.3" r=".9"/><circle cx="14.8" cy="13.3" r=".9"/><path d="M8.8 16.5 7 20.5M15.2 16.5l1.8 4"/></symbol>
+    <symbol id="i-other" viewBox="0 0 24 24"><path d="M12 3.4v17.2"/><path d="M4 8.2l16 7.6"/><path d="M20 8.2 4 15.8"/></symbol>
+    <!-- Line pencil, on Location bars to show they can be clicked (LUV-52). -->
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <!-- Calendar gap flags (LUV-29): filled, so they read as signs at 14px. -->
+    <symbol id="i-stop" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><rect x="6" y="10.5" width="12" height="3" rx="1" fill="#fff" stroke="none"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10.3 3.2a2 2 0 0 1 3.4 0l8.6 15a2 2 0 0 1-1.7 3H3.4a2 2 0 0 1-1.7-3z"/><rect x="11" y="8.5" width="2" height="6.5" rx="1" fill="#fff" stroke="none"/><circle cx="12" cy="17.6" r="1.2" fill="#fff" stroke="none"/></symbol>
+    <!-- Home (LUV-22 redesign, step 2) -->
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+    <!-- Ideas board (LUV-22 redesign, step 3): category tiles for the
+         three logistics types, plus the board's small UI icons. -->
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14l-6 2 1-3 5-3V5a2 2 0 0 1 4 0v5l5 3 1 3-6-2v4l2 2h-8l2-2z"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+    <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"/><path d="M6 15V10h12v5"/><path d="M9 10V7h6v3"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="5" height="15" rx="1.6"/><rect x="9.5" y="4.5" width="5" height="10" rx="1.6"/><rect x="15.5" y="4.5" width="5" height="12.5" rx="1.6"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.6v13l5.5-2.1 6 2.1 5.5-2.1v-13L15 6.6z"/><path d="M9 4.5v13M15 6.6v13"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol></svg>
+<div id="host" class="host-wrap">
+  <div class="host-phone"><iframe src="?frame=1" title="Phone Ideas board"></iframe></div>
+  <div class="host-notes"><h1>Phone Ideas board: tap through it</h1>
+   <p class="muted">Everything below works in the phone on the left. Or open this page on your phone for the real feel (swipes included).</p><h2>Board</h2><ol start='1'><li><b>Header:</b> trip name and dates; Filters icon and <b>+</b> on the right (replaces the Add idea / Filters row).</li><li><b>+</b> opens the Add idea sheet. New cards land in Ideas and the tabs jump to Ideas.</li><li><b>Filters icon</b> opens the Filters popover; a count badge shows when filters are on. <i>(Mockup: tapping it just toggles a fake filter.)</i></li><li><b>Stage tabs</b> with dots and counts. Tap to switch. Counts follow filters.</li><li><b>Swipe sideways</b> on the cards to go to the previous/next stage.</li><li>Opens on <b>Ideas</b> every time; not remembered.</li><li><b>Tap a card</b> for the full-screen panel. No drag or long-press on the phone.</li><li><b>Move a card:</b> change Stage in the panel. On close it leaves this tab, counts update, and a toast says “Moved to Considering · Undo”.</li><li><b>Empty stage</b> message (move everything out of Decided to see it).</li><li><b>“Show map” pill</b> above the tab bar; hidden while the panel is open.</li></ol><h2>Map</h2><ol start='11'><li>Map fills the space between header and tab bar; the list under the map goes away.</li><li><b>Stage chips</b>: All alone, or combine stages (as on desktop).</li><li><b>Tap a pin</b>: preview card above the pill. Switching views clears any Undo toast, so it never covers the preview. Tap it to open the panel; tap empty map to dismiss; tap another pin to swap.</li><li><b>Tap a cluster</b> to zoom in (not shown in the mockup).</li><li><b>Fit all</b>: round target-icon button at the top right, under the chips.</li><li>Pinch and drag are the map's own; no full-screen button.</li><li><b>“Show board”</b> returns to the stage tab you left.</li></ol><h2>Card panel (phone only)</h2><ol start='18'><li><b>Open in Google Maps</b> on any card with an address or region. Opens the Google Maps app there; works offline if the area was downloaded in Google Maps.</li></ol></div>
+</div>
+<div id="screen"></div>
+<script>
+const CARDS = [{"id": 1, "cat": "outdoors", "icon": "i-land", "t": "Quiraing walk", "r": "Isle of Skye", "s": "ideas", "x": 22, "y": 30}, {"id": 2, "cat": "food", "icon": "i-food", "t": "Seafood shack", "r": "Oban", "s": "ideas", "x": 58, "y": 52}, {"id": 3, "cat": "culture", "icon": "i-culture", "t": "Edinburgh Castle", "r": "Edinburgh", "s": "ideas", "x": 70, "y": 22}, {"id": 4, "cat": "wellness", "icon": "i-teacup", "t": "Hot spring day", "r": "", "s": "ideas"}, {"id": 5, "cat": "outdoors", "icon": "i-land", "t": "Fairy Pools", "r": "Isle of Skye", "s": "plan", "x": 30, "y": 40, "badge": "res"}, {"id": 6, "cat": "transport", "icon": "i-train", "t": "Jacobite steam train", "r": "Fort William", "s": "plan", "x": 40, "y": 62}, {"id": 7, "cat": "flight", "icon": "i-plane", "t": "PHL \u2192 EDI", "r": "Edinburgh", "s": "itinerary", "x": 80, "y": 70}, {"id": 8, "cat": "lodging", "icon": "i-bed", "t": "Portree cottage", "r": "Isle of Skye", "s": "itinerary", "x": 26, "y": 36, "badge": "cal"}];
+const LABEL = { ideas: "Ideas", plan: "Considering", itinerary: "Decided" };
+const ORDER = ["ideas", "plan", "itinerary"];
+let S = { view: "board", stage: "ideas", panel: null, panelStage: null, preview: null, chips: [], filters: 0, toast: null, add: false };
+const ico = (i) => `<svg class="ico" aria-hidden="true"><use href="#${i}"/></svg>`;
+const visible = () => CARDS.filter(c => S.filters ? c.r : true);
+function card(c) {
+  const badge = c.badge === "res" ? `<div class="idea-card-badges"><span class="badge-flag badge-reservation-needed">Needs reservation</span></div>`
+    : c.badge === "cal" && c.s === "itinerary" ? `<div class="idea-card-badges"><span class="badge-flag badge-on-cal">${ico("i-cal")}On the calendar · Jul 14</span></div>` : "";
+  return `<div class="idea-card" onclick="openPanel(${c.id})"><div class="idea-card-top"><span class="cat-tile cat-${c.cat}">${ico(c.icon)}</span>
+    <div class="idea-card-text"><div class="idea-card-title">${c.t}</div>${c.r ? `<div class="idea-card-sub">${ico("i-pin")}${c.r}</div>` : ""}</div></div>${badge}</div>`;
+}
+function head() {
+  return `<header class="ph-head"><div><div class="ph-title">Scotland 2027</div><div class="muted small">Jul 10 – 24</div></div>
+   <div class="ph-acts"><button class="ph-ic" onclick="S.filters=S.filters?0:1;draw()">${ico("i-filter")}${S.filters ? `<span class="ph-badge">1</span>` : ""}</button>
+   <button class="ph-add" onclick="S.add=true;draw()">${ico("i-plus")}</button></div></header>`;
+}
+const tabbar = `<nav class="tab-bar"><button class="tab-btn active">Ideas</button><button class="tab-btn">Calendar</button><button class="tab-btn">Packing</button><button class="tab-btn">Budget</button><button class="tab-btn">Notes</button></nav>`;
+function board() {
+  const v = visible();
+  const n = (k) => v.filter(c => c.s === k).length;
+  const seg = ORDER.map(k => `<button class="${k === S.stage ? "on" : ""}" onclick="S.stage='${k}';draw()"><i style="background:var(--stage-${k})"></i>${LABEL[k]} <b>${n(k)}</b></button>`).join("");
+  const cards = v.filter(c => c.s === S.stage);
+  const empty = S.stage === "ideas" ? "Tap + to add your first idea." : "Nothing here yet. Open a card and change its Stage to move it here.";
+  return `${head()}<div class="ph-seg">${seg}</div><div class="ph-body" id="swipe">${cards.length ? `<div class="ph-cards">${cards.map(card).join("")}</div>` : `<p class="ph-empty">${empty}</p>`}</div>
+    ${S.panel ? "" : `<button class="ph-pill" onclick="S.view='map';S.preview=null;S.toast=null;draw()">Show map${ico("i-map")}</button>`}`;
+}
+function map() {
+  const on = (k) => S.chips.length ? S.chips.includes(k) : true;
+  const v = visible().filter(c => c.x && on(c.s));
+  const chip = (k, l) => `<button class="${(k === "all" ? !S.chips.length : S.chips.includes(k)) ? "on" : ""}" onclick="chip('${k}')">${k === "all" ? "" : `<i style="background:var(--stage-${k})"></i>`}${l}</button>`;
+  const pv = S.preview && CARDS.find(c => c.id === S.preview);
+  return `${head()}<div class="ph-map" onclick="if(event.target===this){S.preview=null;draw()}">
+    ${v.map(c => `<span class="ph-pin cat-tile cat-${c.cat} ${S.preview === c.id ? "on" : ""}" style="left:${c.x}%;top:${c.y}%" onclick="S.preview=${c.id};draw()">${ico(c.icon)}</span>`).join("")}
+    <div class="ph-chips">${chip("all", "All")}${ORDER.map(k => chip(k, LABEL[k])).join("")}</div>
+    <button class="ph-fit" title="Fit all" onclick="S.preview=null;draw()">${ico("i-fit")}</button>
+    ${pv ? `<div class="ph-preview">${card(pv)}</div>` : ""}</div>
+    ${S.panel ? "" : `<button class="ph-pill" onclick="S.view='board';S.toast=null;draw()">Show board${ico("i-board")}</button>`}`;
+}
+function chip(k) {
+  if (k === "all") S.chips = [];
+  else S.chips = S.chips.includes(k) ? S.chips.filter(x => x !== k) : [...S.chips, k];
+  if (S.chips.length === 3) S.chips = [];
+  S.preview = null; draw();
+}
+function panel() {
+  const c = CARDS.find(x => x.id === S.panel);
+  const pick = ORDER.map(k => `<button class="${k === S.panelStage ? "on" : ""}" onclick="S.panelStage='${k}';draw()">${LABEL[k]}</button>`).join("");
+  return `<aside class="idea-panel" role="dialog"><div class="idea-panel-head"><div class="idea-panel-row">
+     <span class="cat-tile cat-${c.cat} is-big">${ico(c.icon)}</span><input class="idea-panel-title" value="${c.t}" readonly>
+     <button class="close-x" onclick="closePanel()">${ico("i-x")}</button></div>
+     <div class="idea-panel-pills">${c.r ? `<span class="pill-sky">${c.r}</span>` : ""}<span class="pill-sky">${LABEL[S.panelStage]}</span></div></div>
+   <div class="idea-panel-body"><div class="pf"><span>Stage</span><div class="stage-pick">${pick}</div></div>
+     ${c.r ? `<button class="ph-gmaps">${ico("i-nav")}Open in Google Maps</button>` : ""}
+     <label class="pf">Region<input type="text" value="${c.r}" readonly></label>
+     <p class="muted small">The rest of the panel is unchanged.</p></div></aside>`;
+}
+function openPanel(id) { S.panel = id; S.panelStage = CARDS.find(c => c.id === id).s; draw(); }
+function closePanel() {
+  const c = CARDS.find(x => x.id === S.panel);
+  if (S.panelStage !== c.s) { const from = c.s; c.s = S.panelStage; showToast(`Moved to ${LABEL[c.s]}`, () => { c.s = from; }); }
+  S.panel = null; draw();
+}
+let tt;
+function showToast(msg, undo) { S.toast = { msg, undo }; clearTimeout(tt); tt = setTimeout(() => { S.toast = null; draw(); }, 6000); }
+function undoToast() { S.toast.undo(); S.toast = null; draw(); }
+function addSheet() {
+  return `<div class="sheet-scrim" onclick="S.add=false;draw()"></div><div class="add-sheet"><div class="add-sheet-head"><h2>Add an idea</h2></div>
+   <input id="newt" type="text" maxlength="25" placeholder="Name it, e.g. Whisky tasting" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);font:inherit">
+   <button class="pill-btn" style="margin-top:12px" onclick="addIdea()">${ico("i-plus")}Add to Ideas</button></div>`;
+}
+function addIdea() {
+  const t = document.getElementById("newt").value.trim() || "New idea";
+  CARDS.unshift({ id: Date.now(), cat: "other", icon: "i-other", t, r: "", s: "ideas" });
+  S.add = false; S.stage = "ideas"; S.view = "board"; draw();
+}
+function draw() {
+  const el = document.getElementById("screen");
+  el.innerHTML = (S.view === "board" ? board() : map()) + tabbar + (S.panel ? panel() : "") + (S.add ? addSheet() : "")
+    + (S.toast && !S.panel ? `<div class="ph-toast">${S.toast.msg} · <button onclick="undoToast()">Undo</button></div>` : "");
+  const sw = document.getElementById("swipe");
+  if (sw) {
+    let x0 = null, y0 = null;
+    sw.onpointerdown = e => { x0 = e.clientX; y0 = e.clientY; };
+    sw.onpointerup = e => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        const i = ORDER.indexOf(S.stage) + (dx < 0 ? 1 : -1);
+        if (i >= 0 && i < 3) { S.stage = ORDER[i]; draw(); }
+      }
+    };
+  }
+}
+const inFrame = new URLSearchParams(location.search).get("frame") || window.innerWidth < 500;
+if (inFrame) { document.body.className = "screen-frame a"; document.getElementById("host").remove(); draw(); }
+else document.getElementById("screen").remove();
+</script>
+</body></html>
