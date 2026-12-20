@@ -797,6 +797,44 @@ button.primary:active {
   box-shadow: 0 1px 4px rgba(120, 50, 90, .16);
 }
 
+/* ---- Floating "Show map" / "Show board" pill (LUV-90) ----
+   Desktop only for now: phones keep the segmented toggle above until
+   the phone layout is designed (LUV-15). Reviewed as option D in
+   mockup/ideas-view-toggle-mockup.html. */
+.view-pill { display: none; }
+
+@media (min-width: 1024px) {
+  .ideas-toolbar-row .view-toggle { display: none; }
+
+  .view-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    position: fixed; bottom: 26px; z-index: 30;
+    /* Centered in the space to the right of the sidebar, not the whole
+       window, so it lines up under the board and map. --sb-w is 0 when
+       there's no sidebar. */
+    left: calc(var(--sb-w, 0px) + (100vw - var(--sb-w, 0px)) / 2);
+    transform: translateX(-50%);
+    border: 0; font: inherit; font-size: .95rem; font-weight: 650; padding: 13px 22px; border-radius: var(--radius-pill);
+    background: var(--ink); color: #fff; cursor: pointer;
+    box-shadow: 0 16px 30px -10px rgba(26, 20, 32, .55);
+    transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), opacity .15s;
+  }
+  .view-pill .ico { width: 19px; height: 19px; }
+  .view-pill:hover { transform: translateX(-50%) scale(1.05); }
+  .view-pill:focus-visible { outline: 3px solid var(--accent-vivid); outline-offset: 3px; }
+
+  /* Out of the way while dragging a card, so it never blocks a drop,
+     and in full-screen map, which has its own exit button. */
+  body.is-dragging-card .view-pill { opacity: 0; pointer-events: none; }
+  body.mv-full .view-pill { display: none; }
+
+  /* Things that used the same bottom-center spot move up above it. */
+  body:has(.view-pill) .app-toast { bottom: 92px; left: calc(var(--sb-w, 0px) + (100vw - var(--sb-w, 0px)) / 2); }
+  .mv-empty { bottom: 84px; }
+  /* Room under the last cards so the pill never sits on top of them. */
+  .kanban-board { padding-bottom: 80px; }
+}
+
 /* ============================================================================
    Ideas board (LUV-22 redesign, step 3)
    ============================================================================ */

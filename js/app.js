@@ -1674,10 +1674,30 @@ function ideasTabHtml(trip) {
   const visibleIdeas = applyIdeaFilters(allIdeas);
   const boardOrMap = ideasView === "map" ? mapViewHtml(visibleIdeas) : kanbanBoardHtml(trip, visibleIdeas);
 
+  // The floating pill hides while a card's side panel is open: it would
+  // otherwise sit half under the panel's edge (LUV-90, item 9).
   return `
     ${toolbar}
     ${boardOrMap}
+    ${openIdeaId || openPlaceDay ? "" : ideasViewPillHtml()}
     ${isAddSheetOpen ? addIdeaSheetHtml() : ""}
+  `;
+}
+
+// The floating "Show map" / "Show board" pill (LUV-90), like Airbnb's
+// "Show map" button. On desktop it replaces the toolbar's segmented
+// toggle below, which was easy to miss: a pale pill on a background of
+// almost the same color. It's a single button that names the view you'd
+// switch *to*, so it always offers the one thing you can't see right
+// now. Phones keep the old toggle until the phone layout is designed
+// (LUV-15); the CSS decides which one shows.
+function ideasViewPillHtml() {
+  const next = ideasView === "map" ? "board" : "map";
+  const label = next === "map" ? "Show map" : "Show board";
+  return `
+    <button type="button" class="view-pill" onclick="setIdeasView('${next}')">
+      ${label}${boardIconSvg(next === "map" ? "i-map" : "i-board")}
+    </button>
   `;
 }
 
