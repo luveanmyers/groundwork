@@ -465,7 +465,9 @@ const LOGISTICS_TYPES = [
 const ACTIVITY_GROUPS = [
   { value: "outdoors", label: "Outdoors & Active" },
   { value: "food", label: "Food & Drink" },
-  { value: "culture", label: "Culture & Arts" },
+  // "culture" is the stored value; LUV-94 renamed only the label, since
+  // "culture" was too broad (food and nights out are culture too).
+  { value: "culture", label: "History & Arts" },
   // "exploring" is the stored value from before LUV-73; only the label
   // changed, so existing cards needed no migration for this one.
   { value: "exploring", label: "Sightseeing" },

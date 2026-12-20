@@ -2206,13 +2206,13 @@ function normalizedLinkHref(link) {
 const CATEGORY_LOOK = {
   outdoors: { icon: "i-land", short: "Outdoors" },
   food: { icon: "i-food", short: "Food & drink" },
-  culture: { icon: "i-culture", short: "Culture & arts" },
+  culture: { icon: "i-culture", short: "History & arts" },
   exploring: { icon: "i-explore", short: "Sightseeing" },
   wellness: { icon: "i-teacup", short: "Relaxation" },
   // Pre-LUV-73 values, only seen for the moment before a card migrates.
   land: { icon: "i-land", short: "Outdoors" },
   water: { icon: "i-water", short: "Outdoors" },
-  historical: { icon: "i-culture", short: "Culture & arts" },
+  historical: { icon: "i-culture", short: "History & arts" },
   flight: { icon: "i-plane", short: "Flight" },
   lodging: { icon: "i-bed", short: "Lodging" },
   transport: { icon: "i-train", short: "Transport" },
