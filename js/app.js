@@ -2326,6 +2326,10 @@ function kanbanCardHtml(trip, idea, columnKey, options = {}) {
   // the panel.
   const address = columnKey !== "ideas" && idea.location.placeName
     ? `<div class="idea-card-sub">${boardIconSvg("i-pin")}${escapeHtml(idea.location.placeName)}</div>` : "";
+  // Under the title: the logistics line if there is one, else the
+  // region. A stay shows where it is (its region)
+  // as well, so you can tell which town each stay is in without opening
+  // it (LUV-93). Flights and Transport already say where in From → To.
   const sparse = !idea.region && !logistics && !idea.description && !badges;
   const classes = ["idea-card", openIdeaId === idea.id ? "is-open" : "", justAddedIdeaId === idea.id ? "pop-in" : ""].join(" ");
   return `
@@ -2336,7 +2340,8 @@ function kanbanCardHtml(trip, idea, columnKey, options = {}) {
         ${categoryTileHtml(idea.activityType)}
         <div class="idea-card-text">
           <div class="idea-card-title">${escapeHtml(idea.title) || "Untitled idea"}</div>
-          ${logistics ? `<div class="idea-card-sub">${logistics}</div>` : idea.region ? `<div class="idea-card-sub">${boardIconSvg("i-pin")}${escapeHtml(idea.region)}</div>` : ""}
+          ${logistics ? `<div class="idea-card-sub">${logistics}</div>` : ""}
+          ${idea.region && (!logistics || idea.activityType === "lodging") ? `<div class="idea-card-sub">${boardIconSvg("i-pin")}${escapeHtml(idea.region)}</div>` : ""}
         </div>
       </div>
       ${address}
