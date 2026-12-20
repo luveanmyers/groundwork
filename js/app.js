@@ -2522,7 +2522,16 @@ function ideaPanelHtml(trip) {
 // departure/arrival; Lodging has check-in/check-out. Same fields and
 // labels as before, now in the panel.
 function panelLogisticsHtml(trip, idea) {
-  const d = (field, label, type, note) => `<label class="pf">${label}${note ? ` <small class="muted">${note}</small>` : ""}<input type="${type}" value="${escapeHtml(idea[field])}" data-field="${field}" onchange="panelCommit(this)" /></label>`;
+  // Date pickers only offer the trip's dates, plus one day either side
+  // (LUV-92): an overnight flight can leave the day before the trip
+  // starts or land the day after it ends, and a stay can start the
+  // night before. Without a range the picker opened on today's month,
+  // so you scrolled months ahead to reach the trip every time. A date
+  // saved before this, or before the trip's dates changed, still shows
+  // as it is, with the amber note from dateRangeNoteHtml().
+  const range = trip.startDate && trip.endDate
+    ? ` min="${addDays(trip.startDate, -1)}" max="${addDays(trip.endDate, 1)}"` : "";
+  const d = (field, label, type, note) => `<label class="pf">${label}${note ? ` <small class="muted">${note}</small>` : ""}<input type="${type}" value="${escapeHtml(idea[field])}" data-field="${field}"${type === "date" ? range : ""} onchange="panelCommit(this)" /></label>`;
   if (idea.activityType === "flight" || idea.activityType === "transport") {
     return `
       <section class="pf-section"><h4>${escapeHtml(activityTypeLabel(idea.activityType).split(" (")[0])} details</h4>
