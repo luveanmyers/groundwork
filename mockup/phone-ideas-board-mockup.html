@@ -88,23 +88,21 @@ body.host { background: var(--canvas); background-attachment: fixed; }
    anything pinned to the bottom ended up behind it. dvh is the height
    you can actually see, and it updates as the toolbar shows and hides. */
 body.screen-frame { height: 100vh; height: 100dvh; }
-.ph-body { height: calc(100dvh - 106px - 58px - 60px); }
 
-/* Switching stages: the white highlight glides to the new tab, and the
-   cards slide in from the side you're heading toward. During a swipe the
-   cards follow your finger first. */
+/* Switching stages works like iOS paging: the three stages sit side by
+   side in one row (the "track"), and the row moves exactly with your
+   finger, so the next stage slides into view as you drag. Let go and it
+   settles on whichever stage is closer, or the next one if you flicked.
+   The tab highlight moves in step the whole time. */
 .ph-seg { position: relative; }
-.ph-seg button { position: relative; z-index: 1; }
+.ph-seg button { position: relative; z-index: 1; transition: color .2s; }
 .ph-seg button.on { background: none; box-shadow: none; }
 .ph-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 16px) / 3); border-radius: 12px;
-  background: var(--surface); box-shadow: var(--shadow-card); transition: transform .32s cubic-bezier(.34, 1.3, .64, 1); }
-.ph-cards.from-right { animation: ph-in-r .32s cubic-bezier(.2, .8, .2, 1); }
-.ph-cards.from-left { animation: ph-in-l .32s cubic-bezier(.2, .8, .2, 1); }
-@keyframes ph-in-r { from { transform: translateX(60%); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes ph-in-l { from { transform: translateX(-60%); opacity: 0; } to { transform: none; opacity: 1; } }
-.ph-empty.from-right, .ph-empty.from-left { animation: ph-fade .3s ease; }
-@keyframes ph-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .ph-thumb { transition: none; } .ph-cards.from-right, .ph-cards.from-left { animation: none; } }
+  background: var(--surface); box-shadow: var(--shadow-card); will-change: transform; }
+.ph-viewport { overflow: hidden; touch-action: pan-y; }
+.ph-track { display: flex; width: 300%; will-change: transform; }
+.ph-page { width: calc(100% / 3); height: calc(100dvh - 106px - 58px - 60px); overflow-y: auto; padding: 0 14px 90px; box-sizing: border-box; }
+.ph-page .idea-card { cursor: pointer; }
 </style></head>
 <body class="host"><svg style="display:none" aria-hidden="true">
     <symbol id="i-land" viewBox="0 0 24 24"><path d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"/><circle cx="16.6" cy="6.4" r="1.5"/></symbol>
@@ -156,7 +154,7 @@ body.screen-frame { height: 100vh; height: 100dvh; }
 <div id="host" class="host-wrap">
   <div class="host-phone"><iframe src="?frame=1" title="Phone Ideas board"></iframe></div>
   <div class="host-notes"><h1>Phone Ideas board: tap through it</h1>
-   <p class="muted">Everything below works in the phone on the left. Or open this page on your phone for the real feel (swipes included).</p><h2>Board</h2><ol start='1'><li><b>Header:</b> trip name and dates; Filters icon and <b>+</b> on the right (replaces the Add idea / Filters row).</li><li><b>+</b> opens the Add idea sheet. New cards land in Ideas and the tabs jump to Ideas.</li><li><b>Filters icon</b> opens the Filters popover; a count badge shows when filters are on. <i>(Mockup: tapping it just toggles a fake filter.)</i></li><li><b>Stage tabs</b> with dots and counts. Tap to switch. Counts follow filters.</li><li><b>Swipe sideways</b> on the cards to go to the previous/next stage.</li><li>Opens on <b>Ideas</b> every time; not remembered.</li><li><b>Tap a card</b> for the full-screen panel. No drag or long-press on the phone.</li><li><b>Move a card:</b> change Stage in the panel. On close it leaves this tab, counts update, and a toast says “Moved to Considering · Undo”.</li><li><b>Empty stage</b> message (move everything out of Decided to see it).</li><li><b>“Show map” pill</b> above the tab bar; hidden while the panel is open.</li></ol><h2>Map</h2><ol start='11'><li>Map fills the space between header and tab bar; the list under the map goes away.</li><li><b>Stage chips</b>: All alone, or combine stages (as on desktop).</li><li><b>Tap a pin</b>: preview card above the pill. Switching views clears any Undo toast, so it never covers the preview. Tap it to open the panel; tap empty map to dismiss; tap another pin to swap.</li><li><b>Tap a cluster</b> to zoom in (not shown in the mockup).</li><li><b>Fit all</b>: round button with a four-corners icon (with a center dot, so it doesn't read as desktop's full-screen icon), top right under the chips.</li><li>Pinch and drag are the map's own; no full-screen button.</li><li><b>“Show board”</b> returns to the stage tab you left.</li></ol><h2>Card panel (phone only)</h2><ol start='18'><li><b>Open in Google Maps</b> on any card with an address or region. Opens the Google Maps app there; works offline if the area was downloaded in Google Maps.</li></ol></div>
+   <p class="muted">Everything below works in the phone on the left. Or open this page on your phone for the real feel (swipes included).</p><h2>Board</h2><ol start='1'><li><b>Header:</b> trip name and dates; Filters icon and <b>+</b> on the right (replaces the Add idea / Filters row).</li><li><b>+</b> opens the Add idea sheet. New cards land in Ideas and the tabs jump to Ideas.</li><li><b>Filters icon</b> opens the Filters popover; a count badge shows when filters are on. <i>(Mockup: tapping it just toggles a fake filter.)</i></li><li><b>Stage tabs</b> with dots and counts. Tap to switch. Counts follow filters.</li><li><b>Swipe sideways</b>: the cards move with your finger and the next stage slides into view. Let go past a third of the way, or flick, and it settles on the next stage; otherwise it springs back. The tab highlight moves in step. A rubber-band stretch past the first and last stage.</li><li>Opens on <b>Ideas</b> every time; not remembered.</li><li><b>Tap a card</b> for the full-screen panel. No drag or long-press on the phone.</li><li><b>Move a card:</b> change Stage in the panel. On close it leaves this tab, counts update, and a toast says “Moved to Considering · Undo”.</li><li><b>Empty stage</b> message (move everything out of Decided to see it).</li><li><b>“Show map” pill</b> above the tab bar; hidden while the panel is open.</li></ol><h2>Map</h2><ol start='11'><li>Map fills the space between header and tab bar; the list under the map goes away.</li><li><b>Stage chips</b>: All alone, or combine stages (as on desktop).</li><li><b>Tap a pin</b>: preview card above the pill. Switching views clears any Undo toast, so it never covers the preview. Tap it to open the panel; tap empty map to dismiss; tap another pin to swap.</li><li><b>Tap a cluster</b> to zoom in (not shown in the mockup).</li><li><b>Fit all</b>: round button with a four-corners icon (with a center dot, so it doesn't read as desktop's full-screen icon), top right under the chips.</li><li>Pinch and drag are the map's own; no full-screen button.</li><li><b>“Show board”</b> returns to the stage tab you left.</li></ol><h2>Card panel (phone only)</h2><ol start='18'><li><b>Open in Google Maps</b> on any card with an address or region. Opens the Google Maps app there; works offline if the area was downloaded in Google Maps.</li></ol></div>
 </div>
 <div id="screen"></div>
 <script>
@@ -181,13 +179,15 @@ const tabbar = `<nav class="tab-bar"><button class="tab-btn active">Ideas</butto
 function board() {
   const v = visible();
   const n = (k) => v.filter(c => c.s === k).length;
+  const idx = ORDER.indexOf(S.stage);
   const seg = ORDER.map(k => `<button class="${k === S.stage ? "on" : ""}" onclick="goStage('${k}')"><i style="background:var(--stage-${k})"></i>${LABEL[k]} <b>${n(k)}</b></button>`).join("");
-  const cards = v.filter(c => c.s === S.stage);
-  const empty = S.stage === "ideas" ? "Tap + to add your first idea." : "Nothing here yet. Open a card and change its Stage to move it here.";
-  const dir = S.prevStage && S.prevStage !== S.stage ? (ORDER.indexOf(S.stage) > ORDER.indexOf(S.prevStage) ? "from-right" : "from-left") : "";
-  const from = ORDER.indexOf(S.prevStage || S.stage);
-  return `${head()}<div class="ph-seg"><span class="ph-thumb" id="thumb" data-to="${ORDER.indexOf(S.stage)}" style="transform:translateX(calc(${from} * (100% + 4px)))"></span>${seg}</div>
-    <div class="ph-body" id="swipe">${cards.length ? `<div class="ph-cards ${dir}" id="cards">${cards.map(card).join("")}</div>` : `<p class="ph-empty ${dir}">${empty}</p>`}</div>
+  const page = (k) => {
+    const cards = v.filter(c => c.s === k);
+    const empty = k === "ideas" ? "Tap + to add your first idea." : "Nothing here yet. Open a card and change its Stage to move it here.";
+    return `<div class="ph-page">${cards.length ? `<div class="ph-cards">${cards.map(card).join("")}</div>` : `<p class="ph-empty">${empty}</p>`}</div>`;
+  };
+  return `${head()}<div class="ph-seg" id="seg"><span class="ph-thumb" id="thumb"></span>${seg}</div>
+    <div class="ph-viewport" id="swipe"><div class="ph-track" id="track">${ORDER.map(page).join("")}</div></div>
     ${S.panel ? "" : `<button class="ph-pill" onclick="S.view='map';S.preview=null;S.toast=null;draw()">Show map${ico("i-map")}</button>`}`;
 }
 function map() {
@@ -202,7 +202,7 @@ function map() {
     ${pv ? `<div class="ph-preview">${card(pv)}</div>` : ""}</div>
     ${S.panel ? "" : `<button class="ph-pill" onclick="S.view='board';S.toast=null;draw()">Show board${ico("i-board")}</button>`}`;
 }
-function goStage(k) { S.prevStage = S.stage; S.stage = k; draw(); }
+function goStage(k) { if (S.view === 'board' && document.getElementById('track')) settle(ORDER.indexOf(k), 0); else { S.stage = k; draw(); } }
 function chip(k) {
   if (k === "all") S.chips = [];
   else S.chips = S.chips.includes(k) ? S.chips.filter(x => x !== k) : [...S.chips, k];
@@ -238,37 +238,68 @@ function addSheet() {
 function addIdea() {
   const t = document.getElementById("newt").value.trim() || "New idea";
   CARDS.unshift({ id: Date.now(), cat: "other", icon: "i-other", t, r: "", s: "ideas" });
-  S.add = false; S.view = "board"; goStage("ideas");
+  S.add = false; S.view = "board"; S.stage = "ideas"; draw();
 }
 function draw() {
   const el = document.getElementById("screen");
   el.innerHTML = (S.view === "board" ? board() : map()) + tabbar + (S.panel ? panel() : "") + (S.add ? addSheet() : "")
     + (S.toast && !S.panel ? `<div class="ph-toast">${S.toast.msg} · <button onclick="undoToast()">Undo</button></div>` : "");
-  const th = document.getElementById("thumb");
-  if (th) requestAnimationFrame(() => requestAnimationFrame(() => { th.style.transform = `translateX(calc(${th.dataset.to} * (100% + 4px)))`; }));
-  S.prevStage = null;
-  const sw = document.getElementById("swipe");
-  if (sw) {
-    let x0 = null, y0 = null, horiz = false, blockClick = false;
-    const cards = () => document.getElementById("cards");
-    sw.onpointerdown = e => { x0 = e.clientX; y0 = e.clientY; horiz = false; };
-    sw.onpointermove = e => {
-      if (x0 === null) return;
-      const dx = e.clientX - x0, dy = e.clientY - y0;
-      if (!horiz && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) horiz = true;
-      if (horiz && cards()) { cards().style.transition = "none"; cards().style.transform = `translateX(${dx * 0.6}px)`; cards().style.opacity = 1 - Math.min(Math.abs(dx) / 500, .4); }
-    };
-    // A sideways swipe that ends on a card mustn't also open that card.
-    sw.addEventListener("click", e => { if (blockClick) { e.stopPropagation(); e.preventDefault(); } }, true);
-    sw.onpointerup = sw.onpointercancel = e => {
-      if (x0 === null) return;
-      const dx = e.clientX - x0; x0 = null;
-      if (horiz) { blockClick = true; setTimeout(() => { blockClick = false; }, 0); }
-      const i = ORDER.indexOf(S.stage) + (dx < 0 ? 1 : -1);
-      if (horiz && Math.abs(dx) > 50 && i >= 0 && i < 3) { goStage(ORDER[i]); return; }
-      if (cards()) { cards().style.transition = "transform .25s cubic-bezier(.34,1.3,.64,1), opacity .25s"; cards().style.transform = ""; cards().style.opacity = ""; }
-    };
+  if (document.getElementById("track")) { place(ORDER.indexOf(S.stage), false); wirePaging(); }
+}
+
+// pos is where the row is, in stages: 0 = Ideas, 1 = Considering, 2 = Decided,
+// and anything in between while dragging. The track and the tab highlight
+// are both drawn from it, so they can never get out of step.
+const EASE = "cubic-bezier(.22, 1, .36, 1)"; // fast start, long gentle stop, like iOS
+function place(pos, animate, ms = 380) {
+  const track = document.getElementById("track"), thumb = document.getElementById("thumb");
+  const t = animate ? `transform ${ms}ms ${EASE}` : "none";
+  track.style.transition = t; thumb.style.transition = t;
+  track.style.transform = `translateX(${-pos * 100 / 3}%)`;
+  thumb.style.transform = `translateX(calc(${pos} * (100% + 4px)))`;
+}
+function settle(i, velocity) {
+  const from = ORDER.indexOf(S.stage);
+  // A flick finishes faster than a slow drag, but never feels abrupt.
+  const ms = Math.max(240, Math.min(420, 420 - Math.abs(velocity) * 120));
+  place(i, true, ms);
+  if (i !== from) {
+    S.stage = ORDER[i];
+    document.querySelectorAll("#seg button").forEach((b, j) => b.classList.toggle("on", j === i));
+    if (navigator.vibrate) navigator.vibrate(8);
   }
+}
+function wirePaging() {
+  const vp = document.getElementById("swipe");
+  let x0 = null, y0 = null, horiz = false, blockClick = false, lastX = 0, lastT = 0, vel = 0;
+  vp.addEventListener("click", e => { if (blockClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+  vp.onpointerdown = e => { x0 = lastX = e.clientX; y0 = e.clientY; lastT = performance.now(); vel = 0; horiz = false; };
+  vp.onpointermove = e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (!horiz) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { x0 = null; return; } // it's a scroll
+      if (Math.abs(dx) > 8) horiz = true; else return;
+    }
+    const now = performance.now();
+    vel = (e.clientX - lastX) / Math.max(1, now - lastT); lastX = e.clientX; lastT = now; // px per ms
+    const w = vp.clientWidth, i = ORDER.indexOf(S.stage);
+    let pos = i - dx / w;
+    // Rubber band past the first and last stage.
+    if (pos < 0) pos = pos * 0.3; if (pos > 2) pos = 2 + (pos - 2) * 0.3;
+    place(pos, false);
+  };
+  vp.onpointerup = vp.onpointercancel = e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0; x0 = null;
+    if (!horiz) return;
+    blockClick = true; setTimeout(() => { blockClick = false; }, 0);
+    const i = ORDER.indexOf(S.stage), w = vp.clientWidth;
+    let target = i;
+    if (Math.abs(vel) > 0.35) target = i + (vel < 0 ? 1 : -1);          // a flick
+    else if (Math.abs(dx) > w * 0.35) target = i + (dx < 0 ? 1 : -1);   // dragged past a third
+    settle(Math.max(0, Math.min(2, target)), vel);
+  };
 }
 const inFrame = new URLSearchParams(location.search).get("frame") || window.innerWidth < 500;
 if (inFrame) { document.body.className = "screen-frame a"; document.getElementById("host").remove(); draw(); }
