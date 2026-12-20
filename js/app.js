@@ -2404,7 +2404,19 @@ function refreshIdeaPanel() {
   const root = document.getElementById("idea-panel-root");
   const trip = getActiveTrip();
   if (!root || !trip) return;
+  // Redrawing replaces the whole panel, which would scroll it back to
+  // the top - so turning on "Needs a reservation" used to bounce you
+  // away from the fields it just opened (LUV-91). Keep where you were,
+  // unless this is a fresh panel or a different card (clicking another
+  // card while the panel is open), which should start at the top.
+  const panelKey = openIdeaId || openPlaceDay || "";
+  const body = root.querySelector(".idea-panel-body");
+  const sameItem = root.dataset.panelKey === panelKey;
+  const keepScroll = !panelJustOpened && sameItem && body ? body.scrollTop : 0;
+  root.dataset.panelKey = panelKey;
   root.innerHTML = ideaPanelHtml(trip);
+  const newBody = root.querySelector(".idea-panel-body");
+  if (newBody && keepScroll) newBody.scrollTop = keepScroll;
   panelJustOpened = false;
   wireSwipeToClose();
 }
