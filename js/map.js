@@ -65,18 +65,23 @@ function mapMessageHtml(text) {
 //   data.pins:     [{ id, lat, lng, html, title, rough }]
 //   data.routes:   [{ id, kind: "flight"|"transport", from:{lat,lng}, to:{lat,lng}, html, title, fromLabel, toLabel }]
 //   data.fallback: { lat, lng } to centre on when there's nothing to show
+//   data.messages: { offline, failed } text shown when the map can't load
 //   handlers:      { onClick(id), onHover(id|null), onView(visibleIds, allInView) }
 async function renderIdeasMap(slot, data, handlers) {
   mapHandlers = handlers || {};
+  // The words come from app.js (data.messages), since what to suggest
+  // depends on the screen: the laptop has the list beside the map, the
+  // phone doesn't.
+  const messages = data.messages || {};
   if (!navigator.onLine) {
-    slot.innerHTML = mapMessageHtml("The map needs a connection. Your ideas are all in the list.");
+    slot.innerHTML = mapMessageHtml(messages.offline || "The map needs a connection. Your ideas are all in the list.");
     return;
   }
   let maps;
   try {
     maps = await loadGoogleMaps();
   } catch (err) {
-    slot.innerHTML = mapMessageHtml("The map couldn't load right now. Your ideas are all in the list.");
+    slot.innerHTML = mapMessageHtml(messages.failed || "The map couldn't load right now. Your ideas are all in the list.");
     return;
   }
   // The slot may have been replaced by another redraw while Google loaded.

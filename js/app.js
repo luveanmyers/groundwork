@@ -1897,6 +1897,9 @@ function sizePhoneMap() {
 // Tapping a pin on a phone shows a preview card at the bottom of the map
 // instead of jumping straight into the full-screen panel. Tapping the
 // preview opens it; tapping empty map closes it.
+const PHONE_MAP_OFFLINE_HTML = `<span><b>No signal, so the map can't load.</b><br>To see a place offline, open its card and tap
+  <b>Open in Google Maps</b>. It works if you downloaded the area in Google Maps.</span>`;
+
 function showPhoneMapPreview(id) {
   const box = document.getElementById("mv-preview");
   const trip = getActiveTrip();
@@ -3111,7 +3114,14 @@ async function drawIdeasMap(trip) {
   // With nothing to draw, the map centres on the trip's destination.
   const fallback = onMap.length || !window.setoutGeocode ? null : await window.setoutGeocode.findCentre(trip);
   if (!slot.isConnected) return;
-  window.setoutMap.render(slot, { pins, routes, fallback }, {
+  // On a phone there's no list beside the map, so with no signal the
+  // message points to the card's Open in Google Maps instead (LUV-15:
+  // Luvean chose this over SetOut drawing its own offline map).
+  const messages = isPhoneIdeas() ? {
+    offline: PHONE_MAP_OFFLINE_HTML,
+    failed: PHONE_MAP_OFFLINE_HTML.replace("No signal, so the map can't load.", "The map couldn't load right now.")
+  } : null;
+  window.setoutMap.render(slot, { pins, routes, fallback, messages }, {
     onClick: (id) => (isPhoneIdeas() ? showPhoneMapPreview(id) : openIdeaPanel(id)),
     // Google calls this with null when the empty map is clicked, which on
     // a phone also closes the pin preview.

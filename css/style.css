@@ -1073,6 +1073,8 @@ body.is-dragging-card, body.is-dragging-card * { cursor: grabbing !important; }
 
 .mv-map { position: relative; border-radius: 24px; overflow: hidden; box-shadow: var(--shadow-card); border: 1px solid var(--border); background: #EEF1F4; }
 .mv-gslot, .mv-gmap { position: absolute; inset: 0; }
+/* When the map can't load, its controls have nothing to act on. */
+.mv-map:has(.mv-message) :is(.mv-chips, .mv-fit, .mv-expand, .mv-empty, .mv-preview) { display: none; }
 .mv-message { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; font-size: .9rem; font-weight: 600; color: var(--ink-soft); }
 .mv-empty { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: calc(100% - 40px); padding: 10px 16px; border-radius: 14px;
   background: rgba(255,255,255,.95); box-shadow: var(--shadow-card); font-size: .84rem; font-weight: 600; color: var(--ink-soft); text-align: center; }
@@ -3303,8 +3305,9 @@ button.cal-gap-flag {
      Edit / Share row (app.js lines them up with it). */
   .ideas-head-acts { display: flex; gap: 8px; position: absolute; right: 16px; }
   /* Keep room for them, so a longer sync status wraps rather than
-     running underneath. */
-  .header-meta-row:has(.ideas-head-acts:not(:empty)) { padding-right: 96px; }
+     running underneath. Only the part they overlap: the header's left
+     column already stops short of the menu button's column. */
+  .header-meta-row:has(.ideas-head-acts:not(:empty)) { padding-right: 44px; }
   .ideas-head-acts .filter-wrap { margin-right: 0; }
   .ideas-head-acts .filter-popover { left: auto; right: 0; }
   .head-icon-btn { position: relative; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; cursor: pointer;
