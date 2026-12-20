@@ -1132,6 +1132,26 @@ body.mv-full .mv-fit { right: 184px; }
 .gcluster .cat-tile .ico { width: 16px; height: 16px; }
 .gcluster b { margin-left: 14px; font-size: .85rem; }
 
+/* A cluster's list of cards (LUV-99): opens over the cluster, pointing
+   at it. map.js sets --x/--y to the cluster's spot on the map. */
+.gcluster-list { position: absolute; z-index: 4; left: var(--x); top: var(--y); transform: translate(-50%, calc(-100% - 22px)); width: 250px; max-height: 280px; overflow: auto;
+  background: #fff; border-radius: 16px; box-shadow: 0 18px 40px -14px rgba(40, 20, 60, .5); padding: 6px; animation: gcl-in .18s ease-out; }
+.gcluster-list.is-below { transform: translate(-50%, 22px); }
+.gcluster-list h5 { margin: 4px 8px 6px; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.gcluster-list button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; font: inherit; font-size: .85rem; font-weight: 650;
+  color: var(--ink); text-align: left; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
+.gcluster-list button:hover, .gcluster-list button:focus-visible { background: rgba(60, 30, 80, .06); }
+.gcluster-list .cat-tile { width: 26px; height: 26px; border-radius: 8px; flex: none; }
+.gcluster-list .cat-tile .ico { width: 16px; height: 16px; }
+.gcluster-list small { display: block; font-weight: 500; color: var(--ink-soft); font-size: .72rem; }
+.gcluster-list .gcl-zoom { justify-content: center; color: var(--ink-soft); font-size: .8rem; border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; margin-top: 4px; }
+@keyframes gcl-in { from { opacity: 0; } }
+/* On a phone it's a sheet at the bottom of the map, where the pin
+   preview card goes. */
+@media (max-width: 640px) {
+  .gcluster-list, .gcluster-list.is-below { left: 12px; right: 12px; top: auto; bottom: 96px; width: auto; transform: none; max-height: 50%; border-radius: 20px; padding: 8px; }
+}
+
 /* Phones get their own map layout in LUV-15; until then the list sits
    above a shorter map so nothing is cut off. */
 @media (max-width: 760px) {

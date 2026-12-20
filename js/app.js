@@ -1905,6 +1905,8 @@ function showPhoneMapPreview(id) {
   const trip = getActiveTrip();
   const idea = id && trip && getIdeas(trip.id).find((i) => i.id === id);
   if (!box) return;
+  // The pin stays lit (title showing) while its preview is up (LUV-99).
+  if (window.setoutMap) window.setoutMap.select(idea ? idea.id : null);
   if (!idea) { box.innerHTML = ""; box.hidden = true; return; }
   box.hidden = false;
   box.innerHTML = kanbanCardHtml(trip, idea, columnKeyForIdea(idea), { onMap: true });
@@ -3154,6 +3156,7 @@ async function drawIdeasMap(trip) {
     rough: idea.location.precision === "region",
     title: escapeHtml(idea.title || "Untitled idea"),
     titleText: idea.title || "Untitled idea",
+    stage: escapeHtml(KANBAN_COLUMN_LABELS[columnKeyForIdea(idea)] || ""),
     html: categoryTileHtml(idea.activityType)
   }));
   const routes = onMap.filter(isJourneyIdea).map((idea) => ({
@@ -3177,8 +3180,16 @@ async function drawIdeasMap(trip) {
     offline: PHONE_MAP_OFFLINE_HTML,
     failed: PHONE_MAP_OFFLINE_HTML.replace("No signal, so the map can't load.", "The map couldn't load right now.")
   } : null;
-  window.setoutMap.render(slot, { pins, routes, fallback, messages }, {
+  // The open card's pin stays lit (LUV-99). On a phone the preview card
+  // is redrawn hidden with the tab, so nothing is lit after a redraw.
+  const selectedId = isPhoneIdeas() ? null : openIdeaId;
+  window.setoutMap.render(slot, { pins, routes, fallback, messages, selectedId }, {
     onClick: (id) => (isPhoneIdeas() ? showPhoneMapPreview(id) : openIdeaPanel(id)),
+    // Clicking the empty map on a laptop closes the open card, which
+    // also clears its pin's highlight (the phone closes its preview
+    // through onHover(null) below).
+    onMapClick: () => { if (!isPhoneIdeas() && openIdeaId) closeIdeaPanel(); },
+    onClusterOpen: () => { if (isPhoneIdeas()) showPhoneMapPreview(null); },
     // Google calls this with null when the empty map is clicked, which on
     // a phone also closes the pin preview.
     onHover: (id) => { mapHoverId = id; markMapHover(id); if (!id && isPhoneIdeas()) showPhoneMapPreview(null); },
