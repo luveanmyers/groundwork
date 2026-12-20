@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUV-102: "New version ready" banner</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+/* ---- Mockup-only chrome (not part of the design) ---- */
+body { background: #EDE7EF; margin: 0; }
+.mk-bar { position: sticky; top: 0; z-index: 200; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 18px;
+  background: #1d1630; font: 600 13px/1 Inter, system-ui, sans-serif; color: #cfc6e4; }
+.mk-seg { display: flex; gap: 3px; padding: 4px; border-radius: 999px; background: #2b2242; }
+.mk-seg button { border: 0; background: none; color: #cfc6e4; padding: 8px 12px; border-radius: 999px; cursor: pointer; font: inherit; }
+.mk-seg button.on { background: #fff; color: #1d1630; }
+.mk-bar .lbl { opacity: .7; margin-left: 6px; }
+.mk-reset { margin-left: auto; border: 1px solid #4a3f66; background: none; color: #fff; padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; }
+.mk-note { max-width: 1180px; margin: 16px auto; padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,.75);
+  border: 1px dashed #cdbfd3; font: 14px/1.5 Inter, system-ui, sans-serif; color: #4b4352; }
+.mk-note b { color: #1A1420; }
+.stage { display: flex; justify-content: center; padding: 8px 18px 40px; }
+
+/* Fake screens. position: relative + transform make each frame the
+   containing block for position: fixed, so the banner sits inside it
+   exactly as it would on a real screen. */
+.frame { position: relative; transform: translateZ(0); overflow: hidden; background: var(--bg); box-shadow: 0 30px 60px -20px rgba(40,20,50,.35); }
+.frame.desk { width: 1180px; height: 700px; border-radius: 14px; display: flex; }
+.frame.phone { width: 390px; height: 800px; border-radius: 44px; border: 10px solid #111; }
+body[data-dev="desk"] .phone, body[data-dev="phone"] .desk { display: none; }
+
+.f-side { width: 232px; flex: none; background: rgba(255,255,255,.55); border-right: 1px solid var(--border); padding: 20px 14px; box-sizing: border-box; }
+.f-side .logo { font: 800 1.15rem var(--font-display); margin: 4px 8px 24px; }
+.f-side .it { padding: 10px 12px; border-radius: 12px; font-size: .9rem; color: var(--ink-soft); font-weight: 600; }
+.f-side .it.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
+.f-side .eb { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); margin: 18px 12px 6px; font-weight: 700; }
+.f-main { flex: 1; padding: 26px 30px; box-sizing: border-box; }
+.f-title { font: 800 1.6rem var(--font-display); margin: 0 0 4px; color: var(--ink); }
+.f-sub { color: var(--ink-soft); font-size: .9rem; margin: 0 0 20px; }
+.f-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.f-col h4 { margin: 0 0 10px; font-size: .85rem; color: var(--ink-soft); }
+.f-card { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-card); padding: 14px; margin-bottom: 10px; font-size: .88rem; font-weight: 650; color: var(--ink); }
+.f-card small { display: block; color: var(--ink-faint); font-weight: 500; margin-top: 4px; }
+.f-pill { position: absolute; bottom: 26px; left: calc(232px + (100% - 232px) / 2); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 999px; background: var(--ink); color: #fff;
+  font-weight: 650; font-size: .95rem; box-shadow: 0 16px 30px -10px rgba(26,20,32,.55); }
+.phone .f-main { padding: 54px 16px 0; }
+.phone .f-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.phone .f-tabs span { padding: 8px 12px; border-radius: 999px; font-size: .82rem; font-weight: 700; color: var(--ink-soft); background: rgba(255,255,255,.6); }
+.phone .f-tabs span.on { background: var(--ink); color: #fff; }
+.phone .f-pill { left: 50%; bottom: 78px; padding: 12px 20px; }
+.phone .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; background: var(--surface); border-top: 1px solid var(--border); }
+.phone .tabbar span { flex: 1; display: grid; place-items: center; font-size: .72rem; color: var(--ink-soft); font-weight: 600; }
+.phone .tabbar span.on { color: var(--accent); }
+body[data-scr="home"] .on-ideas, body[data-scr="ideas"] .on-home { display: none; }
+.f-home-card { height: 150px; border-radius: 22px; background: var(--hero-bg, linear-gradient(160deg, #241a4a, #e2708f)); margin-bottom: 14px; color:#fff; padding: 18px; box-sizing: border-box; font: 800 1.3rem var(--font-display); }
+
+/* ======================================================================
+   THE DESIGN BEING REVIEWED
+   ====================================================================== */
+
+/* --- Option A: dark pill at the bottom, same family as the toast and
+   the "Show map" pill. Stays up until you tap Refresh or ✕. --- */
+.upd { display: none; }
+body[data-opt="a"] .upd-a.show, body[data-opt="b"] .upd-b.show { display: flex; }
+
+.upd-a {
+  position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%);
+  align-items: center; gap: 12px; white-space: nowrap;
+  padding: 8px 8px 8px 16px; border-radius: var(--radius-pill);
+  background: var(--ink); color: #fff; font-size: .88rem; font-weight: 600;
+  box-shadow: 0 16px 30px -10px rgba(26, 20, 32, .55);
+  animation: upd-in .35s cubic-bezier(.34, 1.56, .64, 1);
+}
+.upd-a .spark { width: 18px; height: 18px; flex: none; }
+.upd-a .go { border: 0; cursor: pointer; font: inherit; font-weight: 800; font-size: .85rem; color: var(--on-accent);
+  background: var(--brand-grad); padding: 8px 14px; border-radius: var(--radius-pill); }
+.upd-a .x { border: 0; background: none; color: rgba(255,255,255,.6); cursor: pointer; width: 30px; height: 30px; border-radius: 50%; font-size: 1.1rem; line-height: 1; }
+.upd-a .x:hover { color: #fff; background: rgba(255,255,255,.1); }
+@keyframes upd-in { from { opacity: 0; transform: translate(-50%, 16px); } }
+/* Centered under the content, not the sidebar (matches the view pill). */
+.desk .upd-a { left: calc(232px + (100% - 232px) / 2); }
+/* Moves up when the "Show map" pill is on screen. */
+body[data-scr="ideas"] .desk .upd-a { bottom: 92px; }
+.phone .upd-a { bottom: 78px; }
+body[data-scr="ideas"] .phone .upd-a { bottom: 136px; }
+
+/* --- Option B: a strip across the top of the content. --- */
+.upd-b {
+  position: absolute; z-index: 60; top: 0; left: 0; right: 0;
+  align-items: center; justify-content: center; gap: 12px;
+  padding: 10px 16px; background: var(--accent-soft); color: var(--accent);
+  font-size: .86rem; font-weight: 650; border-bottom: 1px solid var(--border);
+}
+.desk .upd-b { left: 232px; }
+.phone .upd-b { top: 0; padding-top: 14px; font-size: .8rem; }
+.upd-b .go { border: 0; background: none; font: inherit; font-weight: 800; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.upd-b .x { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 1rem; opacity: .6; }
+body[data-opt="b"] .f-main { padding-top: 64px; }
+body[data-opt="b"] .phone .f-main { padding-top: 72px; }
+
+/* Tapped Refresh: the screen dims for the moment the page reloads. */
+.reload { position: absolute; inset: 0; z-index: 90; display: none; place-items: center; background: rgba(255,244,238,.8);
+  font: 700 .95rem var(--font-body); color: var(--ink-soft); }
+.reload.show { display: grid; }
+</style>
+</head>
+<body data-dev="desk" data-opt="a" data-scr="ideas">
+
+<div class="mk-bar">
+  <div class="mk-seg" data-k="dev"><button data-v="desk" class="on">Computer</button><button data-v="phone">Phone</button></div>
+  <span class="lbl">Option</span>
+  <div class="mk-seg" data-k="opt"><button data-v="a" class="on">A · Bottom pill (recommended)</button><button data-v="b">B · Top strip</button></div>
+  <span class="lbl">Screen</span>
+  <div class="mk-seg" data-k="scr"><button data-v="ideas" class="on">Ideas board</button><button data-v="home">Home</button></div>
+  <button class="mk-reset" onclick="resetBanner()">Show banner again</button>
+</div>
+
+<div class="mk-note">
+  <b>What this is:</b> after a release, the app quietly downloads the new version in the background. Once it has the whole thing, this banner appears.
+  <b>Refresh</b> reloads into the new version (try it). <b>✕</b> hides it; the next time the app opens it's already on the new version.
+  It never shows offline, and it stays out of the way while a card panel is open or you're dragging.
+  The Ideas board shows how it stacks with the "Show map" pill; Home has no pill.
+</div>
+
+<div class="stage">
+  <!-- Computer -->
+  <div class="frame desk">
+    <aside class="f-side">
+      <div class="logo">SetOut</div>
+      <div class="it on-ideas">Home</div><div class="it on-home on">Home</div>
+      <div class="eb on-ideas">Athens + Scotland</div>
+      <div class="it on-ideas on">Ideas</div><div class="it on-ideas">Calendar</div><div class="it on-ideas">Packing</div><div class="it on-ideas">Budget</div>
+    </aside>
+    <main class="f-main">
+      <div class="on-ideas">
+        <h1 class="f-title">Athens + Scotland</h1><p class="f-sub">Jul 2027 · 18 days</p>
+        <div class="f-cols">
+          <div class="f-col"><h4>Ideas</h4><div class="f-card">Quiraing walk<small>Isle of Skye</small></div><div class="f-card">Talisker distillery<small>Isle of Skye</small></div></div>
+          <div class="f-col"><h4>Considering</h4><div class="f-card">Acropolis at opening<small>Athens</small></div></div>
+          <div class="f-col"><h4>Decided</h4><div class="f-card">Flight PHL → ATH<small>Jul 3</small></div></div>
+        </div>
+        <div class="f-pill">Show map</div>
+      </div>
+      <div class="on-home">
+        <h1 class="f-title">Hi Luvean</h1><p class="f-sub">Your next trip</p>
+        <div class="f-home-card">Athens + Scotland</div>
+      </div>
+    </main>
+    <div class="upd upd-a show" role="status"><svg class="spark" viewBox="0 0 24 24" fill="none" stroke="#FFB08A" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>
+      New version ready<button class="go" onclick="doRefresh(this)">Refresh</button><button class="x" aria-label="Not now" onclick="hideBanner()">✕</button></div>
+    <div class="upd upd-b show" role="status">A new version of SetOut is ready.<button class="go" onclick="doRefresh(this)">Refresh</button><button class="x" aria-label="Not now" onclick="hideBanner()">✕</button></div>
+    <div class="reload">Loading the new version…</div>
+  </div>
+
+  <!-- Phone -->
+  <div class="frame phone">
+    <main class="f-main">
+      <div class="on-ideas">
+        <h1 class="f-title">Athens + Scotland</h1><p class="f-sub">Jul 2027 · 18 days</p>
+        <div class="f-tabs"><span class="on">Ideas</span><span>Considering</span><span>Decided</span></div>
+        <div class="f-card">Quiraing walk<small>Isle of Skye</small></div><div class="f-card">Talisker distillery<small>Isle of Skye</small></div><div class="f-card">Old Man of Storr<small>Isle of Skye</small></div>
+        <div class="f-pill">Show map</div>
+      </div>
+      <div class="on-home">
+        <h1 class="f-title">Hi Luvean</h1><p class="f-sub">Your next trip</p>
+        <div class="f-home-card">Athens + Scotland</div>
+      </div>
+    </main>
+    <nav class="tabbar"><span class="on">Ideas</span><span>Calendar</span><span>Today</span><span>More</span></nav>
+    <div class="upd upd-a show" role="status"><svg class="spark" viewBox="0 0 24 24" fill="none" stroke="#FFB08A" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>
+      New version ready<button class="go" onclick="doRefresh(this)">Refresh</button><button class="x" aria-label="Not now" onclick="hideBanner()">✕</button></div>
+    <div class="upd upd-b show" role="status">New version ready.<button class="go" onclick="doRefresh(this)">Refresh</button><button class="x" aria-label="Not now" onclick="hideBanner()">✕</button></div>
+    <div class="reload">Loading the new version…</div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll(".mk-seg").forEach((seg) => seg.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  document.body.dataset[seg.dataset.k] = b.dataset.v;
+}));
+function hideBanner() { document.querySelectorAll(".upd").forEach((u) => u.classList.remove("show")); }
+function resetBanner() {
+  document.querySelectorAll(".reload").forEach((r) => r.classList.remove("show"));
+  document.querySelectorAll(".upd").forEach((u) => { u.classList.remove("show"); void u.offsetWidth; u.classList.add("show"); });
+}
+function doRefresh(btn) {
+  const r = btn.closest(".frame").querySelector(".reload");
+  hideBanner(); r.classList.add("show");
+  setTimeout(() => r.classList.remove("show"), 1100);
+}
+</script>
+</body></html>
