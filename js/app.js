@@ -111,6 +111,14 @@ function isCalendarPopoverOpen() {
 // treatment as everything else in this block.
 let ideasView = "board";
 
+// Phone Ideas board (LUV-15): which stage is on screen. A phone shows one
+// stage at a time instead of three columns. Not remembered: every time a
+// trip opens it starts on Ideas.
+let phoneIdeasStage = "ideas";
+// The card's stage when its panel opened, so closing the panel can tell
+// whether it moved (and say so with an Undo).
+let panelOpenedColumn = null;
+
 // Map view (LUV-9). Which cards are inside the map's current view
 // (null until the map reports, meaning "show everything"), which card
 // the mouse is over, and the trip the map last drew - switching trips
@@ -1260,6 +1268,7 @@ function openTrip(tripId, tab) {
   isShareOpen = false;
   isEditTripOpen = false;
   ideaFilters = defaultIdeaFilters();
+  phoneIdeasStage = "ideas";
   openIdeaId = null;
   openPlaceDay = null;
   placeDraft = null;
@@ -1298,7 +1307,7 @@ function confirmDeleteTrip(tripId) {
 function renderTripScreen(trip) {
   appRoot().innerHTML = `
     <header class="app-header">
-      ${subpageHeaderHtml(`<h1 class="page-title">${escapeHtml(trip.name)}</h1><div class="muted small">${escapeHtml(trip.destination || "")} ${formatDateRange(trip.startDate, trip.endDate)}</div>`, editTripChipHtml() + shareChipHtml(trip))}
+      ${subpageHeaderHtml(`<h1 class="page-title">${escapeHtml(trip.name)}</h1><div class="muted small">${escapeHtml(trip.destination || "")} ${formatDateRange(trip.startDate, trip.endDate)}</div>`, editTripChipHtml() + shareChipHtml(trip) + `<span class="ideas-head-acts" id="ideas-head-acts"></span>`)}
     </header>
     <main class="screen" id="tab-content"></main>
     <nav class="tab-bar">
@@ -1606,6 +1615,9 @@ function renderTabContent(trip) {
   if (currentTab === "itinerary") watchCalendarWeeks();
   if (currentTab === "itinerary" && isPhoneCalendar()) restorePhoneStrip();
   if (currentTab === "ideas" && ideasView === "map") drawIdeasMap(trip);
+  renderIdeasHeadActs(trip);
+  if (currentTab === "ideas" && ideasView === "board" && isPhoneIdeas()) wirePhoneStages();
+  if (currentTab === "ideas" && ideasView === "map" && isPhoneIdeas()) sizePhoneMap();
   wireSwipeToClose();
 }
 
@@ -1648,7 +1660,10 @@ function columnKeyForIdea(idea) {
 function ideasTabHtml(trip) {
   const allIdeas = getIdeas(trip.id);
   const activeFilters = activeIdeaFilterCount();
-  const toolbar = `
+  const phone = isPhoneIdeas();
+  // On a phone, Filters and + live in the header (renderIdeasHeadActs)
+  // and the pill switches views, so the toolbar row goes away entirely.
+  const toolbar = phone ? "" : `
     <div class="ideas-toolbar-row">
       <div class="add-wrap">
         <button type="button" class="pill-btn" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-expanded="${isQuickAddOpen || isMapQuickAddOpen}">${boardIconSvg("i-plus")}Add idea</button>
@@ -1672,7 +1687,8 @@ function ideasTabHtml(trip) {
   // which view you're looking at it through. (Stage isn't a filter: the
   // board shows stages as columns, and the map has its own stage switch.)
   const visibleIdeas = applyIdeaFilters(allIdeas);
-  const boardOrMap = ideasView === "map" ? mapViewHtml(visibleIdeas) : kanbanBoardHtml(trip, visibleIdeas);
+  const boardOrMap = ideasView === "map" ? mapViewHtml(visibleIdeas)
+    : phone ? phoneStagesHtml(trip, visibleIdeas) : kanbanBoardHtml(trip, visibleIdeas);
 
   // The floating pill hides while a card's side panel is open: it would
   // otherwise sit half under the panel's edge (LUV-90, item 9).
@@ -1716,6 +1732,189 @@ function ideasViewToggleHtml() {
 function setIdeasView(view) {
   ideasView = view;
   renderTabContent(getActiveTrip());
+}
+
+/* ---- Phone Ideas board (LUV-15) ----
+   Reviewed in mockup/phone-ideas-board-mockup.html. At phone width the
+   three columns become three "pages" side by side in one row (the
+   track). Only one fits on screen; the stage tabs above show which. Like
+   paging between iPhone home screens, the row follows your finger
+   exactly as you swipe, so the next stage slides into view, and it
+   settles on a stage when you let go. Cards don't drag on a phone: a
+   card changes stage from the Stage control in its panel. */
+const PHONE_IDEAS_QUERY = window.matchMedia("(max-width: 640px)");
+function isPhoneIdeas() { return PHONE_IDEAS_QUERY.matches; }
+// Crossing the phone width (rotating a tablet, resizing a window) swaps
+// the board's whole layout, so redraw it.
+PHONE_IDEAS_QUERY.addEventListener("change", () => {
+  if (currentScreen === "trip" && currentTab === "ideas") renderTabContent(getActiveTrip());
+});
+
+const PHONE_EMPTY_TEXT = {
+  ideas: "Tap + to add your first idea.",
+  plan: "Nothing here yet. Open a card and change its Stage to move it here.",
+  itinerary: "Nothing here yet. Open a card and change its Stage to move it here."
+};
+
+function phoneStagesHtml(trip, visibleIdeas) {
+  const byColumn = { ideas: [], plan: [], itinerary: [] };
+  visibleIdeas.forEach((idea) => byColumn[columnKeyForIdea(idea)].push(idea));
+  const tabs = KANBAN_COLUMN_ORDER.map((key) => `
+    <button type="button" class="${key === phoneIdeasStage ? "on" : ""}" onclick="goPhoneStage('${key}')" aria-pressed="${key === phoneIdeasStage}">
+      <span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[key]}"></span>${KANBAN_COLUMN_LABELS[key]}<b>${byColumn[key].length}</b>
+    </button>`).join("");
+  const pages = KANBAN_COLUMN_ORDER.map((key) => {
+    const cards = sortColumnIdeas(key, byColumn[key]).map((idea) => kanbanCardHtml(trip, idea, key)).join("");
+    return `<div class="phone-stage-page" data-column="${key}">${cards || `<p class="phone-stage-empty">${PHONE_EMPTY_TEXT[key]}</p>`}</div>`;
+  }).join("");
+  return `
+    <div class="phone-stage-tabs" id="phone-stage-tabs" role="group" aria-label="Stage">
+      <span class="phone-stage-thumb" id="phone-stage-thumb"></span>${tabs}
+    </div>
+    <div class="phone-stage-viewport" id="phone-stage-viewport">
+      <div class="phone-stage-track" id="phone-stage-track">${pages}</div>
+    </div>`;
+}
+
+// The Filters and + buttons sit in the trip header on a phone. They're
+// redrawn with the tab content (not the header) so the filter count and
+// the open popover stay current.
+function renderIdeasHeadActs(trip) {
+  const slot = document.getElementById("ideas-head-acts");
+  if (!slot) return;
+  if (!(currentTab === "ideas" && isPhoneIdeas())) { slot.innerHTML = ""; return; }
+  const activeFilters = activeIdeaFilterCount();
+  // The overlay that closes the popover lives in here too: the header is
+  // its own layer (it's sticky), so an overlay outside it would sit on
+  // top of the popover and swallow its taps.
+  slot.innerHTML = `
+    ${isFilterOpen ? `<div class="filter-overlay" onclick="toggleIdeaFilters()"></div>` : ""}
+    <div class="filter-wrap">
+      <button type="button" class="head-icon-btn ${activeFilters ? "is-active" : ""}" onclick="event.stopPropagation(); toggleIdeaFilters()"
+              aria-expanded="${isFilterOpen}" aria-label="Filters${activeFilters ? ` (${activeFilters} on)` : ""}">
+        ${boardIconSvg("i-filter")}${activeFilters ? `<span class="filter-count">${activeFilters}</span>` : ""}
+      </button>
+      ${isFilterOpen ? ideaFilterPopoverHtml(getIdeas(trip.id)) : ""}
+    </div>
+    <button type="button" class="head-icon-btn is-add" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-label="Add idea">${boardIconSvg("i-plus")}</button>`;
+  // Lined up with the Edit / Share row, at the right edge. (Beside the
+  // trip name, as in the mockup, they ran into the menu button and the
+  // dates line in the real header.)
+  const row = document.querySelector(".app-header .header-meta-row");
+  if (row) slot.style.top = `${row.offsetTop + row.offsetHeight / 2 - 20}px`;
+}
+
+// pos is where the row sits, counted in stages: 0 is Ideas, 1 Considering,
+// 2 Decided, and anything in between mid-swipe. The track and the tab
+// highlight are both drawn from it, so they can't get out of step.
+const PHONE_STAGE_EASE = "cubic-bezier(.22, 1, .36, 1)"; // quick start, long gentle stop, like iOS
+function placePhoneStage(pos, animateMs) {
+  const track = document.getElementById("phone-stage-track");
+  const thumb = document.getElementById("phone-stage-thumb");
+  if (!track || !thumb) return;
+  const t = animateMs && !prefersReducedMotion ? `transform ${animateMs}ms ${PHONE_STAGE_EASE}` : "none";
+  track.style.transition = t;
+  thumb.style.transition = t;
+  track.style.transform = `translateX(${-pos * 100 / 3}%)`;
+  thumb.style.transform = `translateX(calc(${pos} * (100% + 4px)))`;
+}
+
+// The viewport is as tall as the page on screen, so a short stage doesn't
+// leave a long empty scroll left over from a taller one.
+function fitPhoneStageHeight() {
+  const vp = document.getElementById("phone-stage-viewport");
+  const page = vp && vp.querySelector(`.phone-stage-page[data-column="${phoneIdeasStage}"]`);
+  if (page) vp.style.height = `${page.offsetHeight}px`;
+}
+
+function settlePhoneStage(key, velocity) {
+  const ms = Math.max(240, Math.min(420, 420 - Math.abs(velocity || 0) * 120)); // a flick finishes faster
+  phoneIdeasStage = key;
+  placePhoneStage(KANBAN_COLUMN_ORDER.indexOf(key), ms);
+  document.querySelectorAll("#phone-stage-tabs button").forEach((b, i) => {
+    const on = KANBAN_COLUMN_ORDER[i] === key;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
+  fitPhoneStageHeight();
+}
+
+function goPhoneStage(key) { settlePhoneStage(key, 0); }
+
+function wirePhoneStages() {
+  placePhoneStage(KANBAN_COLUMN_ORDER.indexOf(phoneIdeasStage), 0);
+  fitPhoneStageHeight();
+  const vp = document.getElementById("phone-stage-viewport");
+  if (!vp) return;
+  let x0 = null, y0 = null, horiz = false, lastX = 0, lastT = 0, vel = 0;
+  vp.onpointerdown = (e) => { x0 = lastX = e.clientX; y0 = e.clientY; lastT = performance.now(); vel = 0; horiz = false; };
+  vp.onpointermove = (e) => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (!horiz) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { x0 = null; return; } // it's a scroll
+      if (Math.abs(dx) > 8) {
+        horiz = true;
+        // Show every page while swiping, so the next one is there to see.
+        vp.style.height = `${Math.max(...[...vp.querySelectorAll(".phone-stage-page")].map((p) => p.offsetHeight))}px`;
+      } else return;
+    }
+    const now = performance.now();
+    vel = (e.clientX - lastX) / Math.max(1, now - lastT); // px per ms
+    lastX = e.clientX; lastT = now;
+    let pos = KANBAN_COLUMN_ORDER.indexOf(phoneIdeasStage) - dx / vp.clientWidth;
+    // A rubber-band stretch past the first and last stage.
+    if (pos < 0) pos *= 0.3;
+    if (pos > 2) pos = 2 + (pos - 2) * 0.3;
+    placePhoneStage(pos, 0);
+  };
+  vp.onpointerup = vp.onpointercancel = (e) => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0;
+    x0 = null;
+    if (!horiz) return;
+    const i = KANBAN_COLUMN_ORDER.indexOf(phoneIdeasStage);
+    let target = i;
+    if (Math.abs(vel) > 0.35) target = i + (vel < 0 ? 1 : -1);              // a flick
+    else if (Math.abs(dx) > vp.clientWidth * 0.35) target = i + (dx < 0 ? 1 : -1); // past a third
+    settlePhoneStage(KANBAN_COLUMN_ORDER[Math.max(0, Math.min(2, target))], vel);
+  };
+}
+
+// The phone map fills the screen between the header and the tab bar.
+// Measured rather than set in CSS because the header's height varies,
+// and because 100vh on iPhone Safari includes the area behind its
+// toolbar; innerHeight is the part you can actually see.
+function sizePhoneMap() {
+  const map = document.querySelector(".mv-map");
+  const bar = document.querySelector(".tab-bar");
+  if (!map) return;
+  const top = map.getBoundingClientRect().top + window.scrollY;
+  const barH = bar ? bar.offsetHeight : 0;
+  map.style.height = `${Math.max(320, window.innerHeight - top - barH - 12)}px`;
+}
+
+// Tapping a pin on a phone shows a preview card at the bottom of the map
+// instead of jumping straight into the full-screen panel. Tapping the
+// preview opens it; tapping empty map closes it.
+function showPhoneMapPreview(id) {
+  const box = document.getElementById("mv-preview");
+  const trip = getActiveTrip();
+  const idea = id && trip && getIdeas(trip.id).find((i) => i.id === id);
+  if (!box) return;
+  if (!idea) { box.innerHTML = ""; box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = kanbanCardHtml(trip, idea, columnKeyForIdea(idea), { onMap: true });
+}
+
+// "Open in Google Maps" (phone only): a Google Maps link opens the Google
+// Maps app when it's installed, which works offline for areas downloaded
+// there before the trip. Uses the looked-up spot when there is one, so
+// the pin matches SetOut's; otherwise the typed address or region.
+function googleMapsUrl(idea) {
+  const loc = idea.location || {};
+  const query = loc.lat != null && loc.lng != null ? `${loc.lat},${loc.lng}` : (loc.placeName || idea.region || "");
+  return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : "";
 }
 
 // Small line icon from the sprite in index.html.
@@ -1920,6 +2119,8 @@ function handleQuickAdd(event, inputId) {
   justAddedIdeaId = added && added.id;
   // A filter could hide the new card; clear filters so you see it land.
   if (isAnyIdeaFilterActive()) ideaFilters = defaultIdeaFilters();
+  // On a phone, jump to the Ideas stage, where new cards go.
+  phoneIdeasStage = "ideas";
   // Stays on whichever view you added from. On the map the card itself
   // isn't visible, so a toast confirms it landed.
   renderTabContent(trip);
@@ -2163,6 +2364,8 @@ function openIdeaPanel(ideaId) {
   openPlaceDay = null;
   placeDraft = null;
   openIdeaId = ideaId;
+  const opened = getActiveTrip() && getIdeas(getActiveTrip().id).find((i) => i.id === ideaId);
+  panelOpenedColumn = opened ? columnKeyForIdea(opened) : null;
   panelJustOpened = !wasOpen;
   refreshIdeaPanel();
   renderTabContent(getActiveTrip());
@@ -2170,12 +2373,26 @@ function openIdeaPanel(ideaId) {
 
 function closeIdeaPanel() {
   flushPanelSave();
+  // On a phone the card leaves the stage you're looking at when its
+  // Stage changed, so say where it went, with an Undo.
+  const trip = getActiveTrip();
+  const closedId = openIdeaId;
+  const from = panelOpenedColumn;
+  const idea = trip && closedId && currentTab === "ideas" && getIdeas(trip.id).find((i) => i.id === closedId);
+  const moved = idea && isPhoneIdeas() && from && columnKeyForIdea(idea) !== from;
+  panelOpenedColumn = null;
   openIdeaId = null;
   openPlaceDay = null;
   placeDraft = null;
   const el = document.getElementById("idea-panel-root");
   if (el) el.innerHTML = "";
   renderTabContent(getActiveTrip());
+  if (moved) {
+    showToast(`Moved to ${KANBAN_COLUMN_LABELS[columnKeyForIdea(idea)]}`, {
+      label: "Undo",
+      run: () => moveIdeaToColumn(trip.id, closedId, from)
+    });
+  }
 }
 
 // Redraws just the panel. Called after anything that changes which
@@ -2237,6 +2454,7 @@ function ideaPanelHtml(trip) {
 
       <div class="idea-panel-body">
         <div class="pf"><span>Stage</span><div class="stage-pick">${stagePick}</div></div>
+        ${googleMapsUrl(idea) ? `<a class="gmaps-btn" href="${escapeHtml(googleMapsUrl(idea))}" target="_blank" rel="noopener">${boardIconSvg("i-nav")}Open in Google Maps</a>` : ""}
 
         <section class="pf-section"><h4>What &amp; where</h4>
           <div class="pf"><span>Type</span><div class="type-pick">${typePick}</div></div>
@@ -2493,6 +2711,10 @@ function ideaPointerDown(event) {
   if (event.button > 0 || boardDrag) return;
   if (event.target.closest("a, button, input, textarea, select")) return;
   const card = event.currentTarget;
+  // On the phone board cards never drag (they change stage in the
+  // panel), so any press is treated like a touch with no hold: moving
+  // means scrolling or swiping stages, lifting without moving opens it.
+  if (isPhoneIdeas()) { boardPress = { card, x: event.clientX, y: event.clientY, touch: true, holdTimer: null }; return; }
   boardPress = { card, x: event.clientX, y: event.clientY, touch: event.pointerType === "touch", holdTimer: null };
   if (boardPress.touch) {
     boardPress.holdTimer = setTimeout(() => {
@@ -2807,7 +3029,8 @@ function mapViewHtml(visibleIdeas) {
           ${chip("all", "All", stages.length === 0, false)}
           ${KANBAN_COLUMN_ORDER.map((key) => chip(key, KANBAN_COLUMN_LABELS[key], stages.includes(key), true)).join("")}
         </div>
-        <button type="button" class="mv-fit" onclick="fitIdeasMapToAll()">Fit all</button>
+        <button type="button" class="mv-fit" onclick="fitIdeasMapToAll()" aria-label="Fit all"><span class="mv-fit-text">Fit all</span>${boardIconSvg("i-fit", "mv-fit-ico")}</button>
+        <div class="mv-preview" id="mv-preview" hidden></div>
         <button type="button" class="mv-expand" onclick="toggleMapFullScreen()" aria-pressed="${isMapFullScreen}"
                 aria-label="${isMapFullScreen ? "Exit full screen" : "Full screen map"}" title="${isMapFullScreen ? "Exit full screen (Esc)" : "Full screen"}">${mapExpandIconHtml()}</button>
         ${mapShownIdeas.some(isIdeaOnMap) ? "" : `<div class="mv-empty">Add an address or region to a card and it'll appear here.</div>`}
@@ -2889,8 +3112,10 @@ async function drawIdeasMap(trip) {
   const fallback = onMap.length || !window.setoutGeocode ? null : await window.setoutGeocode.findCentre(trip);
   if (!slot.isConnected) return;
   window.setoutMap.render(slot, { pins, routes, fallback }, {
-    onClick: (id) => openIdeaPanel(id),
-    onHover: (id) => { mapHoverId = id; markMapHover(id); },
+    onClick: (id) => (isPhoneIdeas() ? showPhoneMapPreview(id) : openIdeaPanel(id)),
+    // Google calls this with null when the empty map is clicked, which on
+    // a phone also closes the pin preview.
+    onHover: (id) => { mapHoverId = id; markMapHover(id); if (!id && isPhoneIdeas()) showPhoneMapPreview(null); },
     onView: (ids, allInView) => {
       const next = allInView ? null : ids;
       if (JSON.stringify(next) === JSON.stringify(mapInViewIds)) return;

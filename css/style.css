@@ -3290,3 +3290,73 @@ button.cal-gap-flag {
 /* In the phone's add sheet the grid sits in the sheet instead of floating */
 .add-sheet .qa-grid { position: static; width: auto; margin-top: 8px; box-shadow: none; }
 .add-sheet .qa-grid-exp { grid-template-columns: repeat(2, 1fr); }
+
+/* ---- Phone Ideas board (LUV-15) ----
+   One stage at a time, paged like iPhone home screens (see app.js's
+   phoneStagesHtml). Reviewed in mockup/phone-ideas-board-mockup.html.
+   Everything here is phone-only; wider screens hide it. It sits at the
+   end of the file so it wins over the board and map rules above. */
+.ideas-head-acts, .mv-fit-ico, .mv-preview, .gmaps-btn { display: none; }
+
+@media (max-width: 640px) {
+  /* Filters and + sit at the right of the header, level with the
+     Edit / Share row (app.js lines them up with it). */
+  .ideas-head-acts { display: flex; gap: 8px; position: absolute; right: 16px; }
+  /* Keep room for them, so a longer sync status wraps rather than
+     running underneath. */
+  .header-meta-row:has(.ideas-head-acts:not(:empty)) { padding-right: 96px; }
+  .ideas-head-acts .filter-wrap { margin-right: 0; }
+  .ideas-head-acts .filter-popover { left: auto; right: 0; }
+  .head-icon-btn { position: relative; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+  .head-icon-btn.is-active { border-color: var(--accent-vivid); color: var(--accent); }
+  .head-icon-btn.is-add { border: 0; background: var(--brand-grad); color: var(--on-accent); box-shadow: var(--btn-shadow); }
+  .head-icon-btn .filter-count { position: absolute; top: -6px; right: -6px; }
+
+  /* Stage tabs: the white highlight (thumb) is drawn from the same
+     position as the cards, so it slides with your finger. */
+  .phone-stage-tabs { position: relative; display: flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 16px;
+    background: rgba(255, 255, 255, .6); border: 1px solid var(--border); }
+  .phone-stage-tabs button { position: relative; z-index: 1; flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 650; color: var(--ink-soft); padding: 9px 4px; border-radius: 12px; cursor: pointer;
+    transition: color .2s; white-space: nowrap; }
+  .phone-stage-tabs button.on { color: var(--ink); }
+  .phone-stage-tabs button b { font-size: .72rem; color: var(--ink-faint); }
+  .phone-stage-tabs .kanban-column-dot { width: 8px; height: 8px; }
+  .phone-stage-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 16px) / 3); border-radius: 12px;
+    background: var(--surface); box-shadow: var(--shadow-card); will-change: transform; }
+
+  /* The viewport runs edge to edge (cancelling the screen's 16px side
+     padding) so the next stage slides in from the edge of the phone. */
+  .phone-stage-viewport { overflow: hidden; touch-action: pan-y; margin: 0 -16px; transition: height .25s ease; }
+  .phone-stage-track { display: flex; width: 300%; align-items: flex-start; will-change: transform; }
+  .phone-stage-page { width: calc(100% / 3); box-sizing: border-box; padding: 0 16px 120px; display: grid; gap: 10px; align-content: start; }
+  .phone-stage-empty { text-align: center; color: var(--ink-soft); font-size: .88rem; padding: 40px 20px; margin: 0; }
+
+  /* The view pill, just above the tab bar. */
+  .ideas-toolbar-row .view-toggle { display: none; }
+  .view-pill {
+    display: inline-flex; align-items: center; gap: 8px; position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    border: 0; font: inherit; font-size: .95rem; font-weight: 650; padding: 12px 20px; border-radius: var(--radius-pill);
+    background: var(--ink); color: #fff; cursor: pointer; box-shadow: 0 16px 30px -10px rgba(26, 20, 32, .55);
+  }
+  .view-pill .ico { width: 18px; height: 18px; }
+  body:has(.view-pill) .app-toast { bottom: calc(122px + env(safe-area-inset-bottom)); }
+
+  /* Map: fills the screen (height set in sizePhoneMap); no list under it. */
+  .mv { display: block; height: auto; min-height: 0; }
+  .mv-list { display: none; }
+  .mv-map { border-radius: 20px; }
+  .mv-chips { top: 10px; left: 10px; right: 10px; flex-wrap: nowrap; overflow-x: auto; }
+  .mv-fit { top: 64px; right: 10px; bottom: auto; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+  .mv-fit-text { display: none; }
+  .mv-fit-ico { display: block; }
+  .mv-preview { display: block; position: absolute; left: 12px; right: 12px; bottom: 96px; z-index: 3; animation: sheet-up .35s cubic-bezier(.34, 1.56, .64, 1); }
+  .mv-preview[hidden] { display: none; }
+  .mv-empty { bottom: 100px; }
+
+  /* Open in Google Maps, in the card panel. */
+  .gmaps-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; margin: 0 0 14px; border-radius: 14px;
+    border: 1px solid var(--border); background: #fff; font-size: .9rem; font-weight: 700; color: var(--accent); text-decoration: none; }
+}
