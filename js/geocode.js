@@ -36,9 +36,13 @@
     1. the Address or meeting point, if there is one  -> "address"
     2. the card's title plus its region                -> "place"
     3. the region on its own (its center point)        -> "region"
-  The trip's destination is added to each search so "Perth" means
-  Perth, Scotland rather than Perth, Australia, with a second try
-  without it in case the extra words get in the way. The word on the
+  Every search is kept inside the trip's countries (LUV-98), so
+  "Perth" means Perth, Scotland rather than Perth, Australia, and
+  "Glencoe" can't land in Illinois. The countries come from the trip's
+  destination, read one part at a time: "Athens + Scotland" is Greece
+  and the UK. Only when no country can be worked out (no destination,
+  or one the service can't find) does it fall back to the old way:
+  adding the destination's words to each search. The word on the
   right is saved as location.precision so the map can later show rough
   pins differently from exact ones.
 */
@@ -99,13 +103,25 @@ function needsLookup(idea) {
 // Searches for one end of a journey. Flight ends are usually airport
 // codes ("EDI"), which Nominatim finds far more reliably with "airport"
 // added. The trip's destination is tried as context, then left off.
-function endSearchAttempts(trip, idea, end) {
+//
+// Journey ends are searched inside the trip's countries first, then
+// anywhere (LUV-98): a flight home starts at your own airport ("PHL"),
+// which is outside the trip, but "Mallaig" should still mean Scotland.
+// Returns [{ query, countries }].
+function endSearchAttempts(trip, idea, end, countries) {
   const text = (idea[end] || "").trim();
-  const destination = trip.destination || "";
   const base = idea.activityType === "flight" ? `${text} airport` : text;
-  const attempts = [joinSearchParts([base, destination]), joinSearchParts([base])];
-  if (idea.activityType === "flight") attempts.push(joinSearchParts([text]));
-  return [...new Set(attempts.filter(Boolean))];
+  const attempts = countries
+    ? [{ query: base, countries: countries.codes }, { query: base, countries: [] }]
+    : [{ query: joinSearchParts([base, trip.destination || ""]), countries: [] }, { query: joinSearchParts([base]), countries: [] }];
+  if (idea.activityType === "flight") attempts.push({ query: joinSearchParts([text]), countries: [] });
+  const seen = new Set();
+  return attempts.filter((a) => {
+    const key = `${a.query.toLowerCase()}|${a.countries.join(",")}`;
+    if (!a.query || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 // Joins the non-empty pieces into one search, dropping repeats: a
@@ -123,11 +139,55 @@ function joinSearchParts(parts) {
   return kept.join(", ");
 }
 
+/* ---- The trip's countries (LUV-98) ---- */
+// "Athens + Scotland" -> ["Athens", "Scotland"]. Split on +, &, /,
+// commas and the word "and", since a destination is typed freely.
+function destinationParts(destination) {
+  return (destination || "").split(/\s*(?:\+|&|\/|,|\band\b)\s*/i).map((p) => p.trim()).filter(Boolean);
+}
+
+// The countries a trip covers, as { codes: ["gr", "gb"], boxes: [...] },
+// or null when none can be worked out. Each part of the destination is
+// looked up once to learn its country; each country is then looked up
+// once for its outline box (used to spot pins that landed outside, see
+// recheckOutsidePins). Kept in memory for the session, never saved:
+// changing the destination just works it out again.
+const tripCountryCache = new Map();
+function tripCountries(trip) {
+  const key = (trip.destination || "").trim().toLowerCase();
+  if (!key) return Promise.resolve(null);
+  if (!tripCountryCache.has(key)) {
+    const work = (async () => {
+      const codes = [];
+      const boxes = [];
+      for (const part of destinationParts(trip.destination)) {
+        const hit = await searchNominatim(part);
+        if (!hit || !hit.countryCode || codes.includes(hit.countryCode)) continue;
+        codes.push(hit.countryCode);
+        const country = hit.country ? await searchNominatim(hit.country, { countries: [hit.countryCode] }) : null;
+        if (country && country.box) boxes.push(country.box);
+      }
+      return codes.length ? { codes, boxes } : null;
+    })();
+    // A failed request (offline) isn't remembered, so the next try asks again.
+    work.catch(() => tripCountryCache.delete(key));
+    tripCountryCache.set(key, work);
+  }
+  return tripCountryCache.get(key);
+}
+
+function insideBoxes(lat, lng, boxes) {
+  return boxes.some(([south, north, west, east]) => lat >= south && lat <= north && lng >= west && lng <= east);
+}
+
 // Every search to try for one idea, most exact first, with no repeats.
 // A title is never searched on its own without a region or destination:
 // "Dinner somewhere nice" alone would pin something random.
-function searchAttempts(trip, idea) {
-  const destination = trip.destination || "";
+// When the trip's countries are known (withDestination false), the
+// destination's words are left out: the country limit does their job
+// better, and "Athens + Scotland" as words only confuses the search.
+function searchAttempts(trip, idea, withDestination = true) {
+  const destination = withDestination ? trip.destination || "" : "";
   const place = idea.location.placeName || "";
   const title = idea.title || "";
   const region = idea.region || "";
@@ -169,12 +229,29 @@ function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// One search. Returns { lat, lng }, or null if Nominatim found nothing.
+// One search. Returns { lat, lng, countryCode, country, box }, or null
+// if Nominatim found nothing. `countries` (two-letter codes like "gb")
+// limits the search to those countries. box is the result's bounding
+// box as [south, north, west, east].
 // THROWS if the request itself failed (no signal, Nominatim down or
 // asking us to slow down) - that's different from "not found", and the
 // idea must stay "pending" rather than be marked failed.
-async function searchNominatim(query) {
-  const key = query.toLowerCase();
+//
+// Requests go out strictly one after another through nominatimTurn,
+// even when two parts of the app search at once (the queue, the trip's
+// countries, the map's centre). Without it, two callers could each see
+// "a second has passed" and fire together, breaking the one-per-second
+// rule.
+let nominatimTurn = Promise.resolve();
+function searchNominatim(query, options = {}) {
+  const run = nominatimTurn.then(() => searchNominatimNow(query, options));
+  nominatimTurn = run.catch(() => {});
+  return run;
+}
+
+async function searchNominatimNow(query, options) {
+  const countries = (options.countries || []).join(",");
+  const key = `${query.toLowerCase()}|${countries}`;
   if (geocodeCache.has(key)) return geocodeCache.get(key);
 
   const waitFor = lastGeocodeRequestAt + GEOCODE_MIN_GAP_MS - Date.now();
@@ -184,12 +261,22 @@ async function searchNominatim(query) {
   // The browser sends the site's address with this request on its own
   // (the Referer), which is how Nominatim's policy asks web apps to
   // identify themselves.
-  const url = `${GEOCODE_ENDPOINT}?format=jsonv2&limit=1&accept-language=en&q=${encodeURIComponent(query)}`;
+  // addressdetails=1 adds the result's country, which is how the
+  // trip's countries are worked out (tripCountries below).
+  const url = `${GEOCODE_ENDPOINT}?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q=${encodeURIComponent(query)}`
+    + (countries ? `&countrycodes=${countries}` : "");
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Nominatim answered ${response.status}`);
   const results = await response.json();
-  const hit = results.length
-    ? { lat: Number(results[0].lat), lng: Number(results[0].lon) }
+  const r = results[0];
+  const hit = r
+    ? {
+        lat: Number(r.lat),
+        lng: Number(r.lon),
+        countryCode: (r.address && r.address.country_code) || null,
+        country: (r.address && r.address.country) || null,
+        box: Array.isArray(r.boundingbox) ? r.boundingbox.map(Number) : null
+      }
     : null;
   geocodeCache.set(key, hit);
   return hit;
@@ -206,9 +293,10 @@ async function geocodeOneIdea(tripId, ideaId) {
   if (!needsPlaceLookup(findTripAndIdea(tripId, ideaId).idea)) return; // already found, or a journey
 
   const inputs = lookupInputs(trip, idea);
+  const countries = await tripCountries(trip);
   let found = null;
-  for (const attempt of searchAttempts(trip, idea)) {
-    const hit = await searchNominatim(attempt.query);
+  for (const attempt of searchAttempts(trip, idea, !countries)) {
+    const hit = await searchNominatim(attempt.query, { countries: countries ? countries.codes : [] });
     if (hit) {
       found = { ...hit, precision: attempt.precision };
       break;
@@ -236,9 +324,10 @@ async function geocodeOneIdea(tripId, ideaId) {
 async function geocodeRouteEnd(tripId, ideaId, end, field) {
   const { trip, idea } = findTripAndIdea(tripId, ideaId);
   const text = idea[end];
+  const countries = await tripCountries(trip);
   let found = null;
-  for (const query of endSearchAttempts(trip, idea, end)) {
-    found = await searchNominatim(query);
+  for (const attempt of endSearchAttempts(trip, idea, end, countries)) {
+    found = await searchNominatim(attempt.query, { countries: attempt.countries });
     if (found) break;
   }
   const now = findTripAndIdea(tripId, ideaId);
@@ -287,7 +376,28 @@ function locateAllPending() {
     getIdeas(trip.id).forEach((idea) => {
       if (needsLookup(idea)) locate(trip.id, idea.id);
     });
+    recheckOutsidePins(trip);
   });
+}
+
+// Pins found before searches were kept inside the trip's countries
+// (LUV-98) may sit in the wrong country: four Scotland cards landed in
+// Glencoe, Illinois. A pin found from a title or a region that's
+// outside every one of the trip's countries is sent back for a fresh
+// lookup, which now stays inside them. Exact "address" pins are left
+// alone: a pasted Google Maps link (LUV-97) is where you said, even if
+// that's outside the trip, like a stopover. Runs once per launch.
+function recheckOutsidePins(trip) {
+  tripCountries(trip).then((countries) => {
+    if (!countries || !countries.boxes.length) return;
+    getIdeas(trip.id).forEach((idea) => {
+      const loc = idea.location;
+      if (!loc || loc.geocodeStatus !== "success" || loc.lat == null) return;
+      if (loc.precision !== "place" && loc.precision !== "region") return;
+      if (insideBoxes(loc.lat, loc.lng, countries.boxes)) return;
+      setIdeaLocation(trip.id, idea.id, { lat: null, lng: null, geocodeStatus: "pending", precision: null });
+    });
+  }).catch(() => {}); // offline: try again next launch
 }
 
 window.addEventListener("online", () => {
