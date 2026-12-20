@@ -2484,9 +2484,9 @@ function ideaPanelHtml(trip) {
               <small class="muted">${escapeHtml(IDEA_TAGS[0].help)}</small></div>` : ""}
           <label class="pf">Region<input type="text" placeholder="e.g. Isle of Skye" value="${escapeHtml(idea.region)}" ${f("region")} /></label>
           <label class="pf">Address or meeting point
-            <input type="text" placeholder="Where you physically go: the pier, not the island" value="${escapeHtml(idea.location.placeName)}"
+            <input type="text" placeholder="An address, or paste a Google Maps link" value="${escapeHtml(idea.location.placeName)}"
                    data-field="placeName" onchange="panelCommit(this)" />
-            <small class="muted">The map pins this spot. It shows on the card once the idea leaves Ideas.</small>
+            <small class="muted">The map pins this spot. For an exact pin, paste a link from Google Maps. It shows on the card once the idea leaves Ideas.</small>
           </label>
         </section>
 
@@ -2596,10 +2596,32 @@ function flushPanelSave() {
   const idea = getIdeas(trip.id).find((i) => i.id === save.ideaId);
   if (!idea) return;
   if (save.field === "placeName") {
-    const placeName = save.value.trim();
-    if (placeName === (idea.location.placeName || "")) return;
-    // A changed address needs a fresh map lookup.
-    setIdeaLocation(trip.id, save.ideaId, { placeName, lat: null, lng: null, geocodeStatus: "pending", precision: null });
+    const typed = save.value.trim();
+    if (typed === (idea.location.placeName || "")) return;
+    // A pasted Google Maps link pins the card exactly, with no lookup
+    // (LUV-97). Anything else is a typed address, looked up as before.
+    const link = typeof parseGoogleMapsLink === "function" ? parseGoogleMapsLink(typed) : null;
+    if (link && (link.kind === "short" || link.kind === "unreadable")) {
+      setPanelPlaceField(idea.location.placeName || "");
+      showToast(link.kind === "short"
+        ? "Short share links can't be read yet. Open the place in Google Maps on your computer and copy the link from the address bar instead."
+        : "That Google Maps link doesn't point to one place. Open the place itself in Google Maps and copy its link.");
+      return;
+    }
+    if (link && link.kind === "pin") {
+      // "address" precision: an exact pin, so later title or region
+      // edits leave it alone (see updateIdea in storage.js).
+      const placeName = link.name || "Pinned from Google Maps";
+      setIdeaLocation(trip.id, save.ideaId, { placeName, lat: link.lat, lng: link.lng, geocodeStatus: "success", precision: "address" });
+      setPanelPlaceField(placeName);
+      showToast(`Pinned ${placeName} from your Google Maps link.`);
+    } else {
+      // A changed address needs a fresh map lookup. A Google search link
+      // with no coordinates is looked up by its words.
+      const placeName = link && link.kind === "text" ? link.text : typed;
+      setIdeaLocation(trip.id, save.ideaId, { placeName, lat: null, lng: null, geocodeStatus: "pending", precision: null });
+      if (placeName !== typed) setPanelPlaceField(placeName);
+    }
   } else {
     // Text is trimmed when saved, except mid-typing spaces still in the box.
     const value = ["title", "region", "description", "link", "urgencyNotes", "confirmationInfo", "from", "to"].includes(save.field) ? save.value.trim() : save.value;
@@ -2609,6 +2631,14 @@ function flushPanelSave() {
   // Redraw the board (the panel lives outside it, so the field you're
   // typing in is left alone).
   renderTabContent(trip);
+}
+
+// Puts a value back in the open panel's address field without
+// redrawing the panel: the link you pasted becomes the place's name,
+// or a link that can't be used goes back to what was there before.
+function setPanelPlaceField(value) {
+  const field = document.querySelector('#idea-panel-root [data-field="placeName"]');
+  if (field) field.value = value;
 }
 
 // Switching to a logistics type remembers the card's group, so switching
@@ -5004,7 +5034,7 @@ function calendarPanelHtml(trip, idea) {
         ${panelLogisticsHtml(trip, idea)}
         <section class="pf-section"><h4>Details</h4>
           <label class="pf">Address or meeting point
-            <input type="text" placeholder="Where you physically go: the pier, not the island" value="${escapeHtml(idea.location.placeName)}" data-field="placeName" onchange="panelCommit(this)" /></label>
+            <input type="text" placeholder="An address, or paste a Google Maps link" value="${escapeHtml(idea.location.placeName)}" data-field="placeName" onchange="panelCommit(this)" /></label>
           <div class="pf-row">
             <label class="pf">Time <small class="muted">(optional)</small><input type="time" value="${escapeHtml(idea.reservationTime)}" data-field="reservationTime" onchange="panelCommit(this)" /></label>
             <span></span>

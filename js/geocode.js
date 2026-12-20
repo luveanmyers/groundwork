@@ -311,4 +311,72 @@ function findCentre(trip) {
   return tripCentres.get(key);
 }
 
+/* ---- Google Maps links (LUV-97) ---- */
+// Pasting a Google Maps link into "Address or meeting point" pins the
+// card exactly where the link points, with no lookup at all. Typed
+// addresses go through Nominatim (above), which can't read Google-style
+// addresses well and once put "Glencoe" in Illinois. A link already
+// carries the coordinates, so there's nothing to guess.
+//
+// Returns one of:
+//   null                          - not a Google Maps link: treat as typed text
+//   { kind: "pin", lat, lng, name } - coordinates found (name may be "")
+//   { kind: "text", text }        - a Google search link with words, no coordinates
+//   { kind: "short" }             - a maps.app.goo.gl share link (see below)
+//   { kind: "unreadable" }        - a Google Maps link with nothing to pin
+//
+// Where the coordinates are, most exact first:
+//   - "!3d55.12!4d-4.45" in the long data part of a /maps/place/ link: the
+//     place's own pin.
+//   - ?query=55.12,-4.45 / ?q= / ?ll= : a link to a dropped pin.
+//   - "@55.10,-4.40,12z" in the path: only where the MAP was centred when
+//     the link was copied, so it's the last resort, never preferred.
+//
+// Short share links (the Share button's maps.app.goo.gl/...) hide all of
+// this behind a redirect that a web page isn't allowed to follow, so
+// reading them would need server code SetOut doesn't have. For now the
+// app says how to get the full link instead (from the address bar).
+function parseGoogleMapsLink(text) {
+  const raw = (text || "").trim();
+  if (!/^https?:\/\//i.test(raw)) return null;
+  let url;
+  try { url = new URL(raw); } catch (e) { return null; }
+  const host = url.hostname.toLowerCase();
+  if (host === "maps.app.goo.gl" || host === "goo.gl") return { kind: "short" };
+  const isGoogle = /(^|\.)google\.[a-z.]+$/.test(host);
+  if (!isGoogle || !(host.startsWith("maps.") || url.pathname.startsWith("/maps"))) return null;
+
+  const num = "(-?\\d{1,3}(?:\\.\\d+)?)";
+  const pair = new RegExp(`^\\s*${num}\\s*,\\s*${num}\\s*$`);
+  const valid = (lat, lng) => Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const fullText = safeDecode(url.href);
+  const param = url.searchParams.get("query") || url.searchParams.get("q") || url.searchParams.get("ll") || "";
+
+  let lat = null, lng = null;
+  const candidates = [
+    fullText.match(new RegExp(`!3d${num}!4d${num}`)),
+    param.match(pair),
+    url.pathname.match(new RegExp(`@${num},${num}`))
+  ];
+  for (const m of candidates) {
+    if (m && valid(Number(m[1]), Number(m[2]))) { lat = Number(m[1]); lng = Number(m[2]); break; }
+  }
+
+  // The place's name, from /maps/place/<Name>/ or /maps/search/<words>/,
+  // or the words of a ?query= that isn't itself coordinates. "+" means a
+  // space in these links.
+  const pathWords = url.pathname.match(/\/maps\/(?:place|search)\/([^/]+)/);
+  let name = pathWords ? safeDecode(pathWords[1].replace(/\+/g, " ")).trim() : "";
+  if (!name && param && !pair.test(param)) name = param.trim();
+  if (name && pair.test(name)) name = ""; // just coordinates, not a name
+
+  if (lat != null) return { kind: "pin", lat, lng, name };
+  if (name) return { kind: "text", text: name };
+  return { kind: "unreadable" };
+}
+
+function safeDecode(text) {
+  try { return decodeURIComponent(text); } catch (e) { return text; }
+}
+
 window.setoutGeocode = { locate, locateAllPending, findCentre };
