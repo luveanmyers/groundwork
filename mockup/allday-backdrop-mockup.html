@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LUV-101: All-day items as a backdrop, with stops on top</title>
+<title>LUV-101: All-day items you can schedule over</title>
 <link rel="stylesheet" href="../css/style.css">
 <style>
 /* ---- Mockup-only chrome (not part of the design) ---- */
@@ -11,270 +11,219 @@ body { background: var(--bg); margin: 0; }
 .mk-seg button { border: 0; background: none; color: #cfc6e4; padding: 8px 12px; border-radius: 999px; cursor: pointer; font: inherit; }
 .mk-seg button.on { background: #fff; color: #1d1630; }
 .mk-bar .lbl { opacity: .7; margin-left: 6px; }
-.mk-try { margin-left: auto; border: 1px solid #4a3f66; background: none; color: #fff; padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; }
-.mk-note { max-width: 1240px; margin: 16px auto 4px; padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,.75);
+.mk-try { border: 1px solid #4a3f66; background: none; color: #fff; padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; }
+.mk-try.first { margin-left: auto; }
+.mk-note { max-width: 1180px; margin: 16px auto 4px; padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,.75);
   border: 1px dashed var(--border); font-size: .86rem; line-height: 1.5; color: var(--ink-soft); }
 .mk-note b { color: var(--ink); }
-.only-a, .only-b { display: none !important; }
-body[data-ap="a"] .only-a, body[data-ap="b"] .only-b { display: revert !important; }
 body[data-dev="desk"] .phone-wrap, body[data-dev="phone"] .desk-wrap { display: none; }
-.desk-wrap { max-width: 1240px; margin: 0 auto; padding: 12px 24px 80px; display: flex; gap: 18px; align-items: flex-start; }
-.desk-wrap .cal-area { flex: 1; min-width: 0; }
+.desk-wrap { max-width: 1180px; margin: 0 auto; padding: 12px 24px 120px; }
 h2.mk-h { font: 800 1.35rem var(--font-display); margin: 6px 0 12px; color: var(--ink); }
 
 /* ======================================================================
    THE DESIGN BEING REVIEWED
    ====================================================================== */
 
-/* 1. The backdrop: a soft band that runs from the All day row down
-   through Evening on the days the item covers. It's a grid child like
-   everything else (explicit grid-row/column), drawn over the cells but
-   under the cards. The bar itself stays in the All day row as the
-   handle you grab, stretch and click. */
-.cal-backdrop {
-  grid-row: 3 / 8; z-index: 0; pointer-events: none; margin: -3px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(238, 227, 255, .75) 0%, rgba(251, 225, 238, .45) 60%, rgba(255, 231, 219, .25) 100%);
-  box-shadow: inset 0 0 0 1.5px rgba(154, 91, 224, .28);
-}
-.cal-backdrop.cont-start { border-top-left-radius: 0; border-bottom-left-radius: 0; }
-.cal-backdrop.cont-end { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* All-day items lose the purple gradient and look like every other
+   placed card: white, with their category tile. */
+.cal-placed-card.allday-bar { background: var(--surface); color: var(--ink);
+  box-shadow: 0 1px 2px rgba(80, 30, 60, .08), 0 6px 14px -8px rgba(120, 50, 90, .3); }
+.allday-bar .runs { margin-left: auto; font-size: .7rem; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+
+/* ---- Look 1: Full-day card ----
+   One white card from the All day row down through Evening. Its title
+   sits at the top; the day's other cards sit on top of it, inset a
+   little so its edge shows around them. */
+.fullday { grid-row: 3 / 8; z-index: 0; margin: -2px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(80, 30, 60, .06), 0 10px 24px -14px rgba(120, 50, 90, .3);
+  display: flex; flex-direction: column; padding: 8px 9px; gap: 2px; cursor: grab; }
+.fullday .fd-top { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; color: var(--ink); min-width: 0; }
+.fullday .fd-top .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fullday .fd-sub { font-size: .7rem; color: var(--ink-soft); font-weight: 600; padding-left: 24px; }
+/* Cards on a full-day item's days: inset, and on a faint grey so they
+   read as sitting on it. */
+body[data-look="full"] .cal-placed-group.on-allday { padding: 3px 7px; }
+body[data-look="full"] .cal-placed-group.on-allday .cal-placed-card { background: #FBF8FA; box-shadow: 0 0 0 1px var(--border); }
+
+/* ---- Look 2: Side rail ----
+   The item stays a normal card in the All day row. A thin grey line
+   runs down the left of the day under it, to Evening. */
+.rail { grid-row: 4 / 8; position: relative; z-index: 2; pointer-events: none; margin: -3px 0 6px 7px;
+  border-left: 2.5px solid #CFC3CB; }
+/* Cards on those days shift right so the line runs beside them. */
+body[data-look="rail"] .cal-placed-group.on-allday { padding-left: 14px; }
+
 .cal-grid > .cal-placed-group { position: relative; z-index: 1; }
-.allday-bar .runs { margin-left: auto; font-size: .68rem; font-weight: 700; opacity: .7; white-space: nowrap; }
 
-/* 2 (B only). A stop is marked by a small route chip, so it reads
-   as belonging to the drive. Cards on the same day that aren't stops
-   (Dinner in Portree) look normal. */
-.stop-chip { display: inline-flex; align-items: center; gap: 3px; font-size: .64rem; font-weight: 800; letter-spacing: .02em;
-  color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 1px 6px 1px 4px; align-self: flex-start; }
-.stop-chip svg { width: 10px; height: 10px; }
-.cal-placed-card.is-stop { box-shadow: inset 3px 0 0 var(--accent-vivid), 0 1px 2px rgba(80,30,60,.08), 0 6px 14px -8px rgba(120,50,90,.3); }
+/* ---- The drop message, two versions ---- */
+.dm { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 260; display: none; align-items: center; gap: 14px;
+  background: var(--ink); color: #fff; font-size: .86rem; padding: 10px 10px 10px 18px; border-radius: var(--radius-pill);
+  box-shadow: 0 16px 30px -10px rgba(26, 20, 32, .55); white-space: nowrap; }
+.dm.show { display: flex; }
+.dm b { font-weight: 700; }
+.dm .act { border: 0; background: none; color: #FFB08A; font: inherit; font-weight: 800; cursor: pointer; padding: 6px 8px; }
+.dm .act.solid { background: #fff; color: var(--ink); border-radius: var(--radius-pill); padding: 7px 14px; }
+.dm .act.quiet { color: rgba(255,255,255,.7); font-weight: 700; }
+/* While the confirm version waits for an answer, the dropped card
+   shows where it would go, faded. */
+.cal-placed-card.pending { opacity: .5; outline: 2px dashed #CDBFD3; outline-offset: 2px; }
 
-.stop-num { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--brand-grad); color: #fff; font-size: .64rem; font-weight: 800; border: 2px solid var(--bg); z-index: 3; }
-
-/* 3. Side panel (simplified stand-in for the real calendar panel). */
-.mk-panel { width: 320px; flex: none; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-card); overflow: hidden; position: sticky; top: 70px; }
-.mk-panel .ph { padding: 18px; color: #fff; background: var(--hero-bg, linear-gradient(160deg, #241a4a, #6a3a8a 60%, #e2708f)); }
-.mk-panel .ph small { opacity: .75; font-size: .75rem; font-weight: 600; }
-.mk-panel .ph h3 { margin: 4px 0 0; font: 800 1.15rem var(--font-display); }
-.mk-panel .pb { padding: 16px 18px 20px; display: grid; gap: 14px; font-size: .85rem; }
-.mk-panel .row-l { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); margin-bottom: 6px; }
-.stop-list { display: grid; gap: 6px; counter-reset: s; }
-.stop-list .s { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--bg); font-weight: 650; }
-.stop-list .s::before { counter-increment: s; content: counter(s); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--brand-grad); color: #fff; font-size: .7rem; font-weight: 800; flex: none; }
-.stop-list .s em { margin-left: auto; font-style: normal; font-size: .72rem; color: var(--ink-soft); font-weight: 600; }
-.add-stop { border: 1.5px dashed var(--border); background: none; border-radius: 12px; padding: 9px; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
-.part-of { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
-.part-of button { margin-left: auto; border: 0; background: none; color: var(--accent); font: inherit; font-size: .78rem; text-decoration: underline; cursor: pointer; }
-.mk-select { width: 100%; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--border); font: inherit; background: #fff; }
-.panel-empty { color: var(--ink-soft); font-size: .85rem; padding: 26px 18px; text-align: center; }
-.mk-hint { font-size: .78rem; color: var(--ink-soft); line-height: 1.45; }
-
-/* 4. "Move the drive" prompt (B). */
-.mk-dialog-scrim { position: fixed; inset: 0; background: rgba(26,20,32,.35); z-index: 300; display: none; place-items: center; }
-.mk-dialog-scrim.show { display: grid; }
-.mk-dialog { width: 380px; background: #fff; border-radius: 20px; padding: 22px; box-shadow: 0 30px 60px -20px rgba(26,20,32,.5); }
-.mk-dialog h4 { margin: 0 0 6px; font: 800 1.1rem var(--font-display); }
-.mk-dialog p { margin: 0 0 16px; color: var(--ink-soft); font-size: .88rem; line-height: 1.45; }
-.mk-dialog .btns { display: flex; gap: 8px; justify-content: flex-end; }
-.mk-btn { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 10px 16px; font: inherit; font-weight: 700; cursor: pointer; }
-.mk-btn.primary { border: 0; background: var(--brand-grad); color: #fff; }
-.mk-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 999px; font-size: .85rem; z-index: 310; display: none; }
-.mk-toast.show { display: block; }
-
-/* 5. Phone: one day as a list. The drive becomes the day's header band,
-   and (B) its stops hang off a route line underneath. */
+/* ---- Phone (one day) ---- */
 .phone-wrap { display: flex; justify-content: center; padding: 16px 0 60px; }
 .phone { width: 390px; height: 800px; border-radius: 44px; border: 10px solid #111; background: var(--bg); overflow: auto; position: relative; }
 .ph-in { padding: 54px 16px 40px; }
-.ph-days { display: flex; gap: 6px; margin: 10px 0 14px; }
+.ph-days { display: flex; gap: 6px; margin: 10px 0 16px; }
 .ph-days span { flex: 1; text-align: center; padding: 8px 0; border-radius: 12px; font-size: .75rem; font-weight: 700; color: var(--ink-soft); background: rgba(255,255,255,.6); }
 .ph-days span b { display: block; font-size: 1rem; color: var(--ink); }
 .ph-days span.on { background: var(--ink); color: rgba(255,255,255,.7); }
 .ph-days span.on b { color: #fff; }
-.ph-days span.drive { box-shadow: inset 0 -3px 0 var(--accent-vivid); }
-.ph-band { border-radius: 18px; padding: 12px; background: linear-gradient(180deg, #EEE3FF, #FBE1EE 70%, #FFE7DB); box-shadow: inset 0 0 0 1.5px rgba(154,91,224,.25); }
-.ph-band-head { display: flex; align-items: center; gap: 10px; color: #4A2A80; font-weight: 800; }
-.ph-band-head small { display: block; font-weight: 600; opacity: .75; font-size: .75rem; }
-.ph-slot-l { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); margin: 14px 2px 6px; }
+.ph-slot-l { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); margin: 12px 2px 6px; }
 .ph-card { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow-card); font-weight: 650; font-size: .9rem; color: var(--ink); }
-.ph-card small { display: block; color: var(--ink-faint); font-weight: 500; font-size: .75rem; }
-.ph-route { margin: 10px 0 0 17px; padding-left: 18px; border-left: 2.5px dashed rgba(154,91,224,.55); display: grid; gap: 8px; }
-.ph-route .ph-card { position: relative; }
-.ph-route .ph-card::before { content: ""; position: absolute; left: -25px; top: 50%; width: 11px; height: 11px; border-radius: 50%; background: var(--accent-vivid); border: 2px solid #fff; transform: translateY(-50%); }
+.ph-card small { display: block; color: var(--ink-soft); font-weight: 600; font-size: .75rem; }
+.ph-full { background: #fff; border-radius: 18px; padding: 12px; border: 1px solid var(--border); box-shadow: var(--shadow-card); }
+.ph-full .ph-card { background: #FBF8FA; box-shadow: 0 0 0 1px var(--border); }
+.ph-rail { margin-left: 16px; padding-left: 14px; border-left: 2.5px solid #D9CFD6; }
+.look-full, .look-rail { display: none; }
+body[data-look="full"] .look-full, body[data-look="rail"] .look-rail { display: block; }
 </style>
 </head>
-<body data-ap="b" data-dev="desk">
+<body data-look="full" data-msg="undo" data-dev="desk">
 
 <div class="mk-bar">
-  <span class="lbl">Approach</span>
-  <div class="mk-seg" data-k="ap"><button data-v="a">A · Just a backdrop</button><button data-v="b" class="on">B · Stops linked to the drive (recommended)</button></div>
+  <span class="lbl">Look</span>
+  <div class="mk-seg" data-k="look"><button data-v="full" class="on">1 · Full-day card</button><button data-v="rail">2 · Side rail</button></div>
+  <span class="lbl">On drop</span>
+  <div class="mk-seg" data-k="msg"><button data-v="undo" class="on">Place + Undo</button><button data-v="ok">Ask first (OK)</button></div>
   <div class="mk-seg" data-k="dev"><button data-v="desk" class="on">Computer</button><button data-v="phone">Phone</button></div>
-  <button class="mk-try" onclick="tryMove()">Try: move the A82 drive to Wednesday</button>
+  <button class="mk-try first" onclick="tryDrop()">Try: drop "Talisker distillery" on Tue evening</button>
+  <button class="mk-try" onclick="resetDemo()">Reset</button>
 </div>
 
 <div class="mk-note">
-  <span class="only-a"><b>A · Just a backdrop.</b> All day items get the band, so the day reads as "this is a driving day". Cards on that day are ordinary cards, with no link to the drive. Nothing new is saved.</span>
-  <span class="only-b"><b>B · Stops linked to the drive.</b> Same band, plus you can mark a card as a stop on the drive. Stops get a purple edge and a numbered badge, the drive's panel lists them in order, and moving the drive offers to bring them along. Each stop saves one extra field, the drive it belongs to. Dinner in Portree is on the same day but isn't a stop.</span>
-  Click the drive bar or any card to see its panel.
+  No links are saved between the drive and the cards on its days (approach A). All-day items are now plain white cards like everything else, with no purple.
+  <b>Look 1</b> makes the item one tall card covering the day, with the day's cards on top. <b>Look 2</b> keeps it in the All day row and draws a thin grey line down the day.
+  <b>On drop</b> compares placing the card right away with an Undo, against asking before placing it.
 </div>
 
 <!-- ================= Computer ================= -->
 <div class="desk-wrap">
-  <div class="cal-area">
-    <h2 class="mk-h">Week 2 · Jul 12 – 18</h2>
-    <div class="cal-grid" id="grid">
-      <div class="cal-corner" style="grid-row:1;grid-column:1"></div>
-      <div class="cal-day-header" style="grid-row:1;grid-column:2"><span class="dow">Sun</span>12</div>
-      <div class="cal-day-header" style="grid-row:1;grid-column:3"><span class="dow">Mon</span>13</div>
-      <div class="cal-day-header" style="grid-row:1;grid-column:4"><span class="dow">Tue</span>14</div>
-      <div class="cal-day-header" style="grid-row:1;grid-column:5"><span class="dow">Wed</span>15</div>
-      <div class="cal-day-header" style="grid-row:1;grid-column:6"><span class="dow">Thu</span>16</div>
-      <div class="cal-day-header" style="grid-row:1;grid-column:7"><span class="dow">Fri</span>17</div>
-      <div class="cal-day-header" style="grid-row:1;grid-column:8"><span class="dow">Sat</span>18</div>
-    </div>
-  </div>
-
-  <aside class="mk-panel" id="panel"><div class="panel-empty">Click the drive or a card to see its panel.</div></aside>
+  <h2 class="mk-h">Week 2 · Jul 12 – 18</h2>
+  <div class="cal-grid" id="grid"></div>
 </div>
 
 <!-- ================= Phone ================= -->
 <div class="phone-wrap">
   <div class="phone"><div class="ph-in">
-    <h1 class="f-title" style="font:800 1.4rem var(--font-display);margin:0">Athens + Scotland</h1>
-    <div class="ph-days">
-      <span>Sun<b>12</b></span><span>Mon<b>13</b></span><span class="on drive">Tue<b>14</b></span><span>Wed<b>15</b></span><span class="drive">Thu<b>16</b></span><span class="drive">Fri<b>17</b></span>
-    </div>
+    <h1 style="font:800 1.4rem var(--font-display);margin:0">Athens + Scotland</h1>
+    <div class="ph-days"><span>Sun<b>12</b></span><span>Mon<b>13</b></span><span class="on">Tue<b>14</b></span><span>Wed<b>15</b></span><span>Thu<b>16</b></span><span>Fri<b>17</b></span></div>
 
-    <div class="ph-band">
-      <div class="ph-band-head"><span class="cat-tile cat-transport"><svg class="ico"><use href="#i-train"/></svg></span>
-        <div>Drive the A82 to Skye<small>All day · Glasgow → Portree</small></div></div>
-      <div class="ph-route only-b">
-        <div class="ph-card"><span class="cat-tile cat-outdoors is-tiny"><svg class="ico"><use href="#i-land"/></svg></span><div>Loch Lomond lookout<small>Morning · Stop 1</small></div></div>
-        <div class="ph-card"><span class="cat-tile cat-exploring is-tiny"><svg class="ico"><use href="#i-explore"/></svg></span><div>Glencoe visitor centre<small>Midday · Stop 2</small></div></div>
-        <div class="ph-card"><span class="cat-tile cat-culture is-tiny"><svg class="ico"><use href="#i-culture"/></svg></span><div>Glenfinnan Viaduct<small>Afternoon · Stop 3</small></div></div>
+    <div class="look-full"><div class="ph-full">
+      <div class="ph-card" style="background:none;box-shadow:none;padding:0 0 8px"><span class="cat-tile cat-transport is-tiny"><svg class="ico"><use href="#i-train"/></svg></span><div>Drive the A82 to Skye<small>All day</small></div></div>
+      <div class="ph-slot-l">Morning</div><div class="ph-card"><span class="cat-tile cat-outdoors is-tiny"><svg class="ico"><use href="#i-land"/></svg></span>Loch Lomond lookout</div>
+      <div class="ph-slot-l">Midday</div><div class="ph-card"><span class="cat-tile cat-exploring is-tiny"><svg class="ico"><use href="#i-explore"/></svg></span>Glencoe visitor centre</div>
+      <div class="ph-slot-l">Afternoon</div><div class="ph-card"><span class="cat-tile cat-culture is-tiny"><svg class="ico"><use href="#i-culture"/></svg></span>Glenfinnan Viaduct</div>
+      <div class="ph-slot-l">Evening</div><div class="ph-card"><span class="cat-tile cat-food is-tiny"><svg class="ico"><use href="#i-food"/></svg></span>Dinner in Portree</div>
+    </div></div>
+
+    <div class="look-rail">
+      <div class="ph-slot-l" style="margin-top:0">All day</div>
+      <div class="ph-card"><span class="cat-tile cat-transport is-tiny"><svg class="ico"><use href="#i-train"/></svg></span><div>Drive the A82 to Skye<small>All day</small></div></div>
+      <div class="ph-rail">
+        <div class="ph-slot-l">Morning</div><div class="ph-card"><span class="cat-tile cat-outdoors is-tiny"><svg class="ico"><use href="#i-land"/></svg></span>Loch Lomond lookout</div>
+        <div class="ph-slot-l">Midday</div><div class="ph-card"><span class="cat-tile cat-exploring is-tiny"><svg class="ico"><use href="#i-explore"/></svg></span>Glencoe visitor centre</div>
+        <div class="ph-slot-l">Afternoon</div><div class="ph-card"><span class="cat-tile cat-culture is-tiny"><svg class="ico"><use href="#i-culture"/></svg></span>Glenfinnan Viaduct</div>
+        <div class="ph-slot-l">Evening</div><div class="ph-card"><span class="cat-tile cat-food is-tiny"><svg class="ico"><use href="#i-food"/></svg></span>Dinner in Portree</div>
       </div>
     </div>
-
-    <div class="only-a">
-      <div class="ph-slot-l">Morning</div><div class="ph-card"><span class="cat-tile cat-outdoors is-tiny"><svg class="ico"><use href="#i-land"/></svg></span><div>Loch Lomond lookout</div></div>
-      <div class="ph-slot-l">Midday</div><div class="ph-card"><span class="cat-tile cat-exploring is-tiny"><svg class="ico"><use href="#i-explore"/></svg></span><div>Glencoe visitor centre</div></div>
-      <div class="ph-slot-l">Afternoon</div><div class="ph-card"><span class="cat-tile cat-culture is-tiny"><svg class="ico"><use href="#i-culture"/></svg></span><div>Glenfinnan Viaduct</div></div>
-    </div>
-    <div class="ph-slot-l">Evening</div><div class="ph-card"><span class="cat-tile cat-food is-tiny"><svg class="ico"><use href="#i-food"/></svg></span><div>Dinner in Portree</div></div>
   </div></div>
 </div>
 
-<div class="mk-dialog-scrim" id="dlg"><div class="mk-dialog">
-  <h4>Move its 3 stops too?</h4>
-  <p>Loch Lomond lookout, Glencoe visitor centre and Glenfinnan Viaduct are stops on this drive. They'd move to Wednesday with it, in the same parts of the day.</p>
-  <div class="btns"><button class="mk-btn" onclick="closeDlg('Moved the drive. Its stops stayed on Tuesday.')">Just the drive</button><button class="mk-btn primary" onclick="closeDlg('Moved the drive and its 3 stops to Wednesday.')">Move stops too</button></div>
-</div></div>
-<div class="mk-toast" id="toast"></div>
+<div class="dm" id="dm"></div>
 
 <!-- Icon sprite (subset of index.html's) -->
 <svg style="display:none" aria-hidden="true">
-  <symbol id="i-land" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"/><circle cx="16.6" cy="6.4" r="1.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-land" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"/><circle cx="16.6" cy="6.4" r="1.5"/></g></symbol>
   <symbol id="i-culture" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 20V6.3H9.3V8H11.1V6.3H12.9V8H14.7V6.3H16.5V20"/><path d="M10.7 20v-2.7a1.3 1.3 0 0 1 2.6 0V20"/><path d="M12 6.3V3.9"/></g></symbol>
   <symbol id="i-food" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.8 3.4h8.4c0 4.2-1.8 6.9-4.2 6.9S7.8 7.6 7.8 3.4Z"/><path d="M12 10.3v7.9"/><path d="M8.2 20.5h7.6"/></g></symbol>
   <symbol id="i-explore" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M15.3 8.5 13 13l-4.3 2.5L11 11z"/></g></symbol>
   <symbol id="i-train" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3.5" width="12" height="13" rx="3"/><path d="M6 10h12"/><path d="M8.8 16.5 7 20.5M15.2 16.5l1.8 4"/></g></symbol>
-  <symbol id="i-route" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></g></symbol>
 </svg>
 
 <script>
-// ---- Mockup data. In approach B, `partOf` is the one new saved field. ----
 const days = ["12","13","14","15","16","17","18"];
 const slots = [["allday","All day",3],["morning","Morning",4],["midday","Midday",5],["afternoon","Afternoon",6],["evening","Evening",7]];
-const cards = [
+const START = [
   { id:"a82", t:"Drive the A82 to Skye", cat:"transport", ico:"i-train", day:"14", slot:"allday", span:1 },
-  { id:"ll", t:"Loch Lomond lookout", cat:"outdoors", ico:"i-land", day:"14", slot:"morning", partOf:"a82" },
-  { id:"gc", t:"Glencoe visitor centre", cat:"exploring", ico:"i-explore", day:"14", slot:"midday", partOf:"a82" },
-  { id:"gf", t:"Glenfinnan Viaduct", cat:"culture", ico:"i-culture", day:"14", slot:"afternoon", partOf:"a82" },
-  { id:"pd", t:"Dinner in Portree", cat:"food", ico:"i-food", day:"14", slot:"evening" },
+  { id:"ll", t:"Loch Lomond lookout", cat:"outdoors", ico:"i-land", day:"14", slot:"morning" },
+  { id:"gc", t:"Glencoe visitor centre", cat:"exploring", ico:"i-explore", day:"14", slot:"midday" },
+  { id:"gf", t:"Glenfinnan Viaduct", cat:"culture", ico:"i-culture", day:"14", slot:"afternoon" },
   { id:"ac", t:"Applecross & Torridon road trip", cat:"transport", ico:"i-train", day:"16", slot:"allday", span:2 },
-  { id:"bn", t:"Bealach na Bà pass", cat:"outdoors", ico:"i-land", day:"16", slot:"midday", partOf:"ac" },
-  { id:"tw", t:"Torridon walk", cat:"outdoors", ico:"i-land", day:"17", slot:"morning", partOf:"ac" },
+  { id:"bn", t:"Bealach na Bà pass", cat:"outdoors", ico:"i-land", day:"16", slot:"midday" },
+  { id:"tw", t:"Torridon walk", cat:"outdoors", ico:"i-land", day:"17", slot:"morning" },
   { id:"gl", t:"Kelvingrove museum", cat:"culture", ico:"i-culture", day:"12", slot:"midday" },
   { id:"ds", t:"Dunvegan Castle", cat:"culture", ico:"i-culture", day:"15", slot:"morning" },
 ];
-const byId = Object.fromEntries(cards.map(c => [c.id, c]));
+let cards = START.map(c => ({...c}));
 const tile = (c) => `<span class="cat-tile cat-${c.cat} is-tiny"><svg class="ico"><use href="#${c.ico}"/></svg></span>`;
 const col = (d) => 2 + days.indexOf(d);
+const coveredDays = () => {
+  const m = {};
+  cards.filter(c => c.slot === "allday").forEach(c => { for (let i = 0; i < c.span; i++) m[days[days.indexOf(c.day) + i]] = c; });
+  return m;
+};
 
 function draw() {
-  const ap = document.body.dataset.ap;
-  const g = document.getElementById("grid");
-  g.querySelectorAll(":scope > :not(.cal-day-header):not(.cal-corner)").forEach(n => n.remove());
-  let h = "";
+  const look = document.body.dataset.look, cov = coveredDays();
+  let h = `<div class="cal-corner" style="grid-row:1;grid-column:1"></div>`;
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach((d,i) => h += `<div class="cal-day-header" style="grid-row:1;grid-column:${i+2}"><span class="dow">${d}</span>${days[i]}</div>`);
   slots.forEach(([k,l,r]) => {
     h += `<div class="cal-row-label" style="grid-row:${r};grid-column:1">${l}</div>`;
     days.forEach((d,i) => h += `<div class="cal-cell" style="grid-row:${r};grid-column:${i+2}"></div>`);
   });
-  // Backdrops first, so cards draw on top of them.
   cards.filter(c => c.slot === "allday").forEach(c => {
-    h += `<div class="cal-backdrop" style="grid-column:${col(c.day)} / span ${c.span}"></div>`;
-  });
-  cards.forEach(c => {
-    const r = slots.find(s => s[0] === c.slot)[2];
-    if (c.slot === "allday") {
-      h += `<div class="cal-placed-group" style="grid-row:${r};grid-column:${col(c.day)} / span ${c.span}">
-        <div class="cal-placed-card allday-bar" onclick="openPanel('${c.id}')"><div class="placed-top-row"><span class="placed-label">${tile(c)}<span class="placed-title">${c.t}</span></span>
+    if (look === "full") {
+      h += `<div class="fullday" style="grid-column:${col(c.day)} / span ${c.span}" title="${c.t}">
+        <div class="fd-top">${tile(c)}<span class="t">${c.t}</span></div>
+        <div class="fd-sub">${c.span > 1 ? c.span + " days" : "All day"}</div></div>`;
+    } else {
+      h += `<div class="cal-placed-group" style="grid-row:3;grid-column:${col(c.day)} / span ${c.span}">
+        <div class="cal-placed-card allday-bar"><div class="placed-top-row"><span class="placed-label">${tile(c)}<span class="placed-title">${c.t}</span></span>
         ${c.span > 1 ? `<span class="runs">${c.span} days</span>` : ""}</div></div></div>`;
-    } else {
-      const stop = ap === "b" && c.partOf;
-      const n = stop ? cards.filter(x => x.partOf === c.partOf).indexOf(c) + 1 : 0;
-      h += `<div class="cal-placed-group" style="grid-row:${r};grid-column:${col(c.day)}">
-        <div class="cal-placed-card${stop ? " is-stop" : ""}" onclick="openPanel('${c.id}')">
-          ${stop ? `<span class="stop-num" title="Stop ${n} on ${byId[c.partOf].t}">${n}</span>` : ""}
-          <div class="placed-top-row"><span class="placed-label">${tile(c)}<span class="placed-title">${c.t}</span></span></div></div></div>`;
+      for (let i = 0; i < c.span; i++) h += `<div class="rail" style="grid-column:${col(c.day) + i}"></div>`;
     }
   });
-  g.insertAdjacentHTML("beforeend", h);
+  cards.filter(c => c.slot !== "allday").forEach(c => {
+    const r = slots.find(s => s[0] === c.slot)[2];
+    h += `<div class="cal-placed-group${cov[c.day] ? " on-allday" : ""}" style="grid-row:${r};grid-column:${col(c.day)}">
+      <div class="cal-placed-card${c.pending ? " pending" : ""}"><div class="placed-top-row"><span class="placed-label">${tile(c)}<span class="placed-title">${c.t}</span></span></div></div></div>`;
+  });
+  document.getElementById("grid").innerHTML = h;
 }
 
-function openPanel(id) {
-  const c = byId[id], ap = document.body.dataset.ap, p = document.getElementById("panel");
-  const drives = cards.filter(x => x.slot === "allday" && (x.day === c.day || (x.span > 1 && days.indexOf(c.day) > days.indexOf(x.day) && days.indexOf(c.day) < days.indexOf(x.day) + x.span)));
-  let body = "";
-  if (c.slot === "allday") {
-    body += `<div><div class="row-l">When</div>Tue Jul ${c.day} · ${c.span > 1 ? c.span + " days" : "all day"}</div>`;
-    if (ap === "b") {
-      const stops = cards.filter(x => x.partOf === c.id);
-      body += `<div><div class="row-l">Stops on this drive</div><div class="stop-list">${stops.map(s => `<div class="s">${s.t}<em>${s.slot[0].toUpperCase() + s.slot.slice(1)}${c.span > 1 ? " · " + s.day : ""}</em></div>`).join("")}</div></div>
-        <button class="add-stop">+ Add a stop</button>
-        <div class="mk-hint">Stops are listed in the order they happen (by day, then part of the day). <b>+ Add a stop</b> picks from the trip's Decided cards, or makes a new one.</div>`;
-    } else {
-      body += `<div class="mk-hint">The band shows this runs all day. Other cards on these days aren't connected to it.</div>`;
-    }
+const dm = document.getElementById("dm");
+function tryDrop() {
+  if (cards.some(c => c.id === "td")) return;
+  const card = { id:"td", t:"Talisker distillery", cat:"food", ico:"i-food", day:"14", slot:"evening" };
+  if (document.body.dataset.msg === "undo") {
+    cards.push(card); draw();
+    dm.innerHTML = `<span>Added on an all-day day: <b>Drive the A82 to Skye</b></span><button class="act" onclick="undoDrop()">Undo</button>`;
+    dm.classList.add("show"); clearTimeout(dm._h); dm._h = setTimeout(() => dm.classList.remove("show"), 5000);
   } else {
-    body += `<div><div class="row-l">When</div>Jul ${c.day} · ${c.slot[0].toUpperCase() + c.slot.slice(1)}</div>`;
-    if (ap === "b") {
-      if (c.partOf) {
-        body += `<div><div class="row-l">Part of</div><div class="part-of"><svg width="14" height="14"><use href="#i-route"/></svg>${byId[c.partOf].t}<button>Remove</button></div></div>`;
-      } else if (drives.length) {
-        body += `<div><div class="row-l">Part of</div><select class="mk-select"><option>Not a stop</option>${drives.map(d => `<option>Stop on ${d.t}</option>`).join("")}</select>
-          <div class="mk-hint" style="margin-top:6px">Only shows when the card is on a day an all-day item covers.</div></div>`;
-      }
-    }
+    card.pending = true; cards.push(card); draw();
+    dm.innerHTML = `<span>Tue 14 is all day: <b>Drive the A82 to Skye</b></span><button class="act quiet" onclick="undoDrop()">Cancel</button><button class="act solid" onclick="confirmDrop()">Place it</button>`;
+    clearTimeout(dm._h); dm.classList.add("show");
   }
-  p.innerHTML = `<div class="ph"><small>${c.slot === "allday" ? "All day" : "Card"}</small><h3>${c.t}</h3></div><div class="pb">${body}</div>`;
 }
-
-function tryMove() {
-  if (document.body.dataset.ap === "b") document.getElementById("dlg").classList.add("show");
-  else toast("Moved the drive. The cards on Tuesday stayed where they were.");
-}
-function closeDlg(msg) { document.getElementById("dlg").classList.remove("show"); toast(msg); }
-function toast(m) { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
+function undoDrop() { cards = cards.filter(c => c.id !== "td"); draw(); dm.classList.remove("show"); }
+function confirmDrop() { cards.find(c => c.id === "td").pending = false; draw(); dm.classList.remove("show"); }
+function resetDemo() { cards = START.map(c => ({...c})); dm.classList.remove("show"); draw(); }
 
 document.querySelectorAll(".mk-seg").forEach(seg => seg.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
   document.body.dataset[seg.dataset.k] = b.dataset.v;
-  draw(); document.getElementById("panel").innerHTML = '<div class="panel-empty">Click the drive or a card to see its panel.</div>';
+  resetDemo();
 }));
 draw();
 </script>
