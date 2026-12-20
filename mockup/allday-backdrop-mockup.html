@@ -35,16 +35,31 @@ h2.mk-h { font: 800 1.35rem var(--font-display); margin: 6px 0 12px; color: var(
    sits at the top; the day's other cards sit on top of it, inset a
    little so its edge shows around them. */
 .fullday { grid-row: 3 / 8; z-index: 0; margin: -2px; border-radius: 14px;
-  background: var(--surface); border: 1px solid var(--border);
-  box-shadow: 0 1px 2px rgba(80, 30, 60, .06), 0 10px 24px -14px rgba(120, 50, 90, .3);
+  /* See-through, so the slot outlines underneath still show: you can
+     tell where Morning, Midday and the rest are, and that cards can
+     go there. */
+  background: rgba(255, 255, 255, .5); border: 1px solid rgba(160, 120, 150, .28);
+  box-shadow: 0 10px 24px -16px rgba(120, 50, 90, .35);
   display: flex; flex-direction: column; padding: 8px 9px; gap: 2px; cursor: grab; }
 .fullday .fd-top { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; color: var(--ink); min-width: 0; }
 .fullday .fd-top .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fullday .fd-sub { font-size: .7rem; color: var(--ink-soft); font-weight: 600; padding-left: 24px; }
 /* Cards on a full-day item's days: inset, and on a faint grey so they
    read as sitting on it. */
-body[data-look="full"] .cal-placed-group.on-allday { padding: 3px 7px; }
-body[data-look="full"] .cal-placed-group.on-allday .cal-placed-card { background: #FBF8FA; box-shadow: 0 0 0 1px var(--border); }
+body[data-look="full"] .cal-placed-group.on-allday { padding: 2px 6px; }
+
+/* While a card is being dragged, the slot cells come up above the
+   full-day card, so the one under your pointer lights up just like
+   on any other day (the real .drop-hot style). */
+body.is-dragging .cal-cell { position: relative; z-index: 1; background: transparent; border-color: rgba(160, 120, 150, .35); }
+body.is-dragging .cal-cell.drop-hot { background: linear-gradient(110deg, rgba(154, 91, 224, .14), rgba(255, 142, 110, .16)); border: 2px dashed rgba(200, 95, 160, .7); }
+body.is-dragging .cal-grid > .cal-placed-group { z-index: 2; }
+
+/* Mockup stand-in for the Building blocks sidebar: one card to drag. */
+.mk-blocks { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: .82rem; color: var(--ink-soft); font-weight: 600; }
+.mk-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border-radius: 10px; padding: 7px 10px;
+  box-shadow: var(--shadow-card); font-size: .82rem; font-weight: 650; color: var(--ink); cursor: grab; user-select: none; touch-action: none; }
+.mk-ghost { position: fixed; z-index: 400; pointer-events: none; transform: rotate(-3deg) translate(-50%, -50%); box-shadow: var(--shadow-lift, 0 20px 40px -12px rgba(80,30,60,.4)); }
 
 /* ---- Look 2: Side rail ----
    The item stays a normal card in the All day row. A thin grey line
@@ -81,8 +96,8 @@ body[data-look="rail"] .cal-placed-group.on-allday { padding-left: 14px; }
 .ph-slot-l { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); margin: 12px 2px 6px; }
 .ph-card { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow-card); font-weight: 650; font-size: .9rem; color: var(--ink); }
 .ph-card small { display: block; color: var(--ink-soft); font-weight: 600; font-size: .75rem; }
-.ph-full { background: #fff; border-radius: 18px; padding: 12px; border: 1px solid var(--border); box-shadow: var(--shadow-card); }
-.ph-full .ph-card { background: #FBF8FA; box-shadow: 0 0 0 1px var(--border); }
+.ph-full { background: rgba(255,255,255,.5); border-radius: 18px; padding: 12px; border: 1px solid var(--border); box-shadow: var(--shadow-card); }
+.ph-full .ph-card { box-shadow: 0 0 0 1px var(--border); }
 .ph-rail { margin-left: 16px; padding-left: 14px; border-left: 2.5px solid #D9CFD6; }
 .look-full, .look-rail { display: none; }
 body[data-look="full"] .look-full, body[data-look="rail"] .look-rail { display: block; }
@@ -96,19 +111,21 @@ body[data-look="full"] .look-full, body[data-look="rail"] .look-rail { display: 
   <span class="lbl">On drop</span>
   <div class="mk-seg" data-k="msg"><button data-v="undo" class="on">Place + Undo</button><button data-v="ok">Ask first (OK)</button></div>
   <div class="mk-seg" data-k="dev"><button data-v="desk" class="on">Computer</button><button data-v="phone">Phone</button></div>
-  <button class="mk-try first" onclick="tryDrop()">Try: drop "Talisker distillery" on Tue evening</button>
-  <button class="mk-try" onclick="resetDemo()">Reset</button>
+  <button class="mk-try first" onclick="resetDemo()">Reset</button>
 </div>
 
 <div class="mk-note">
   No links are saved between the drive and the cards on its days (approach A). All-day items are now plain white cards like everything else, with no purple.
   <b>Look 1</b> makes the item one tall card covering the day, with the day's cards on top. <b>Look 2</b> keeps it in the All day row and draws a thin grey line down the day.
-  <b>On drop</b> compares placing the card right away with an Undo, against asking before placing it.
+  <b>On drop</b> compares placing the card right away with an Undo, against asking before placing it. Drag the <b>Talisker distillery</b> card below onto the calendar to try it.
 </div>
 
 <!-- ================= Computer ================= -->
 <div class="desk-wrap">
   <h2 class="mk-h">Week 2 · Jul 12 – 18</h2>
+  <div class="mk-blocks">Building blocks:
+    <span class="mk-chip" id="chip" onpointerdown="dragStart(event)"><span class="cat-tile cat-food is-tiny"><svg class="ico"><use href="#i-food"/></svg></span>Talisker distillery</span>
+    <span>Drag it onto any day. Tuesday and Thursday–Friday have all-day items.</span></div>
   <div class="cal-grid" id="grid"></div>
 </div>
 
@@ -179,7 +196,7 @@ function draw() {
   ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach((d,i) => h += `<div class="cal-day-header" style="grid-row:1;grid-column:${i+2}"><span class="dow">${d}</span>${days[i]}</div>`);
   slots.forEach(([k,l,r]) => {
     h += `<div class="cal-row-label" style="grid-row:${r};grid-column:1">${l}</div>`;
-    days.forEach((d,i) => h += `<div class="cal-cell" style="grid-row:${r};grid-column:${i+2}"></div>`);
+    days.forEach((d,i) => h += `<div class="cal-cell" data-day="${d}" data-slot="${k}" style="grid-row:${r};grid-column:${i+2}"></div>`);
   });
   cards.filter(c => c.slot === "allday").forEach(c => {
     if (look === "full") {
@@ -202,16 +219,19 @@ function draw() {
 }
 
 const dm = document.getElementById("dm");
-function tryDrop() {
-  if (cards.some(c => c.id === "td")) return;
-  const card = { id:"td", t:"Talisker distillery", cat:"food", ico:"i-food", day:"14", slot:"evening" };
+const DOW = { "12":"Sun","13":"Mon","14":"Tue","15":"Wed","16":"Thu","17":"Fri","18":"Sat" };
+function tryDrop(day, slot) {
+  cards = cards.filter(c => c.id !== "td");
+  const card = { id:"td", t:"Talisker distillery", cat:"food", ico:"i-food", day, slot };
+  const drive = coveredDays()[day];
+  if (!drive || slot === "allday") { cards.push(card); draw(); dm.classList.remove("show"); return; }
   if (document.body.dataset.msg === "undo") {
     cards.push(card); draw();
-    dm.innerHTML = `<span>Added on an all-day day: <b>Drive the A82 to Skye</b></span><button class="act" onclick="undoDrop()">Undo</button>`;
+    dm.innerHTML = `<span>Added on an all-day day: <b>${drive.t}</b></span><button class="act" onclick="undoDrop()">Undo</button>`;
     dm.classList.add("show"); clearTimeout(dm._h); dm._h = setTimeout(() => dm.classList.remove("show"), 5000);
   } else {
     card.pending = true; cards.push(card); draw();
-    dm.innerHTML = `<span>Tue 14 is all day: <b>Drive the A82 to Skye</b></span><button class="act quiet" onclick="undoDrop()">Cancel</button><button class="act solid" onclick="confirmDrop()">Place it</button>`;
+    dm.innerHTML = `<span>${DOW[day]} ${day} is all day: <b>${drive.t}</b></span><button class="act quiet" onclick="undoDrop()">Cancel</button><button class="act solid" onclick="confirmDrop()">Place it</button>`;
     clearTimeout(dm._h); dm.classList.add("show");
   }
 }
@@ -225,6 +245,28 @@ document.querySelectorAll(".mk-seg").forEach(seg => seg.addEventListener("click"
   document.body.dataset[seg.dataset.k] = b.dataset.v;
   resetDemo();
 }));
+// ---- Drag the Building blocks card (mockup version of the real drag) ----
+let ghost = null, hot = null;
+function dragStart(e) {
+  e.preventDefault();
+  ghost = document.getElementById("chip").cloneNode(true);
+  ghost.removeAttribute("id"); ghost.classList.add("mk-ghost"); document.body.appendChild(ghost);
+  document.body.classList.add("is-dragging");
+  moveGhost(e);
+  window.addEventListener("pointermove", moveGhost);
+  window.addEventListener("pointerup", dragEnd, { once: true });
+}
+function moveGhost(e) {
+  ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px";
+  const cell = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.classList.contains("cal-cell"));
+  if (hot && hot !== cell) hot.classList.remove("drop-hot");
+  hot = cell || null; if (hot) hot.classList.add("drop-hot");
+}
+function dragEnd() {
+  window.removeEventListener("pointermove", moveGhost);
+  ghost.remove(); ghost = null; document.body.classList.remove("is-dragging");
+  if (hot) { const { day, slot } = hot.dataset; hot.classList.remove("drop-hot"); hot = null; tryDrop(day, slot); }
+}
 draw();
 </script>
 </body></html>
