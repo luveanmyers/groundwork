@@ -2287,6 +2287,36 @@ body.is-stretching-y, body.is-stretching-x { user-select: none; -webkit-user-sel
   color: #4A2A80;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85), 0 4px 10px -6px rgba(120, 50, 90, .35);
 }
+/* ---- All day items as a full-day card (LUV-101) ----
+   The item covers its days from the All day row down through Evening
+   as one see-through white card (.cal-allday-body, drawn by
+   calendarPlacedItemsHtml). Its bar becomes the card's solid title
+   strip, so cell edges never show through the text. Other cards sit on
+   top in their usual slots. Lodging bars share .allday-bar but live in
+   the night track, so these rules are scoped to the All day row. */
+.cal-allday-body {
+  z-index: 0; pointer-events: none; margin: -2px; border-radius: 14px;
+  background: rgba(255, 255, 255, .5); border: 1px solid rgba(160, 120, 150, .28);
+  box-shadow: 0 10px 24px -16px rgba(120, 50, 90, .35);
+}
+.cal-allday-body.seg-continued-start { border-top-left-radius: 2px; border-bottom-left-radius: 2px; }
+.cal-allday-body.seg-continued-end { border-top-right-radius: 2px; border-bottom-right-radius: 2px; }
+.cal-grid > .cal-placed-group { position: relative; z-index: 1; }
+.cal-placed-group.allday-group { padding: 0; margin: -2px -2px 0; }
+.allday-group > .cal-placed-card.allday-bar {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid rgba(160, 120, 150, .28); border-bottom-color: var(--border);
+  border-radius: 14px 14px 0 0; box-shadow: none; padding: 7px 9px;
+}
+.allday-group > .cal-placed-card.allday-bar.seg-continued-start { border-top-left-radius: 2px; }
+.allday-group > .cal-placed-card.allday-bar.seg-continued-end { border-top-right-radius: 2px; }
+/* The strip is part of the full-day card, so it doesn't lift on hover. */
+.allday-group > .cal-placed-card.allday-bar:hover { transform: none; box-shadow: none; }
+/* While a card is carried, the day's slots come up through the
+   full-day card, so the one under the pointer lights up as usual. */
+body.is-dragging-card .cal-cell:is([data-slot="morning"], [data-slot="midday"], [data-slot="afternoon"], [data-slot="evening"]) { position: relative; z-index: 1; }
+body.is-dragging-card .cal-grid > .cal-placed-group:not(.allday-group) { z-index: 2; }
+
 .allday-continues {
   flex-shrink: 0;
   color: var(--ink-soft);
@@ -2924,7 +2954,12 @@ button.cal-gap-flag {
 .pd-text .t { font-weight: 720; font-size: 0.92rem; letter-spacing: -.01em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .pd-text .s { font-size: 0.74rem; color: var(--ink-soft); margin-top: 1px; }
 .pd-card .pd-lock { margin-left: auto; width: 14px; height: 14px; color: var(--ink-faint); }
-.pd-card.allday { background: linear-gradient(90deg, #EEE3FF 0%, #FBE1EE 55%, #FFE7DB 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85), 0 4px 10px -6px rgba(120, 50, 90, .35); }
+/* A day with an All day item (LUV-101): the day's parts sit inside one
+   see-through card, matching the laptop's full-day card. The All day
+   card itself is a plain white card like the rest. */
+.pd-fullday { margin: 14px -6px 0; padding: 0 6px 10px; border-radius: 20px;
+  background: rgba(255, 255, 255, .5); border: 1px solid rgba(160, 120, 150, .28); box-shadow: 0 10px 24px -16px rgba(120, 50, 90, .35); }
+.pd-fullday > .pd-sec:first-child { margin-top: 12px; }
 .pd-card.span { flex: 1; align-items: flex-start; }
 
 /* Tonight: where you sleep, at the bottom of the day. */

@@ -4046,10 +4046,12 @@ function phoneDayHtml(trip, cal) {
         </div>
       </div>
       <div class="pd-place">${placeLine}</div>
-      <div class="pd-sec">All day</div>
-      <div class="pd-cell">${allDayHtml}</div>
-      <div class="pd-sec">Through the day</div>
-      <div class="pd-grid">${cells.join("")}</div>
+      <div class="${allDay.length ? "pd-fullday" : ""}">
+        <div class="pd-sec">All day</div>
+        <div class="pd-cell">${allDayHtml}</div>
+        <div class="pd-sec">Through the day</div>
+        <div class="pd-grid">${cells.join("")}</div>
+      </div>
       ${night ? `<div class="pd-sec">Tonight</div>${night}` : ""}
     </div>
     ${phoneSheet ? phoneBlocksSheetHtml(trip, day, cal) : ""}
@@ -4841,33 +4843,57 @@ function handlePhonePlace(slot) {
   else renderTabContent(trip);
 }
 
+// Where every Itinerary card sits right now, so a placement can be
+// undone exactly: the card itself and anything it bumped back to
+// Building blocks (used by phonePlace and calendarDrop).
+function placementSnapshot(tripId) {
+  return getIdeas(tripId)
+    .filter((i) => columnKeyForIdea(i) === "itinerary")
+    .map((i) => ({ id: i.id, title: i.title, scheduled: i.scheduled && i.scheduled.date ? { ...i.scheduled } : null }));
+}
+
+// Cards in the snapshot that were placed before and aren't now.
+function bumpedSince(tripId, before, placedId) {
+  const after = getIdeas(tripId);
+  return before.filter((b) => b.scheduled && b.id !== placedId && !(after.find((i) => i.id === b.id) || {}).scheduled?.date);
+}
+
+// Puts the placed card and everything it bumped back where it was.
+function undoPlacement(tripId, before, placedId, bumped) {
+  [{ id: placedId, scheduled: (before.find((b) => b.id === placedId) || {}).scheduled }, ...bumped].forEach((b) => {
+    if (b.scheduled) scheduleIdea(tripId, b.id, b.scheduled);
+    else unscheduleIdea(tripId, b.id);
+  });
+}
+
+// The All day item covering a day, if any (LUV-101). A card dropped on
+// such a day still goes in; the toast just says so, with Undo.
+function allDayItemOn(tripId, dayKey, exceptId) {
+  return getIdeas(tripId).find((i) => i.id !== exceptId && i.scheduled && i.scheduled.date &&
+    i.scheduled.slot === "allday" && placedDayKeys(i).includes(dayKey)) || null;
+}
+
 // Places a card on the day shown, by the calendar's usual rules
 // (placeIdeaOnCalendar: a partial overlap bumps the other card back to
 // Building blocks, an identical spot stacks). The toast says where it
 // went, names anything bumped, and offers Undo.
 function phonePlace(trip, idea, slot) {
   const day = phoneDayKey(trip);
-  const before = getIdeas(trip.id)
-    .filter((i) => columnKeyForIdea(i) === "itinerary")
-    .map((i) => ({ id: i.id, title: i.title, scheduled: i.scheduled && i.scheduled.date ? { ...i.scheduled } : null }));
+  const before = placementSnapshot(trip.id);
   if (!placeIdeaOnCalendar(trip.id, idea.id, day, slot)) {
     showToast("That doesn't fit before the trip ends.");
     renderTabContent(trip);
     return;
   }
-  const after = getIdeas(trip.id);
-  const bumped = before.filter((b) => b.scheduled && b.id !== idea.id && !(after.find((i) => i.id === b.id) || {}).scheduled?.date);
+  const bumped = bumpedSince(trip.id, before, idea.id);
   const slotLabel = slot === "allday" ? "All day" : (CALENDAR_SLOTS.find((s) => s.key === slot) || {}).label;
-  const msg = `Placed on ${shortDateLabel(day)} · ${slotLabel}.${bumped.length ? ` ${bumped.map((b) => b.title).join(", ")} went back to Building blocks.` : ""}`;
+  const allDay = slot === "allday" ? null : allDayItemOn(trip.id, day, idea.id);
+  const msg = `Placed on ${shortDateLabel(day)} · ${slotLabel}${allDay ? `, an all-day day: ${allDay.title}` : ""}.${bumped.length ? ` ${bumped.map((b) => b.title).join(", ")} went back to Building blocks.` : ""}`;
   renderTabContent(trip);
   showToast(msg, {
     label: "Undo",
     run: () => {
-      // Put every card that moved back where it was.
-      [{ id: idea.id, scheduled: before.find((b) => b.id === idea.id).scheduled }, ...bumped].forEach((b) => {
-        if (b.scheduled) scheduleIdea(trip.id, b.id, b.scheduled);
-        else unscheduleIdea(trip.id, b.id);
-      });
+      undoPlacement(trip.id, before, idea.id, bumped);
       renderTabContent(getActiveTrip());
     }
   });
@@ -5790,7 +5816,14 @@ function calendarPlacedItemsHtml(scheduledIdeas, weekDayKeys, trip, itineraryIde
       // Same reasoning as the regular-slot groups above - a drop
       // anywhere on this bar targets the first day of THIS segment,
       // same as dropping on the backdrop cell there would.
+      // The full-day card (LUV-101): a see-through card from the All
+      // day row down through Evening, so the day reads as taken by this
+      // item while its slots still show through for other cards. It
+      // takes no clicks: drops find the cells under it by position
+      // (calendarTargetAt), and the bar below is its handle.
       parts.push(`
+        <div class="cal-allday-body${isFirstSegment ? "" : " seg-continued-start"}${isLastSegment ? "" : " seg-continued-end"}" aria-hidden="true"
+             style="grid-column:${col} / span ${segmentDays.length}; grid-row:${CALENDAR_SLOT_ROWS.allday} / ${CALENDAR_SLOT_ROWS.lodging};"></div>
         <div class="cal-placed-group allday-group"
              style="grid-column:${col} / span ${segmentDays.length}; grid-row:${CALENDAR_SLOT_ROWS.allday};">
           ${calendarPlacedCardHtml(idea, trip, span, isLastSegment, isFirstSegment)}
@@ -6690,7 +6723,24 @@ function calendarDrop(trip, ideaId, target) {
     showToast("Flights and transport go on the calendar from their departure date and time. Click the card to add them.");
     return;
   }
+  // Dropped onto a day an All day item covers, arriving from another
+  // day: it goes in, and the toast says so with Undo (LUV-101). Moving
+  // a card between parts of the same day stays quiet.
+  const fromDay = idea.scheduled && idea.scheduled.date ? idea.scheduled.date : null;
+  const allDay = target.slot === "allday" || fromDay === target.day ? null : allDayItemOn(trip.id, target.day, ideaId);
+  const before = allDay ? placementSnapshot(trip.id) : null;
   placeIdeaOnCalendar(trip.id, ideaId, target.day, target.slot);
+  if (allDay) {
+    const bumped = bumpedSince(trip.id, before, ideaId);
+    showToast(`Added on an all-day day: ${allDay.title}`, {
+      label: "Undo",
+      run: () => {
+        undoPlacement(trip.id, before, ideaId, bumped);
+        renderTabContent(getActiveTrip());
+        if (openIdeaId === ideaId) refreshIdeaPanel();
+      }
+    });
+  }
 }
 
 /* Stretching by the edge */
