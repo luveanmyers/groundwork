@@ -48,7 +48,13 @@
   --tint-soft: #F7EFFC;
   --brand-grad: linear-gradient(110deg, #9A5BE0 0%, #EC5D8C 55%, #FF8E6E 100%);
   --hero-bg: linear-gradient(135deg, #10173A 0%, #222C70 22%, #4E3A9A 40%, #A2448A 55%, #E8687A 64%, #FF9473 76%, #FFB08A 100%);
-  --on-accent: #FFFFFF;   /* text on --brand-grad, --accent or --hero-bg */
+  --on-accent: #FFFFFF;   /* text on --brand-grad, --action, --accent or --hero-bg */
+  /* --action is the fill for buttons you press (Add idea, New trip, the
+     current view, switches that are on). Dark ink since Dec 20
+     (LUV-100); the brand gradient stays for decoration only: progress
+     bars, the avatar, the sparkle tile and the hero skies. */
+  --action: var(--ink);
+  --action-shadow: 0 6px 14px -8px rgba(26, 20, 32, .45);
   --btn-shadow: 0 10px 22px -10px rgba(60, 40, 130, .6);
 
   /* Status colors, as soft pill pairs: urgent (red), needs a
@@ -402,9 +408,9 @@ body {
 
 button.primary {
   width: 100%;
-  background: var(--brand-grad);
+  background: var(--action);
   color: var(--on-accent);
-  box-shadow: var(--btn-shadow);
+  box-shadow: var(--action-shadow);
   border: none;
   border-radius: var(--radius-pill);
   padding: 12px;
@@ -720,9 +726,9 @@ button.primary:active {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: var(--brand-grad);
+  background: var(--action);
   color: var(--on-accent);
-  box-shadow: var(--btn-shadow);
+  box-shadow: var(--action-shadow);
   border: none;
   border-radius: 999px;
   padding: 8px 16px;
@@ -797,6 +803,55 @@ button.primary:active {
   box-shadow: 0 1px 4px rgba(120, 50, 90, .16);
 }
 
+/* ---- Planning: Board, Map and Calendar in one place (LUV-100) ----
+   Computer only (1024px and up). Reviewed in mockup/planning-mockup.html.
+   One row: Add idea (Board only), Filters and its chips on the left, the
+   Board / Map / Calendar switch at the right end. */
+.planning-row { justify-content: flex-start; gap: 8px; margin-bottom: 16px; }
+.planning-row .pill-btn { margin-bottom: 0; height: 32px; box-sizing: border-box; }
+.planning-row .filter-wrap { margin-right: 0; }
+.planning-switch-wrap { position: relative; margin-left: auto; }
+/* Sized to match the pills: the current view is as tall as Add idea
+   (32px), the whole switch as tall as Filters (34px). */
+.planning-switch { display: flex; gap: 2px; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
+.planning-switch button {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; box-sizing: border-box; padding: 0 16px; border: 0; background: none;
+  border-radius: var(--radius-pill); font: inherit; font-size: .88rem; font-weight: 650; color: var(--ink-soft); cursor: pointer;
+}
+.planning-switch button .ico { width: 16px; height: 16px; }
+.planning-switch button:hover { color: var(--ink); background: var(--tint-soft); }
+.planning-switch button.on { background: var(--action); color: var(--on-accent); }
+.planning-switch button:focus-visible { outline: 3px solid var(--accent-vivid); outline-offset: 2px; }
+/* The one-time tip about the 1 / 2 / 3 keys. */
+.planning-tip { position: absolute; z-index: 35; top: calc(100% + 12px); right: 0; width: 250px; padding: 12px 14px; border-radius: 14px;
+  background: var(--ink); color: #fff; font-size: .82rem; line-height: 1.4; box-shadow: 0 16px 30px -10px rgba(26,20,32,.55); }
+.planning-tip::before { content: ""; position: absolute; top: -6px; right: 40px; width: 12px; height: 12px; background: var(--ink); transform: rotate(45deg); }
+.planning-tip kbd { font: 700 .68rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(255,255,255,.18); border-radius: 5px; padding: 2px 5px; }
+.planning-tip button { display: block; margin: 8px 0 0 auto; border: 0; background: #fff; color: var(--ink); font: inherit; font-weight: 800; font-size: .78rem; padding: 6px 12px; border-radius: var(--radius-pill); cursor: pointer; }
+/* Filters that are on, as removable chips. */
+.filter-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px 6px 11px; border-radius: var(--radius-pill); background: var(--surface);
+  border: 1px solid var(--border); font-size: .8rem; font-weight: 650; color: var(--ink); }
+.filter-chip > .ico { width: 13px; height: 13px; color: var(--ink-soft); }
+.filter-chip .kanban-column-dot { width: 8px; height: 8px; }
+.filter-chip button { border: 0; background: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--ink-faint); }
+.filter-chip button:hover { background: var(--tint-soft); color: var(--ink); }
+.filter-chip button .ico { width: 11px; height: 11px; }
+.filter-clear { border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 700; color: var(--ink-soft); cursor: pointer; padding: 6px; }
+.filter-stages { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-stages button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .8rem; font-weight: 650; padding: 6px 10px; border-radius: var(--radius-pill);
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-soft); cursor: pointer; }
+.filter-stages button .kanban-column-dot { width: 8px; height: 8px; }
+.filter-stages button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+/* Building blocks grouped by region (LUV-95); the regions of the week
+   you're looking at are darker. */
+.bb-region { font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); margin: 16px 2px 0; }
+.bb-region.is-here { color: var(--ink); }
+/* A placed card the filter would hide fades instead, so the day never
+   looks free. */
+.cal-placed-card.is-filtered-out { opacity: .28; }
+/* The card panel starts under the switch row on Planning (placePlanningPanel). */
+body.planning-desk .idea-panel { top: var(--panel-top, 12px); }
+
 /* ---- Floating "Show map" / "Show board" pill (LUV-90) ----
    Desktop only for now: phones keep the segmented toggle above until
    the phone layout is designed (LUV-15). Reviewed as option D in
@@ -853,20 +908,40 @@ button.primary:active {
 .cat-tile .ico { width: 24px; height: 24px; }
 .cat-tile.is-big { width: 44px; height: 44px; border-radius: 14px; }
 .cat-tile.is-big .ico { width: 31px; height: 31px; }
-.cat-land { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); }
-.cat-water { background: linear-gradient(140deg, #6CB8FF, #4A7BF0); }
-.cat-historical { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
-.cat-food { background: linear-gradient(140deg, #FFB25E, #F2736A); }
-.cat-exploring { background: linear-gradient(140deg, #FF8FB8, #E5508D); }
-.cat-flight { background: linear-gradient(140deg, #7DA2FF, #5363E8); }
-.cat-lodging { background: linear-gradient(140deg, #8C8CF7, #5E5BD8); }
-.cat-transport { background: linear-gradient(140deg, #4FC6D8, #3A8FC4); }
-.cat-other { background: linear-gradient(140deg, #B9AEBF, #8B8094); }
-/* LUV-73 groups. Outdoors and Culture reuse the old Land and Historical
-   colors, since that's what most of their cards were. */
-.cat-outdoors { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); }
-.cat-culture { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
-.cat-wellness { background: linear-gradient(140deg, #A6E3C9, #5DB8B0); }
+/* Category colors, soft (Dec 20, LUV-100): a pale tint with the icon in
+   the category's color, instead of a saturated gradient on every card,
+   which made a full board loud. LUV-73 groups: Outdoors and Culture
+   reuse the old Land and Historical colors. */
+.cat-land { background: #E2F3EC; color: #23866F; }
+.cat-water { background: #E4EFFE; color: #3D6FDB; }
+.cat-historical { background: #EEE8FC; color: #6A4CD0; }
+.cat-food { background: #FDEBE3; color: #D3593F; }
+.cat-exploring { background: #FCE6EF; color: #C9406F; }
+.cat-flight { background: #E7ECFE; color: #4A5AD6; }
+.cat-lodging { background: #ECEBFD; color: #5450CC; }
+.cat-transport { background: #E2F2F8; color: #2F7FB0; }
+.cat-other { background: #EFECF0; color: #6F6676; }
+.cat-outdoors { background: #E2F3EC; color: #23866F; }
+.cat-culture { background: #EEE8FC; color: #6A4CD0; }
+.cat-wellness { background: #E3F3F1; color: #2F8F86; }
+.cat-tile { box-shadow: none; }
+/* Bold where a tile has to stand out on its own: map pins and clusters,
+   and Home's category bars. */
+.gpin .cat-land, .gcluster .cat-land, .home-track .cat-land { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); }
+.gpin .cat-water, .gcluster .cat-water, .home-track .cat-water { background: linear-gradient(140deg, #6CB8FF, #4A7BF0); }
+.gpin .cat-historical, .gcluster .cat-historical, .home-track .cat-historical { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
+.gpin .cat-food, .gcluster .cat-food, .home-track .cat-food { background: linear-gradient(140deg, #FFB25E, #F2736A); }
+.gpin .cat-exploring, .gcluster .cat-exploring, .home-track .cat-exploring { background: linear-gradient(140deg, #FF8FB8, #E5508D); }
+.gpin .cat-flight, .gcluster .cat-flight, .home-track .cat-flight { background: linear-gradient(140deg, #7DA2FF, #5363E8); }
+.gpin .cat-lodging, .gcluster .cat-lodging, .home-track .cat-lodging { background: linear-gradient(140deg, #8C8CF7, #5E5BD8); }
+.gpin .cat-transport, .gcluster .cat-transport, .home-track .cat-transport { background: linear-gradient(140deg, #4FC6D8, #3A8FC4); }
+.gpin .cat-other, .gcluster .cat-other, .home-track .cat-other { background: linear-gradient(140deg, #B9AEBF, #8B8094); }
+.gpin .cat-outdoors, .gcluster .cat-outdoors, .home-track .cat-outdoors { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); }
+.gpin .cat-culture, .gcluster .cat-culture, .home-track .cat-culture { background: linear-gradient(140deg, #B892FF, #7D5CE8); }
+.gpin .cat-wellness, .gcluster .cat-wellness, .home-track .cat-wellness { background: linear-gradient(140deg, #A6E3C9, #5DB8B0); }
+.gpin .cat-tile, .gcluster .cat-tile { color: #fff; }
+/* On the card panel's dark sky header a tint would vanish: white there. */
+.idea-panel-head .cat-tile { background: #fff; }
 
 /* Toolbar: Add idea, Filters, Board/Map */
 .ideas-toolbar-row .pill-btn .ico, .filter-btn .ico { width: 16px; height: 16px; }
@@ -875,8 +950,8 @@ button.primary:active {
   display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.85rem; font-weight: 650; cursor: pointer;
   padding: 8px 14px; border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); border: 1px solid var(--border);
 }
-.filter-btn.is-active { border-color: var(--accent-vivid); color: var(--accent); }
-.filter-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--brand-grad); color: #fff; font-size: 0.68rem; font-weight: 800; display: inline-grid; place-items: center; }
+.filter-btn.is-active { border-color: var(--ink); color: var(--ink); }
+.filter-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--action); color: #fff; font-size: 0.68rem; font-weight: 800; display: inline-grid; place-items: center; }
 .filter-popover {
   position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: 280px; padding: 14px; display: grid; gap: 10px;
   background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-lift);
@@ -925,7 +1000,7 @@ button.primary:active {
 .idea-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
 .idea-card:hover .cat-tile { transform: rotate(-8deg) scale(1.1); }
 .idea-card:focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: 2px; }
-.idea-card.is-open { box-shadow: 0 0 0 2px rgba(200, 95, 160, .5), var(--shadow-lift); }
+.idea-card.is-open { box-shadow: 0 0 0 2px var(--ink), var(--shadow-lift); }
 .idea-card.is-held { transform: scale(1.03); }
 .idea-card.pop-in { animation: idea-pop .55s cubic-bezier(.34, 1.56, .64, 1); }
 @keyframes idea-pop { 0% { transform: scale(.6) translateY(-12px); opacity: 0; } 100% { transform: none; opacity: 1; } }
@@ -959,7 +1034,7 @@ body.is-dragging-card, body.is-dragging-card * { cursor: grabbing !important; }
 .toggle-row.is-disabled { color: var(--ink-faint); }
 .switch { width: 44px; height: 26px; border-radius: 99px; background: #E3DCE2; position: relative; cursor: pointer; border: 0; flex: none; transition: background .25s; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .2); transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
-.switch.on { background: var(--brand-grad); }
+.switch.on { background: var(--action); }
 .switch.on::after { transform: translateX(18px); }
 .switch:disabled { opacity: .4; cursor: not-allowed; }
 
@@ -1211,7 +1286,7 @@ body.mv-full .mv-fit { right: 184px; }
 .home-newbtn {
   display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer;
   font: inherit; font-size: 0.9rem; font-weight: 700; padding: 10px 18px; border-radius: var(--radius-pill);
-  color: var(--on-accent); background: var(--brand-grad); box-shadow: var(--btn-shadow);
+  color: var(--on-accent); background: var(--action); box-shadow: var(--action-shadow);
 }
 .home-newbtn .ico { width: 16px; height: 16px; }
 
@@ -1294,7 +1369,7 @@ body.mv-full .mv-fit { right: 184px; }
   background: rgba(255, 255, 255, .45); color: var(--accent); font-weight: 700; font-size: 0.9rem;
   transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s;
 }
-.home-plus { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; color: #fff; background: var(--brand-grad); box-shadow: var(--btn-shadow); }
+.home-plus { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; color: #fff; background: var(--action); box-shadow: var(--action-shadow); }
 
 /* Coming soon sections: full color so the ideas can be shown, but they
    don't respond to taps or hover until they're built. */
@@ -1319,7 +1394,7 @@ body.mv-full .mv-fit { right: 184px; }
   padding: 6px 6px 6px 16px; border-radius: var(--radius-pill); background: #fff; border: 1px solid var(--border);
 }
 .home-ask > span:first-child { flex: 1; color: var(--ink-faint); font-size: 0.88rem; }
-.home-ask-go { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--brand-grad); flex: none; }
+.home-ask-go { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--action); flex: none; }
 .home-ask-go .ico { width: 16px; height: 16px; }
 .home-sugg { position: relative; display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
 .home-sugg span { font-size: 0.78rem; font-weight: 600; padding: 7px 11px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
@@ -2021,7 +2096,7 @@ body.mv-full .mv-fit { right: 184px; }
 }
 .calendar-sidebar-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
 .calendar-sidebar-card:hover .cat-tile { transform: rotate(-8deg) scale(1.1); }
-.calendar-sidebar-card.is-open { box-shadow: 0 0 0 2px rgba(200, 95, 160, .5), var(--shadow-lift); }
+.calendar-sidebar-card.is-open { box-shadow: 0 0 0 2px var(--ink), var(--shadow-lift); }
 .calendar-sidebar-card .row-title { font-weight: 650; font-size: 0.85rem; overflow-wrap: anywhere; }
 
 .calendar-main {
@@ -2199,7 +2274,7 @@ body.is-dragging-stay .drag-ghost { opacity: .8; }
   z-index: 2;
 }
 .cal-placed-card:hover .cat-tile { transform: rotate(-8deg) scale(1.1); }
-.cal-placed-card.is-open { box-shadow: 0 0 0 2px rgba(200, 95, 160, .55), var(--shadow-lift); }
+.cal-placed-card.is-open { box-shadow: 0 0 0 2px var(--ink), var(--shadow-lift); }
 .cal-placed-card { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .cal-placed-card:focus-visible, .calendar-sidebar-card:focus-visible { outline: 2px solid var(--accent-vivid); outline-offset: 2px; }
 /* Placed by booked dates: it doesn't drag, so it doesn't look grabbable. */
@@ -2854,8 +2929,8 @@ button.cal-gap-flag {
   padding: 9px 18px;
   border-radius: var(--radius-pill);
   color: var(--on-accent);
-  background: var(--brand-grad);
-  box-shadow: var(--btn-shadow);
+  background: var(--action);
+  box-shadow: var(--action-shadow);
 }
 
 /* Short confirmation message at the bottom of the screen (showToast()
@@ -2947,7 +3022,7 @@ button.cal-gap-flag {
 .pd-slot.is-off { cursor: default; opacity: .5; }
 .pd-card { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 10px 12px; border-radius: 16px; border: 0; background: var(--surface); box-shadow: var(--shadow-card); font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
 .pd-card:active { transform: scale(.98); }
-.pd-card.is-open { box-shadow: 0 0 0 2px rgba(200, 95, 160, .55), var(--shadow-card); }
+.pd-card.is-open { box-shadow: 0 0 0 2px var(--ink), var(--shadow-card); }
 .pd-card .cat-tile, .pd-night .cat-tile { width: 32px; height: 32px; border-radius: 10px; }
 .pd-card .cat-tile .ico, .pd-night .cat-tile .ico { width: 22px; height: 22px; }
 .pd-text { display: flex; flex-direction: column; min-width: 0; }
@@ -3054,7 +3129,7 @@ button.cal-gap-flag {
 .od-peek .ico.go { margin-left: auto; width: 16px; height: 16px; color: var(--ink-faint); }
 
 /* "+": add to the day while travelling. */
-.od-fab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 20; width: 56px; height: 56px; border-radius: 50%; border: 0; color: #fff; background: var(--brand-grad); box-shadow: 0 14px 28px -10px rgba(120,40,110,.6); display: grid; place-items: center; cursor: pointer; }
+.od-fab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 20; width: 56px; height: 56px; border-radius: 50%; border: 0; color: #fff; background: var(--action); box-shadow: 0 14px 28px -10px rgba(26,20,32,.5); display: grid; place-items: center; cursor: pointer; }
 .od-fab .ico { width: 24px; height: 24px; stroke-width: 2.4; }
 
 /* Item sheet. */
@@ -3064,7 +3139,7 @@ button.cal-gap-flag {
 .od-sheet-head .s { font-size: 0.8rem; color: var(--ink-soft); }
 .od-btns { display: flex; gap: 8px; margin-top: 14px; }
 .od-btns button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 0.76rem; font-weight: 750; color: var(--ink); cursor: pointer; }
-.od-btns button.main { border: 0; color: #fff; background: var(--brand-grad); }
+.od-btns button.main { border: 0; color: #fff; background: var(--action); }
 .od-btns .ico { width: 18px; height: 18px; }
 .od-code { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--bg); }
 .od-code .k { font-size: 0.66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
@@ -3074,7 +3149,7 @@ button.cal-gap-flag {
 .od-change h4 { margin: 0 0 8px; font-size: 0.68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
 .od-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .od-chips button { font: inherit; font-size: 0.8rem; font-weight: 700; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-soft); cursor: pointer; }
-.od-chips button.on { border-color: transparent; color: #fff; background: var(--brand-grad); }
+.od-chips button.on { border-color: transparent; color: #fff; background: var(--action); }
 .od-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 0.84rem; font-weight: 700; color: var(--ink-soft); }
 .od-field input, .od-field select { font: inherit; font-size: 0.86rem; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
 .od-remove { width: 100%; margin-top: 16px; padding: 11px; border-radius: 14px; border: 1px solid var(--border); background: none; font: inherit; font-size: 0.86rem; font-weight: 750; color: var(--danger, #D1242F); cursor: pointer; }
@@ -3096,7 +3171,7 @@ button.cal-gap-flag {
 .pd-sheet .pd-grab { cursor: grab; padding: 6px 0; margin-top: -6px; background-clip: content-box; height: 5px; box-sizing: content-box; }
 .od-quick { display: flex; gap: 8px; }
 .od-quick input { flex: 1; min-width: 0; font: inherit; font-size: 0.95rem; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); }
-.od-quick button { font: inherit; font-weight: 800; padding: 0 16px; border-radius: 12px; border: 0; color: #fff; background: var(--brand-grad); cursor: pointer; }
+.od-quick button { font: inherit; font-weight: 800; padding: 0 16px; border-radius: 12px; border: 0; color: #fff; background: var(--action); cursor: pointer; }
 .od-quick button:disabled { opacity: .4; }
 
 /* Extra room so the last thing on the day clears the "+" button. */
@@ -3109,7 +3184,7 @@ button.cal-gap-flag {
 .od-link { font: inherit; font-size: 0.82rem; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
 .od-sheet-head ~ .od-link { margin-top: 14px; display: block; }
 .od-btns a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; font-size: 0.76rem; font-weight: 750; text-decoration: none; }
-.od-btns a.main { color: #fff; background: var(--brand-grad); }
+.od-btns a.main { color: #fff; background: var(--action); }
 .od-btns button:disabled { opacity: .45; cursor: default; }
 .od-next .acts a { text-decoration: none; }
 .od-quick-slots { margin-top: 10px; }
@@ -3144,7 +3219,7 @@ button.cal-gap-flag {
 .pd-divider { flex: none; width: 1px; margin: 6px 0; background: var(--border); }
 .pd-blocks-chip { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 60px; padding: 6px 0; border-radius: 15px; border: 0; background: linear-gradient(160deg, #EEE3FF 0%, #FBE1EE 100%); font: inherit; font-size: 0.62rem; line-height: 1.1; font-weight: 750; color: #5A3596; cursor: pointer; }
 .pd-blocks-chip .ico { width: 18px; height: 18px; }
-.pd-blocks-chip .n { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: var(--radius-pill); border: 2px solid var(--bg); font-size: 0.7rem; line-height: 16px; font-weight: 800; color: #fff; background: var(--brand-grad); }
+.pd-blocks-chip .n { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: var(--radius-pill); border: 2px solid var(--bg); font-size: 0.7rem; line-height: 16px; font-weight: 800; color: #fff; background: var(--action); }
 .pd-blocks-chip.is-empty { background: none; border: 1.5px dashed var(--border); color: var(--ink-faint); }
 
 /* Its sheet, sliding up from the bottom. */
@@ -3242,7 +3317,7 @@ button.cal-gap-flag {
     cursor: pointer; text-align: left; white-space: nowrap;
   }
   .sb-item:hover { background: var(--tint-soft); color: var(--ink); }
-  .sb-item.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
+  .sb-item.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
 
   /* Account row and its menu, which opens upward */
   .sb-acct-wrap { margin-top: auto; position: relative; }
@@ -3368,7 +3443,7 @@ button.cal-gap-flag {
   .head-icon-btn { position: relative; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; cursor: pointer;
     border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
   .head-icon-btn.is-active { border-color: var(--accent-vivid); color: var(--accent); }
-  .head-icon-btn.is-add { border: 0; background: var(--brand-grad); color: var(--on-accent); box-shadow: var(--btn-shadow); }
+  .head-icon-btn.is-add { border: 0; background: var(--action); color: var(--on-accent); box-shadow: var(--action-shadow); }
   .head-icon-btn .filter-count { position: absolute; top: -6px; right: -6px; }
 
   /* Stage tabs: the white highlight (thumb) is drawn from the same
