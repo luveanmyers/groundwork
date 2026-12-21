@@ -26,7 +26,12 @@ const SITE = "https://setoutravelgroup.com"; // canonical origin (domain connect
 const AUTHOR = {
   name: "Luvean Myers",
   role: "Founder and SetOut Planner",
-  url: "/about/luvean-myers/" // author bio page (LUV-106)
+  url: "/about/luvean-myers.html", // author bio page (LUV-106)
+  // DRAFT bio, awaiting Luvean's approval. Third person, no photo (she isn't featured on the site).
+  bio: [
+    "Luvean Myers is the founder of SetOut and one of its planners.",
+    "Before SetOut, she spent more than a decade as a strategy consultant, helping companies turn big ambitions into focused plans. She brings the same discipline to travel: dream big, then choose well."
+  ]
 };
 const STRIPS = {
   "planning-tips": "linear-gradient(180deg, #26306F, #9A5F86)",
@@ -173,7 +178,9 @@ function articlePage(a, all) {
     `<meta property="article:published_time" content="${a.date.iso}">\n` +
     `<meta name="author" content="${e(AUTHOR.name)}">\n` +
     (cover ? `<meta property="og:image" content="${e(cover)}">\n` : "") +
-    `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>\n`;
+    `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>\n` +
+    // CMS tables wrap each cell's text in <p>; drop its margins so rows stay compact.
+    `<style>.prose table td p{margin:0}.prose table td{vertical-align:top}</style>\n`;
 
   const main = a.cats[0];
   const others = all.filter((x) => x.slug !== a.slug);
@@ -314,6 +321,50 @@ function tipsPage(all) {
 ` + foot(filter);
 }
 
+
+/* ---------- author bio ---------- */
+function authorPage(all) {
+  const url = AUTHOR.url;
+  const description = AUTHOR.bio.join(" ");
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    mainEntity: { "@type": "Person", name: AUTHOR.name, jobTitle: AUTHOR.role, description, url: abs(url),
+      worksFor: { "@type": "Organization", name: "SetOut", url: SITE + "/" } }
+  };
+  const extra = `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>\n`;
+  const list = all.map((a) => `<article class="tip-row"><div class="bar" aria-hidden="true" style="background: ${strip(a)}"></div>` +
+    `<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">` +
+    `<h3><a class="card-link" href="${e(p(articleUrl(a)))}">${e(a.title)}</a></h3>` +
+    (a.excerpt ? `<p class="muted" style="margin: 0; font-size: 16px; line-height: 1.55">${e(a.excerpt)}</p>` : "") +
+    `<p class="muted" style="margin: 2px 0 0; font-size: 14px; font-weight: 600">${meta(a)}</p></div></article>`).join("");
+  return head({ title: `${AUTHOR.name}, ${AUTHOR.role} | SetOut`, description, canonical: abs(url), ogType: "profile", extra }) + `
+<body>
+<div class="wash">
+
+<header class="page-head slim">
+  <svg class="waves" aria-hidden="true" viewBox="0 0 1440 48" preserveAspectRatio="none">
+    <defs><filter id="wdS" x="-5%" y="-60%" width="110%" height="220%"><feDropShadow dx="0" dy="-6" stdDeviation="6" flood-color="#10173A" flood-opacity=".3"></feDropShadow></filter></defs>
+    <path d="M0 22 C240 6 460 24 700 14 C940 4 1120 22 1300 14 C1370 11 1410 12 1440 11 L1440 48 L0 48Z" fill="rgba(255,255,255,.3)" filter="url(#wdS)"></path>
+    <path d="M0 36 C260 22 520 36 780 28 C1020 20 1220 32 1440 24 L1440 48 L0 48Z" fill="#FFF6EF" filter="url(#wdS)"></path>
+  </svg>
+  <div class="nav-fade" aria-hidden="true"></div>
+  <nav data-site-nav="article"></nav>
+</header>
+
+<main style="max-width: 880px; margin: 0 auto; padding: 32px 32px 120px; box-sizing: border-box">
+  <a href="${p("/tips.html")}" class="muted" style="display: inline-block; font-size: 15px; font-weight: 600; text-decoration: none">← Tips &amp; articles</a>
+  <p style="margin: 28px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8A2F62">About the author</p>
+  <h1 class="serif" style="margin: 10px 0 0; font-size: 52px; line-height: 1.08; font-weight: 500; letter-spacing: -0.02em; color: #1A1420">${e(AUTHOR.name)}</h1>
+  <p class="muted" style="margin: 10px 0 0; font-size: 19px; font-weight: 600">${e(AUTHOR.role)}</p>
+  <div class="prose" style="margin-top: 28px">${AUTHOR.bio.map((b) => `<p>${e(b)}</p>`).join("")}</div>
+  <h2 class="serif" style="margin: 56px 0 8px; font-size: 30px; font-weight: 500; letter-spacing: -0.01em">Articles</h2>
+  ${list}
+</main>
+
+` + foot();
+}
+
 /* ---------- old address ---------- */
 function forwardPage() {
   return `<!doctype html>
@@ -338,8 +389,9 @@ function forwardPage() {
 const files = {};
 for (const a of articles) files[`articles/${a.slug}.html`] = articlePage(a, articles);
 files["tips.html"] = tipsPage(articles);
+files[AUTHOR.url.slice(1)] = authorPage(articles);
 files["article.html"] = forwardPage();
-const urls = [["/", null], ["/how-it-works.html", null], ["/faq.html", null], ["/tips.html", articles[0] && articles[0].date.iso]]
+const urls = [["/", null], ["/how-it-works.html", null], ["/faq.html", null], ["/tips.html", articles[0] && articles[0].date.iso], [AUTHOR.url, null]]
   .concat(articles.map((a) => [articleUrl(a), (a.updated && a.updated.iso > a.date.iso ? a.updated : a.date).iso]));
 files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
