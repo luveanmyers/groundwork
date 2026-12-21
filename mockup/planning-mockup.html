@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bg="wash" data-tiles="bold" data-pills="grad" data-head="sky"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en" data-bg="wash" data-tiles="soft" data-pills="neutral" data-head="sky"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LUV-100: Planning page (computer), interactive</title>
 <link rel="stylesheet" href="../css/style.css">
 <style>
@@ -41,9 +41,11 @@ body[data-screen="narrow"] .wide, body[data-screen="wide"] .narrow { display: no
 .vswitch-wrap { position: relative; margin-left: auto; }
 .row-gap { width: 6px; }
 .pfilters-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.vswitch { display: flex; padding: 3px; gap: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
+.vswitch { display: flex; padding: 0; gap: 2px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
 .vbtn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; cursor: pointer;
-  padding: 6px 15px; border-radius: 999px; font-size: .88rem; font-weight: 650; color: var(--ink-soft); }
+  height: 32px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; font-size: .88rem; font-weight: 650; color: var(--ink-soft); }
+/* Sized to match: the active segment is as tall as Add idea (32px), the
+   whole switch as tall as Filters (34px). */
 .vbtn .ico { width: 16px; height: 16px; }
 .vbtn:hover { color: var(--ink); background: var(--tint-soft); }
 .vbtn.on { background: var(--brand-grad); color: var(--on-accent); box-shadow: var(--btn-shadow); }
@@ -280,9 +282,9 @@ html[data-head="plain"] .idea-panel-head .close-x { background: var(--surface-2)
   <span class="lbl">Background</span>
   <div class="mk-seg" data-c="bg"><button data-v="wash" class="on">Colorful</button><button data-v="calm">Calm</button></div>
   <span class="lbl">Tiles</span>
-  <div class="mk-seg" data-c="tiles"><button data-v="bold" class="on">Bold</button><button data-v="soft">Soft</button></div>
+  <div class="mk-seg" data-c="tiles"><button data-v="bold">Bold</button><button data-v="soft" class="on">Soft</button></div>
   <span class="lbl">Pills</span>
-  <div class="mk-seg" data-c="pills"><button data-v="grad" class="on">Gradient</button><button data-v="neutral">Neutral</button></div>
+  <div class="mk-seg" data-c="pills"><button data-v="grad">Gradient</button><button data-v="neutral" class="on">Neutral</button></div>
   <span class="lbl">Panel header</span>
   <div class="mk-seg" data-c="head"><button data-v="sky" class="on">Sky</button><button data-v="plain">Plain</button></div>
   <span class="lbl">Trip</span>
@@ -293,7 +295,7 @@ html[data-head="plain"] .idea-panel-head .close-x { background: var(--surface-2)
 </div>
 
 <div class="mk-note">
-  <b>Mix the four color switches</b> above; everything starts as today. <b>Background</b>: the pink-purple wash and glassy columns, or a plain warm page with flat columns. <b>Tiles</b>: saturated category tiles, or pale tints with colored icons (map pins stay bold either way). <b>Pills</b>: the gradient on Add idea and the active view plus purple accents, or dark ink. <b>Panel header</b>: the sky, or plain white.<br>
+  <b>Mix the four color switches</b> above; it opens on your pick (colorful background, soft tiles, neutral pills, sky header). <b>Background</b>: the pink-purple wash and glassy columns, or a plain warm page with flat columns. <b>Tiles</b>: saturated category tiles, or pale tints with colored icons (map pins stay bold either way). <b>Pills</b>: the gradient on Add idea and the active view plus purple accents, or dark ink. <b>Panel header</b>: the sky, or plain white.<br>
   <b>One filter for all three views.</b> Set a filter, then switch views: it carries over. What's on shows as chips you can remove one at a time.
   Board and Map hide cards that don't match. Building blocks hide them too; cards already on the calendar fade instead, so a filled day never looks empty.
   The view switch sits at the right end of the row with Add idea and Filters.
