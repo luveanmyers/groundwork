@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en" data-tone="b"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LUV-100: Planning page (computer), interactive</title>
 <link rel="stylesheet" href="../css/style.css">
 <style>
@@ -166,6 +166,67 @@ body.map-full .mapbox { height: 100vh; border-radius: 0; }
 .nframe .tabbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid var(--border); }
 .nframe .tabbar span { flex: 1; text-align: center; padding: 14px 0; font-size: .82rem; font-weight: 700; color: var(--ink-soft); }
 .nframe .tabbar span.on { color: var(--accent); }
+
+/* ======================================================================
+   COLOR OPTIONS. Each overrides the shared design tokens, so in the app
+   it would apply everywhere, not only to Planning.
+   ====================================================================== */
+/* A · Calm page: no pink/purple wash, quiet columns and panels, the
+   active view in dark ink. The brand gradient is left on Add idea only. */
+html[data-tone="a"], html[data-tone="b"], html[data-tone="c"] {
+  --canvas: linear-gradient(180deg, #FBF8F5 0%, #F7F4F2 100%);
+  --bg: #F9F6F3;
+  --border: #ECE6E3;
+  --surface-2: #F5F2F0;
+  --tint-soft: #F2EEEC;
+}
+html[data-tone="a"] .kanban-column, html[data-tone="b"] .kanban-column, html[data-tone="c"] .kanban-column,
+html[data-tone="a"] .calendar-sidebar, html[data-tone="b"] .calendar-sidebar, html[data-tone="c"] .calendar-sidebar,
+html[data-tone="a"] .maplist, html[data-tone="b"] .maplist, html[data-tone="c"] .maplist,
+html[data-tone="a"] .calcard, html[data-tone="b"] .calcard, html[data-tone="c"] .calcard {
+  background: rgba(255, 255, 255, .55); border: 1px solid var(--border); box-shadow: none;
+}
+html[data-tone="a"] .rail, html[data-tone="b"] .rail, html[data-tone="c"] .rail { background: rgba(255,255,255,.6); }
+html[data-tone="a"] .idea-card, html[data-tone="b"] .idea-card, html[data-tone="c"] .idea-card,
+html[data-tone="a"] .calendar-sidebar-card, html[data-tone="b"] .calendar-sidebar-card, html[data-tone="c"] .calendar-sidebar-card {
+  box-shadow: 0 1px 2px rgba(40, 30, 30, .06), 0 4px 12px -6px rgba(40, 30, 30, .12);
+}
+html[data-tone="a"] .vbtn.on, html[data-tone="b"] .vbtn.on, html[data-tone="c"] .vbtn.on { background: var(--ink); color: #fff; box-shadow: none; }
+html[data-tone="a"] .reg.here, html[data-tone="b"] .reg.here, html[data-tone="c"] .reg.here { color: var(--ink); }
+html[data-tone="a"] .filter-btn.is-active, html[data-tone="b"] .filter-btn.is-active, html[data-tone="c"] .filter-btn.is-active { border-color: var(--ink); color: var(--ink); }
+html[data-tone="a"] .filter-btn .n, html[data-tone="b"] .filter-btn .n, html[data-tone="c"] .filter-btn .n { background: var(--ink); }
+html[data-tone="a"] .fclear, html[data-tone="b"] .fclear, html[data-tone="c"] .fclear { color: var(--ink-soft); }
+html[data-tone="a"] .is-open-card, html[data-tone="b"] .is-open-card, html[data-tone="c"] .is-open-card { box-shadow: 0 0 0 2px var(--ink), 0 4px 12px -6px rgba(40,30,30,.12) !important; }
+html[data-tone="a"] .rail .it.on, html[data-tone="b"] .rail .it.on, html[data-tone="c"] .rail .it.on { color: var(--ink); }
+
+/* B · Soft tiles: category tiles become a pale tint with the icon in the
+   category's color, instead of a saturated gradient on every card. Map
+   pins keep the bold version, since they have to stand out on the map. */
+html[data-tone="b"] .cat-tile, html[data-tone="c"] .cat-tile { box-shadow: none; }
+html[data-tone="b"] .cat-outdoors, html[data-tone="c"] .cat-outdoors { background: #E2F3EC; color: #23866F; }
+html[data-tone="b"] .cat-food, html[data-tone="c"] .cat-food { background: #FDEBE3; color: #D3593F; }
+html[data-tone="b"] .cat-culture, html[data-tone="c"] .cat-culture { background: #EEE8FC; color: #6A4CD0; }
+html[data-tone="b"] .cat-exploring, html[data-tone="c"] .cat-exploring { background: #FCE6EF; color: #C9406F; }
+html[data-tone="b"] .cat-wellness, html[data-tone="c"] .cat-wellness { background: #E3F3F1; color: #2F8F86; }
+html[data-tone="b"] .cat-other, html[data-tone="c"] .cat-other { background: #EFECF0; color: #6F6676; }
+html[data-tone="b"] .mpin .cat-outdoors, html[data-tone="c"] .mpin .cat-outdoors { background: linear-gradient(140deg, #5FCB9A, #2E9C8A); color: #fff; }
+html[data-tone="b"] .mpin .cat-food, html[data-tone="c"] .mpin .cat-food { background: linear-gradient(140deg, #FFB25E, #F2736A); color: #fff; }
+html[data-tone="b"] .mpin .cat-culture, html[data-tone="c"] .mpin .cat-culture { background: linear-gradient(140deg, #B892FF, #7D5CE8); color: #fff; }
+html[data-tone="b"] .mpin .cat-exploring, html[data-tone="c"] .mpin .cat-exploring { background: linear-gradient(140deg, #FF8FB8, #E5508D); color: #fff; }
+html[data-tone="b"] .mpin .cat-wellness, html[data-tone="c"] .mpin .cat-wellness { background: linear-gradient(140deg, #A6E3C9, #5DB8B0); color: #fff; }
+html[data-tone="b"] .mpin .cat-other, html[data-tone="c"] .mpin .cat-other { background: linear-gradient(140deg, #B9AEBF, #8B8094); color: #fff; }
+/* On the panel's dark sky header the soft tile would vanish: keep it white. */
+html[data-tone="b"] .idea-panel-head .cat-tile, html[data-tone="c"] .idea-panel-head .cat-tile { background: #fff; }
+
+/* C · Neutral: B, plus Add idea in dark ink and a plain panel header. */
+html[data-tone="c"] .pill-btn { background: var(--ink); box-shadow: none; }
+html[data-tone="c"] .idea-panel-head { background: #fff; color: var(--ink); border-bottom: 1px solid var(--border); }
+html[data-tone="c"] .idea-panel-head .home-waves { display: none; }
+html[data-tone="c"] .idea-panel-title { color: var(--ink); }
+html[data-tone="c"] .idea-panel-head .pill-sky { background: var(--surface-2); color: var(--ink-soft); box-shadow: none; }
+html[data-tone="c"] .idea-panel-head .close-x { background: var(--surface-2); color: var(--ink); box-shadow: none; }
+html[data-tone="c"] .idea-panel-head .cat-tile { background: var(--surface-2); }
+html[data-tone="c"] .coach, html[data-tone="c"] .coach::before { background: var(--ink); }
 </style>
 </head>
 <body data-screen="wide" data-view="board" data-trip="sco">
@@ -222,6 +283,8 @@ body.map-full .mapbox { height: 100vh; border-radius: 0; }
 
 
 <div class="mk-bar">
+  <span class="lbl">Color</span>
+  <div class="mk-seg" data-k="tone"><button data-v="now">Today</button><button data-v="a">A · Calm page</button><button data-v="b" class="on">B · Soft tiles</button><button data-v="c">C · Neutral</button></div>
   <span class="lbl">Trip</span>
   <div class="mk-seg" data-k="trip"><button data-v="sco" class="on">Athens + Scotland</button><button data-v="jpn">Japan 2028</button></div>
   <span class="lbl">Screen</span>
@@ -230,6 +293,7 @@ body.map-full .mapbox { height: 100vh; border-radius: 0; }
 </div>
 
 <div class="mk-note">
+  <b>Color options</b> (switch with "Color" above). <b>A</b>: a plain warm page and quiet columns; the gradient stays only on Add idea. <b>B</b>: A, plus category tiles become soft tints with colored icons (map pins stay bold so they read on the map). <b>C</b>: B, plus Add idea turns dark and every accent goes neutral, so color comes only from the categories and stage dots.<br>
   <b>One filter for all three views.</b> Set a filter, then switch views: it carries over. What's on shows as chips you can remove one at a time.
   Board and Map hide cards that don't match. Building blocks hide them too; cards already on the calendar fade instead, so a filled day never looks empty.
   The view switch sits at the right end of the row with Add idea and Filters.
@@ -617,6 +681,7 @@ function resetAll() {
 document.querySelectorAll(".mk-seg").forEach((seg) => seg.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  if (seg.dataset.k === "tone") { document.documentElement.dataset.tone = b.dataset.v; return; }
   B.dataset[seg.dataset.k] = b.dataset.v;
   if (seg.dataset.k === "trip") { openId = null; filt = { stages: [], cat: "all", region: "all", res: "all", urgent: false, q: "" }; quickAddOpen = false; B.classList.remove("map-full"); }
   draw();
