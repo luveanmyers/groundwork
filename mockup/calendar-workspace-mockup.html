@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUV-100: Calendar workspace</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+/* ---- Mockup-only chrome (not part of the design) ---- */
+body { margin: 0; background: var(--bg); }
+.mk-bar { position: sticky; top: 0; z-index: 300; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 18px;
+  background: #1d1630; font: 600 13px/1 Inter, system-ui, sans-serif; color: #cfc6e4; }
+.mk-seg { display: flex; gap: 3px; padding: 4px; border-radius: 999px; background: #2b2242; }
+.mk-seg button { border: 0; background: none; color: #cfc6e4; padding: 8px 12px; border-radius: 999px; cursor: pointer; font: inherit; }
+.mk-seg button.on { background: #fff; color: #1d1630; }
+.mk-bar .lbl { opacity: .7; margin-left: 6px; }
+.mk-reset { margin-left: auto; border: 1px solid #4a3f66; background: none; color: #fff; padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; }
+.mk-note { margin: 14px 18px 0; padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,.75); border: 1px dashed var(--border);
+  font-size: .86rem; line-height: 1.5; color: var(--ink-soft); }
+.mk-note b { color: var(--ink); }
+.opt { display: none; }
+body[data-opt="a"] .opt-a, body[data-opt="b1"] .opt-b1, body[data-opt="b2"] .opt-b2 { display: revert; }
+body[data-opt="b1"] .opt-b, body[data-opt="b2"] .opt-b { display: revert; }
+
+/* Fake app frame */
+.app { display: flex; min-height: calc(100vh - 120px); margin-top: 12px; }
+.rail { flex: none; border-right: 1px solid var(--border); background: rgba(255,255,255,.5); padding: 18px 12px; box-sizing: border-box; }
+.rail.full { width: 220px; }
+.rail.icons { width: 64px; }
+.rail .it { padding: 9px 11px; border-radius: 11px; font-size: .88rem; font-weight: 600; color: var(--ink-soft); margin-bottom: 3px; white-space: nowrap; overflow: hidden; }
+.rail .it.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
+.rail.icons .it { text-align: center; padding: 9px 0; }
+.rail .logo { font: 800 1.1rem var(--font-display); margin: 2px 8px 18px; }
+.rail.icons .logo { text-align: center; margin: 2px 0 18px; }
+.main { flex: 1; min-width: 0; padding: 18px 22px 120px; box-sizing: border-box; }
+.trip-h { font: 800 1.5rem var(--font-display); margin: 0; color: var(--ink); }
+.trip-sub { color: var(--ink-soft); font-size: .85rem; margin: 2px 0 14px; display: flex; gap: 10px; align-items: center; }
+.ws { display: flex; gap: 14px; align-items: flex-start; }
+.cal-wrap { flex: 1; min-width: 0; background: rgba(255,255,255,.45); border-radius: 22px; padding: 14px; box-shadow: var(--shadow-card); }
+.cal-grid { grid-template-columns: 74px repeat(7, minmax(84px, 1fr)); }
+.week-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.week-tabs span { padding: 7px 12px; border-radius: 12px; font-size: .76rem; font-weight: 750; background: #fff; border: 1px solid var(--border); }
+.week-tabs span.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* ======================================================================
+   THE DESIGN BEING REVIEWED
+   ====================================================================== */
+
+/* -- Building blocks with a stage filter and region groups (B1, B2) --
+   Chips reuse the map's stage chips (.mv-chips). Groups follow the
+   Location row's order (LUV-95 preview). */
+.blocks { width: 250px; flex: none; position: sticky; top: 70px; }
+.blocks .mv-chips { position: static; margin: 10px 0 2px; flex-wrap: wrap; gap: 5px; padding: 0; box-shadow: none; background: none; }
+.blocks .mv-chips button { padding: 5px 9px; font-size: .74rem; gap: 5px; background: rgba(255,255,255,.75); border: 1px solid var(--border); border-radius: 999px; }
+.blocks .mv-chips button.on { background: var(--ink); color: #fff; border-color: var(--ink); box-shadow: none; }
+.blocks .mv-chips button.on .n { color: rgba(255,255,255,.7); }
+.reg { font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); margin: 14px 2px 0; display: flex; justify-content: space-between; }
+.reg.here { color: var(--accent); }
+.calendar-sidebar-card { margin-top: 7px; padding: 8px 10px; position: relative; }
+.calendar-sidebar-card .stage-dot { width: 8px; height: 8px; border-radius: 50%; margin-left: auto; flex: none; }
+.calendar-sidebar-card.is-hot, .calendar-sidebar-card:hover { box-shadow: 0 0 0 2px rgba(200, 95, 160, .5), var(--shadow-lift); }
+
+/* -- Map: a stand-in picture, not a real Google map -- */
+.mapbox { position: relative; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow-card);
+  background:
+    radial-gradient(260px 200px at 28% 70%, #dfeadd, transparent 70%),
+    radial-gradient(240px 260px at 60% 35%, #e6eedf, transparent 70%),
+    radial-gradient(300px 200px at 85% 80%, #dbe7f1, transparent 70%),
+    linear-gradient(180deg, #e9f0f4, #f3efe7); }
+.mapbox .lbl { position: absolute; font-size: .66rem; font-weight: 700; color: #8b8194; letter-spacing: .04em; text-transform: uppercase; }
+.pin { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 8px; border: 2px solid #fff; box-shadow: 0 6px 12px -4px rgba(60,20,70,.45);
+  display: grid; place-items: center; color: #fff; font-size: .62rem; font-weight: 800; cursor: pointer; transition: transform .2s cubic-bezier(.34,1.56,.64,1); }
+.pin.placed { border-radius: 50%; background: var(--ink); }
+.pin.is-hot { transform: scale(1.35); z-index: 5; box-shadow: 0 0 0 4px rgba(200, 95, 160, .35), 0 6px 12px -4px rgba(60,20,70,.45); }
+.pin.dim { opacity: .25; }
+.map-legend { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.92);
+  font-size: .68rem; font-weight: 650; color: var(--ink-soft); }
+.map-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.map-pop { position: absolute; z-index: 8; background: #fff; border-radius: 14px; box-shadow: var(--shadow-lift, 0 20px 40px -12px rgba(80,30,60,.4)); padding: 10px; width: 210px; font-size: .8rem; }
+.map-pop .calendar-sidebar-card { margin: 6px 0 0; }
+.map-pop small { color: var(--ink-soft); font-weight: 600; }
+
+/* B1: map as a third column, opened from the header. */
+.mappanel { width: 330px; flex: none; position: sticky; top: 70px; }
+.mappanel .mapbox { height: 560px; }
+.map-toggle { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 7px 13px;
+  font: inherit; font-size: .8rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.map-toggle.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+body:not(.map-open) .mappanel { display: none !important; }
+body:not([data-opt="b1"]) .map-toggle, body:not([data-opt="b2"]) .seg2 { display: none; }
+
+/* B2: Building blocks panel switches between List and Map. */
+body[data-opt="b2"] .blocks { width: 300px; }
+.seg2 { display: flex; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.7); border: 1px solid var(--border); margin-top: 8px; }
+.seg2 button { flex: 1; border: 0; background: none; padding: 7px; border-radius: 9px; font: inherit; font-size: .8rem; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
+.seg2 button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(60,20,70,.15); }
+body[data-opt="b2"] .blocks .mapbox { height: 380px; margin-top: 10px; }
+body[data-pane="list"] .pane-map, body[data-pane="map"] .pane-list { display: none; }
+
+/* A: one page, three-way pill. */
+.pill3 { position: fixed; bottom: 26px; left: calc(220px + (100vw - 220px) / 2); transform: translateX(-50%); z-index: 50; display: flex; gap: 3px; padding: 5px;
+  border-radius: 999px; background: var(--ink); box-shadow: 0 16px 30px -10px rgba(26,20,32,.55); }
+.pill3 button { border: 0; background: none; color: rgba(255,255,255,.7); font: inherit; font-weight: 650; font-size: .92rem; padding: 10px 18px; border-radius: 999px; cursor: pointer; }
+.pill3 button.on { background: #fff; color: var(--ink); }
+.a-view { display: none; }
+body[data-aview="board"] .a-board, body[data-aview="map"] .a-map, body[data-aview="cal"] .a-cal { display: block; }
+.a-board .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.a-board .col { background: rgba(255,255,255,.55); border-radius: 22px; padding: 14px; min-height: 380px; }
+.a-board .col h3 { margin: 0 0 8px; font-size: .9rem; display: flex; align-items: center; gap: 7px; }
+.a-board .col h3 i { width: 9px; height: 9px; border-radius: 50%; }
+.a-map .mapbox { height: 600px; }
+
+/* Placing a non-Decided card moves it to Decided: toast with Undo. */
+.mk-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 12px 11px 18px; border-radius: 999px;
+  font-size: .85rem; z-index: 260; display: none; align-items: center; gap: 12px; }
+.mk-toast.show { display: flex; }
+.mk-toast button { border: 0; background: none; color: #FFB08A; font: inherit; font-weight: 800; cursor: pointer; }
+.drag-g { position: fixed; z-index: 400; pointer-events: none; transform: rotate(-3deg) translate(-50%, -50%); width: 210px; }
+.cal-cell.drop-hot { background: linear-gradient(110deg, rgba(154, 91, 224, .14), rgba(255, 142, 110, .16)); border: 2px dashed rgba(200, 95, 160, .7); }
+</style>
+</head>
+<body data-opt="b1" data-pane="list" data-aview="cal" data-stage="all" class="map-open">
+
+<div class="mk-bar">
+  <span class="lbl">Option</span>
+  <div class="mk-seg" data-k="opt"><button data-v="a">A · One page</button><button data-v="b1" class="on">B1 · Map as a third column</button><button data-v="b2">B2 · Blocks panel: List / Map</button></div>
+  <button class="mk-reset" onclick="resetAll()">Reset</button>
+</div>
+
+<div class="mk-note">
+  <span class="opt opt-a"><b>A · One page.</b> Board, Map and Calendar share one page, and a pill at the bottom switches between them. Placing a card still means switching: find it on the board or map, then switch to the calendar. Try the pill.</span>
+  <span class="opt opt-b1"><b>B1 · Map as a third column.</b> The calendar stays its own tab. <b>Map</b> in the header opens a map beside it, and the left sidebar shrinks to icons to make room. Building blocks gets stage chips and region groups. Hover a card to find its pin; drag a block onto a day.</span>
+  <span class="opt opt-b2"><b>B2 · Blocks panel: List / Map.</b> The calendar stays its own tab and full width. The Building blocks panel switches between the list and a map of the same cards. Click a pin, then drag the card from its popup onto a day.</span>
+  The map here is a drawing, not a real Google map. Ideas and Considering cards can be dragged in: placing one moves it to Decided.
+</div>
+
+<div class="app">
+  <nav class="rail full" id="rail">
+    <div class="logo">SetOut</div>
+    <div class="it">Home</div><div class="it on-ideas">Ideas</div><div class="it on">Calendar</div><div class="it">Packing</div><div class="it">Budget</div>
+  </nav>
+  <div class="main">
+    <h1 class="trip-h">Athens + Scotland</h1>
+    <div class="trip-sub">Jul 2027 · 18 days
+      <button class="map-toggle on" id="mapBtn" onclick="toggleMap()">◎ Map</button>
+    </div>
+
+    <!-- A -->
+    <div class="opt opt-a">
+      <div class="a-view a-cal"><div class="ws"><div class="cal-wrap" id="calA"></div></div></div>
+      <div class="a-view a-board"><div class="cols" id="boardA"></div></div>
+      <div class="a-view a-map"><div class="mapbox" id="mapA"></div></div>
+      <div class="pill3"><button data-v="board">Board</button><button data-v="map">Map</button><button data-v="cal" class="on">Calendar</button></div>
+    </div>
+
+    <!-- B1 / B2 -->
+    <div class="opt opt-b">
+      <div class="ws">
+        <aside class="calendar-sidebar blocks" id="blocks">
+          <h2>Building blocks</h2>
+          <div class="seg2"><button data-pane="list" class="on">List</button><button data-pane="map">Map</button></div>
+          <div class="mv-chips" id="chips"></div>
+          <div class="pane-list" id="blockList"></div>
+          <div class="pane-map opt opt-b2"><div class="mapbox" id="mapB2"></div></div>
+        </aside>
+        <div class="cal-wrap" id="calB"></div>
+        <aside class="mappanel opt opt-b1"><div class="mapbox" id="mapB1"></div></aside>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mk-toast" id="toast"></div>
+
+<script>
+// ---- Mockup data ----
+const DAYS = [["13","Tue"],["14","Wed"],["15","Thu"],["16","Fri"],["17","Sat"],["18","Sun"],["19","Mon"]];
+const SLOTS = [["allday","All day",2],["morning","Morning",3],["midday","Midday",4],["afternoon","Afternoon",5],["evening","Evening",6]];
+const REGIONS = ["Glasgow", "Glencoe", "Isle of Skye", "Applecross"];
+const LOC = { "13":"Glencoe","14":"Isle of Skye","15":"Isle of Skye","16":"Applecross","17":"Applecross","18":"Glasgow","19":"Glasgow" };
+const START = [
+  { id:"a82", t:"Drive the A82 to Skye", cat:"outdoors", stage:"itinerary", region:"Glencoe", day:"13", slot:"allday", x:38, y:52 },
+  { id:"gc", t:"Glencoe visitor centre", cat:"exploring", stage:"itinerary", region:"Glencoe", day:"13", slot:"midday", x:44, y:62 },
+  { id:"gf", t:"Glenfinnan Viaduct", cat:"culture", stage:"itinerary", region:"Glencoe", day:"13", slot:"afternoon", x:33, y:55 },
+  { id:"ds", t:"Dunvegan Castle", cat:"culture", stage:"itinerary", region:"Isle of Skye", day:"14", slot:"morning", x:12, y:24 },
+  { id:"st", t:"Old Man of Storr", cat:"outdoors", stage:"itinerary", region:"Isle of Skye", x:22, y:18 },
+  { id:"td", t:"Talisker distillery", cat:"food", stage:"plan", region:"Isle of Skye", x:14, y:34 },
+  { id:"fp", t:"Fairy Pools walk", cat:"outdoors", stage:"plan", region:"Isle of Skye", x:18, y:38 },
+  { id:"qr", t:"Quiraing walk", cat:"outdoors", stage:"ideas", region:"Isle of Skye", x:20, y:12 },
+  { id:"bn", t:"Bealach na Bà pass", cat:"outdoors", stage:"plan", region:"Applecross", x:30, y:28 },
+  { id:"ai", t:"Applecross Inn dinner", cat:"food", stage:"ideas", region:"Applecross", x:27, y:30 },
+  { id:"kv", t:"Kelvingrove museum", cat:"culture", stage:"itinerary", region:"Glasgow", x:62, y:84 },
+  { id:"ww", t:"West End food walk", cat:"food", stage:"ideas", region:"Glasgow", x:65, y:80 },
+];
+const LABEL = { ideas:"Ideas", plan:"Considering", itinerary:"Decided" };
+const ICO = { outdoors:"M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4", food:"M7.8 3.4h8.4c0 4.2-1.8 6.9-4.2 6.9S7.8 7.6 7.8 3.4ZM12 10.3v7.9M8.2 20.5h7.6", culture:"M7.5 20V6.3H9.3V8H11.1V6.3H12.9V8H14.7V6.3H16.5V20", exploring:"M15.3 8.5 13 13l-4.3 2.5L11 11z" };
+let cards = [], undo = null;
+const tile = (c, cls = "is-small") => `<span class="cat-tile cat-${c.cat} ${cls}"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICO[c.cat]}"/></svg></span>`;
+const byId = (id) => cards.find((c) => c.id === id);
+const B = document.body;
+
+function blockCard(c) {
+  return `<div class="calendar-sidebar-card" data-id="${c.id}" onpointerdown="dragStart(event,'${c.id}')" onmouseenter="hot('${c.id}',1)" onmouseleave="hot('${c.id}',0)">
+    ${tile(c)}<div class="row-title">${c.t}</div><span class="stage-dot" title="${LABEL[c.stage]}" style="background:var(--stage-${c.stage})"></span></div>`;
+}
+
+function drawBlocks() {
+  const st = B.dataset.stage, unplaced = cards.filter((c) => !c.day);
+  const n = (k) => unplaced.filter((c) => k === "all" || c.stage === k).length;
+  document.getElementById("chips").innerHTML = ["all","ideas","plan","itinerary"].map((k) =>
+    `<button class="${st === k ? "on" : ""}" onclick="setStage('${k}')">${k === "all" ? "" : `<span class="dot" style="background:var(--stage-${k})"></span>`}${k === "all" ? "All" : LABEL[k]}<span class="n">${n(k)}</span></button>`).join("");
+  const shown = unplaced.filter((c) => st === "all" || c.stage === st);
+  document.getElementById("blockList").innerHTML = REGIONS.map((r) => {
+    const list = shown.filter((c) => c.region === r);
+    if (!list.length) return "";
+    return `<div class="reg${r === "Isle of Skye" ? " here" : ""}"><span>${r}</span><span>${list.length}</span></div>${list.map(blockCard).join("")}`;
+  }).join("") || `<p style="color:var(--ink-soft);font-size:.85rem">Nothing here.</p>`;
+}
+
+function drawCal(el) {
+  let h = `<div class="cal-corner" style="grid-row:1;grid-column:1"></div>`;
+  DAYS.forEach(([d, w], i) => h += `<div class="cal-day-header" style="grid-row:1;grid-column:${i + 2}">Jul ${d}<span class="dow">${w} · ${LOC[d]}</span></div>`);
+  SLOTS.forEach(([k, l, r]) => {
+    h += `<div class="cal-row-label" style="grid-row:${r};grid-column:1">${l}</div>`;
+    DAYS.forEach(([d], i) => h += `<div class="cal-cell" data-day="${d}" data-slot="${k}" style="grid-row:${r};grid-column:${i + 2}"></div>`);
+  });
+  cards.filter((c) => c.day).forEach((c) => {
+    const r = SLOTS.find((s) => s[0] === c.slot)[2], col = 2 + DAYS.findIndex((d) => d[0] === c.day);
+    h += `<div class="cal-placed-group${c.slot === "allday" ? " allday-group" : ""}" style="grid-row:${r};grid-column:${col}">
+      <div class="cal-placed-card${c.slot === "allday" ? " allday-bar" : ""}" data-id="${c.id}" onmouseenter="hot('${c.id}',1)" onmouseleave="hot('${c.id}',0)">
+      <div class="placed-top-row"><span class="placed-label">${tile(c, "is-tiny")}<span class="placed-title">${c.t}</span></span></div></div></div>`;
+  });
+  el.innerHTML = `<div class="week-tabs"><span class="on">Week 1 · Jul 13 – 19</span><span>Week 2</span><span>Week 3</span></div><div class="cal-grid">${h}</div>`;
+}
+
+function drawMap(el, mode) {
+  const st = B.dataset.stage;
+  const labels = [["Isle of Skye",8,8],["Applecross",26,22],["Glencoe",40,70],["Fort William",30,46],["Glasgow",58,92]];
+  let h = labels.map(([t, x, y]) => `<span class="lbl" style="left:${x}%;top:${y}%">${t}</span>`).join("");
+  cards.forEach((c) => {
+    const placed = !!c.day;
+    if (mode === "blocks" && placed) return;
+    const dim = !placed && st !== "all" && c.stage !== st;
+    h += `<div class="pin${placed ? " placed" : ""}${dim ? " dim" : ""}" data-id="${c.id}" style="left:${c.x}%;top:${c.y}%;${placed ? "" : `background:var(--stage-${c.stage})`}"
+      onmouseenter="hot('${c.id}',1)" onmouseleave="hot('${c.id}',0)" onclick="pinPop(event,'${c.id}',this)">${placed ? DAYS.findIndex((d) => d[0] === c.day) + 1 : ""}</div>`;
+  });
+  h += `<div class="map-legend">${mode === "blocks" ? "" : `<span><i style="background:var(--ink);border-radius:50%"></i>On the calendar (day #)</span>`}<span><i style="background:var(--stage-ideas)"></i>Ideas</span><span><i style="background:var(--stage-plan)"></i>Considering</span><span><i style="background:var(--stage-itinerary)"></i>Decided</span></div>`;
+  el.innerHTML = h;
+}
+
+function drawBoard(el) {
+  el.innerHTML = ["ideas","plan","itinerary"].map((k) => `<div class="col"><h3><i style="background:var(--stage-${k})"></i>${LABEL[k]}</h3>
+    ${cards.filter((c) => c.stage === k).map((c) => `<div class="calendar-sidebar-card">${tile(c)}<div class="row-title">${c.t}</div>${c.day ? `<small style="margin-left:auto;color:var(--ink-faint);font-size:.7rem">Jul ${c.day}</small>` : ""}</div>`).join("")}</div>`).join("");
+}
+
+function draw() {
+  drawBlocks(); drawCal(document.getElementById("calB")); drawCal(document.getElementById("calA"));
+  drawMap(document.getElementById("mapB1"), "all"); drawMap(document.getElementById("mapB2"), "blocks"); drawMap(document.getElementById("mapA"), "all");
+  drawBoard(document.getElementById("boardA"));
+  document.getElementById("rail").className = "rail " + (B.dataset.opt === "b1" && B.classList.contains("map-open") ? "icons" : "full");
+  document.querySelectorAll(".rail .it").forEach((it, i) => { it.dataset.t = it.dataset.t || it.textContent; it.textContent = document.getElementById("rail").classList.contains("icons") ? it.dataset.t[0] : it.dataset.t; });
+}
+
+// ---- Interactions ----
+function hot(id, on) { document.querySelectorAll(`[data-id="${id}"]`).forEach((el) => el.classList.toggle("is-hot", !!on)); }
+function setStage(k) { B.dataset.stage = k; draw(); }
+function toggleMap() { B.classList.toggle("map-open"); document.getElementById("mapBtn").classList.toggle("on"); draw(); }
+function pinPop(e, id, pin) {
+  e.stopPropagation(); document.querySelectorAll(".map-pop").forEach((p) => p.remove());
+  const c = byId(id), box = pin.parentElement;
+  const pop = document.createElement("div"); pop.className = "map-pop";
+  pop.style.left = Math.min(pin.offsetLeft + 14, box.clientWidth - 220) + "px"; pop.style.top = (pin.offsetTop + 14) + "px";
+  pop.innerHTML = c.day ? `<small>On the calendar · Jul ${c.day}</small><div style="font-weight:700;margin-top:4px">${c.t}</div>`
+    : `<small>${c.region} · ${LABEL[c.stage]} · drag onto a day</small>${blockCard(c)}`;
+  box.appendChild(pop);
+}
+document.addEventListener("click", () => document.querySelectorAll(".map-pop").forEach((p) => p.remove()));
+
+let drag = null;
+function dragStart(e, id) {
+  e.preventDefault();
+  const src = e.currentTarget, g = src.cloneNode(true); g.classList.add("drag-g"); document.body.appendChild(g);
+  drag = { id, g, hot: null }; moveDrag(e);
+  window.addEventListener("pointermove", moveDrag); window.addEventListener("pointerup", endDrag, { once: true });
+}
+function moveDrag(e) {
+  drag.g.style.left = e.clientX + "px"; drag.g.style.top = e.clientY + "px";
+  const cell = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains("cal-cell"));
+  if (drag.hot && drag.hot !== cell) drag.hot.classList.remove("drop-hot");
+  drag.hot = cell || null; if (cell) cell.classList.add("drop-hot");
+}
+function endDrag() {
+  window.removeEventListener("pointermove", moveDrag); drag.g.remove();
+  document.querySelectorAll(".map-pop").forEach((p) => p.remove());
+  if (drag.hot) {
+    const c = byId(drag.id), prev = { stage: c.stage };
+    c.day = drag.hot.dataset.day; c.slot = drag.hot.dataset.slot;
+    const moved = c.stage !== "itinerary"; c.stage = "itinerary";
+    draw();
+    if (moved) showToast(`Placed on Jul ${c.day} · moved to Decided`, () => { c.day = null; c.slot = null; c.stage = prev.stage; draw(); });
+  }
+  drag = null;
+}
+function showToast(msg, run) {
+  const t = document.getElementById("toast");
+  t.innerHTML = `<span>${msg}</span><button>Undo</button>`;
+  t.querySelector("button").onclick = () => { run(); t.classList.remove("show"); };
+  t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 6000);
+}
+function resetAll() { cards = START.map((c) => ({ ...c })); B.dataset.stage = "all"; document.getElementById("toast").classList.remove("show"); draw(); }
+
+document.querySelectorAll(".mk-seg").forEach((seg) => seg.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  B.dataset[seg.dataset.k] = b.dataset.v; draw();
+}));
+document.querySelector(".seg2").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll(".seg2 button").forEach((x) => x.classList.toggle("on", x === b)); B.dataset.pane = b.dataset.pane;
+});
+document.querySelector(".pill3").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll(".pill3 button").forEach((x) => x.classList.toggle("on", x === b)); B.dataset.aview = b.dataset.v;
+});
+resetAll();
+</script>
+</body></html>
