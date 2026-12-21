@@ -37,7 +37,8 @@ body[data-screen="narrow"] .wide, body[data-screen="wide"] .narrow { display: no
 
 /* The switch: white track, icons, current view filled with the brand
    gradient. */
-.vswitch-wrap { position: relative; }
+/* Right end of the Add idea / Filters row. */
+.vswitch-wrap { position: relative; margin-left: auto; }
 .row-gap { width: 6px; }
 .pfilters-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .vswitch { display: flex; padding: 3px; gap: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
@@ -50,9 +51,9 @@ body[data-screen="narrow"] .wide, body[data-screen="wide"] .narrow { display: no
 
 /* One-time tip about the 1 / 2 / 3 keys: the first time you open
    Planning on a device. Gone for good after Got it or a key press. */
-.coach { display: none; position: absolute; top: calc(100% + 12px); left: 0; z-index: 30; width: 250px; padding: 12px 14px; border-radius: 14px;
+.coach { display: none; position: absolute; top: calc(100% + 12px); right: 0; z-index: 30; width: 250px; padding: 12px 14px; border-radius: 14px;
   background: var(--ink); color: #fff; font-size: .82rem; line-height: 1.4; box-shadow: 0 16px 30px -10px rgba(26,20,32,.55); }
-.coach::before { content: ""; position: absolute; top: -6px; left: 40px; width: 12px; height: 12px; background: var(--ink); transform: rotate(45deg); }
+.coach::before { content: ""; position: absolute; top: -6px; right: 40px; width: 12px; height: 12px; background: var(--ink); transform: rotate(45deg); }
 .coach kbd { font: 700 .68rem/1 ui-monospace, Menlo, monospace; background: rgba(255,255,255,.18); color: #fff; border-radius: 5px; padding: 2px 5px; }
 .coach button { display: block; margin: 8px 0 0 auto; border: 0; background: #fff; color: var(--ink); font: inherit; font-weight: 800; font-size: .78rem; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
 body.coach-due .coach { display: block; }
@@ -231,7 +232,7 @@ body.map-full .mapbox { height: 100vh; border-radius: 0; }
 <div class="mk-note">
   <b>One filter for all three views.</b> Set a filter, then switch views: it carries over. What's on shows as chips you can remove one at a time.
   Board and Map hide cards that don't match. Building blocks hide them too; cards already on the calendar fade instead, so a filled day never looks empty.
-  The view switch now sits in the same row as Add idea and Filters.
+  The view switch sits at the right end of the row with Add idea and Filters.
 </div>
 
 <div class="app wide">
@@ -252,12 +253,11 @@ body.map-full .mapbox { height: 100vh; border-radius: 0; }
       </div>
 
       <div class="pfilters ideas-toolbar-row" id="prow">
+        <div class="pfilters-inner" id="pfilters"></div>
         <div class="vswitch-wrap">
           <div class="vswitch" role="tablist" aria-label="Planning view" id="vswitch"></div>
           <div class="coach">New: switch between Board, Map and Calendar with <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> on your keyboard.<button onclick="coachDone()">Got it</button></div>
         </div>
-        <span class="row-gap"></span>
-        <div class="pfilters-inner" id="pfilters"></div>
       </div>
 
       <div class="view v-board">
