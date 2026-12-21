@@ -40,10 +40,16 @@ h2.mk-h { font: 800 1.35rem var(--font-display); margin: 6px 0 12px; color: var(
      go there. */
   background: rgba(255, 255, 255, .5); border: 1px solid rgba(160, 120, 150, .28);
   box-shadow: 0 10px 24px -16px rgba(120, 50, 90, .35);
-  display: flex; flex-direction: column; padding: 8px 9px; gap: 2px; cursor: grab; }
-.fullday .fd-top { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; color: var(--ink); min-width: 0; }
+  pointer-events: none; }
+/* The title sits in its own solid strip across the All day row, so cell
+   edges never show through the text (on a multi-day trip the strip
+   runs across several days' cells). It stays on top while dragging. */
+.fullday-head { grid-row: 3; position: relative; z-index: 3; margin: -2px -2px 0; padding: 8px 9px 7px;
+  border-radius: 14px 14px 0 0; background: var(--surface); border: 1px solid rgba(160, 120, 150, .28); border-bottom-color: var(--border);
+  display: flex; flex-direction: column; gap: 2px; cursor: grab; min-width: 0; }
+.fullday-head .fd-top { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; color: var(--ink); min-width: 0; }
 .fullday .fd-top .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fullday .fd-sub { font-size: .7rem; color: var(--ink-soft); font-weight: 600; padding-left: 24px; }
+.fullday-head .fd-sub { font-size: .7rem; color: var(--ink-soft); font-weight: 600; padding-left: 24px; }
 /* Cards on a full-day item's days: inset, and on a faint grey so they
    read as sitting on it. */
 body[data-look="full"] .cal-placed-group.on-allday { padding: 2px 6px; }
@@ -51,7 +57,7 @@ body[data-look="full"] .cal-placed-group.on-allday { padding: 2px 6px; }
 /* While a card is being dragged, the slot cells come up above the
    full-day card, so the one under your pointer lights up just like
    on any other day (the real .drop-hot style). */
-body.is-dragging .cal-cell { position: relative; z-index: 1; background: transparent; border-color: rgba(160, 120, 150, .35); }
+body.is-dragging .cal-cell:not([data-slot="allday"]) { position: relative; z-index: 1; background: transparent; border-color: rgba(160, 120, 150, .35); }
 body.is-dragging .cal-cell.drop-hot { background: linear-gradient(110deg, rgba(154, 91, 224, .14), rgba(255, 142, 110, .16)); border: 2px dashed rgba(200, 95, 160, .7); }
 body.is-dragging .cal-grid > .cal-placed-group { z-index: 2; }
 
@@ -200,7 +206,8 @@ function draw() {
   });
   cards.filter(c => c.slot === "allday").forEach(c => {
     if (look === "full") {
-      h += `<div class="fullday" style="grid-column:${col(c.day)} / span ${c.span}" title="${c.t}">
+      h += `<div class="fullday" style="grid-column:${col(c.day)} / span ${c.span}"></div>
+        <div class="fullday-head" style="grid-column:${col(c.day)} / span ${c.span}" title="${c.t}">
         <div class="fd-top">${tile(c)}<span class="t">${c.t}</span></div>
         <div class="fd-sub">${c.span > 1 ? c.span + " days" : "All day"}</div></div>`;
     } else {
