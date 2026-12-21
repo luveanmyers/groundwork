@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUV-100: Planning page (computer), interactive</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+/* ---- Mockup-only chrome (not part of the design) ---- */
+body { margin: 0; background: var(--bg); }
+.mk-bar { position: sticky; top: 0; z-index: 300; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 18px;
+  background: #1d1630; font: 600 13px/1 Inter, system-ui, sans-serif; color: #cfc6e4; }
+.mk-seg { display: flex; gap: 3px; padding: 4px; border-radius: 999px; background: #2b2242; }
+.mk-seg button { border: 0; background: none; color: #cfc6e4; padding: 8px 11px; border-radius: 999px; cursor: pointer; font: inherit; }
+.mk-seg button.on { background: #fff; color: #1d1630; }
+.mk-bar .lbl { opacity: .7; margin-left: 4px; }
+.mk-reset { margin-left: auto; border: 1px solid #4a3f66; background: none; color: #fff; padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; }
+.hn { display: none; }
+body[data-hint="tip"] .hn-tip, body[data-hint="labels"] .hn-labels, body[data-hint="foot"] .hn-foot, body[data-hint="coach"] .hn-coach { display: inline; }
+.mk-note { margin: 12px 18px 0; padding: 10px 16px; border-radius: 14px; background: rgba(255,255,255,.75); border: 1px dashed var(--border);
+  font-size: .84rem; line-height: 1.5; color: var(--ink-soft); }
+.mk-note b { color: var(--ink); }
+body[data-screen="narrow"] .wide, body[data-screen="wide"] .narrow { display: none !important; }
+
+/* App frame */
+.app { display: flex; min-height: calc(100vh - 106px); margin-top: 10px; }
+.rail { width: 220px; flex: none; border-right: 1px solid var(--border); background: rgba(255,255,255,.5); padding: 18px 12px; box-sizing: border-box; }
+.rail .logo { font: 800 1.1rem var(--font-display); margin: 2px 8px 18px; }
+.rail .eb { font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin: 16px 10px 6px; }
+.rail .it { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 11px; font-size: .9rem; font-weight: 600; color: var(--ink-soft); margin-bottom: 3px; cursor: pointer; }
+.rail .it.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
+.rail .it svg { width: 18px; height: 18px; }
+.main { flex: 1; min-width: 0; padding: 18px 24px 80px; box-sizing: border-box; position: relative; }
+.trip-h { font: 800 1.55rem var(--font-display); margin: 0; color: var(--ink); }
+.trip-sub { color: var(--ink-soft); font-size: .85rem; margin: 3px 0 0; }
+.head-row { display: flex; align-items: flex-start; gap: 18px; margin-bottom: 16px; }
+.other-page { padding: 40px; color: var(--ink-soft); }
+
+/* ======================================================================
+   THE DESIGN BEING REVIEWED
+   ====================================================================== */
+
+/* 2. The switch: white track, icons, current view filled with the
+   brand gradient (option 1 from planning-workspace-mockup.html). */
+.vswitch-wrap { margin-left: auto; position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.vswitch { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
+.vbtn { position: relative; display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; cursor: pointer;
+  padding: 9px 18px; border-radius: 999px; font-size: .9rem; font-weight: 650; color: var(--ink-soft); }
+.vbtn svg { width: 18px; height: 18px; flex: none; }
+.vbtn:hover { color: var(--ink); background: var(--tint-soft); }
+.vbtn.on { background: var(--brand-grad); color: var(--on-accent); box-shadow: var(--btn-shadow); }
+.vbtn:focus-visible { outline: 3px solid var(--accent-vivid); outline-offset: 2px; }
+kbd { font: 700 .66rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; border-radius: 5px; padding: 2px 5px; }
+
+/* Key hint, four ways (only one ships). */
+/* tip: a tooltip on hover, after a short delay. */
+.vbtn .tt { display: none; position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 20;
+  background: var(--ink); color: #fff; font-size: .74rem; font-weight: 600; padding: 6px 9px; border-radius: 8px; pointer-events: none; }
+.vbtn .tt kbd { background: rgba(255,255,255,.18); color: #fff; margin-left: 4px; }
+body[data-hint="tip"] .vbtn:hover .tt { display: block; animation: tt-in .15s ease-out .35s both; }
+@keyframes tt-in { from { opacity: 0; } }
+/* labels: the key number inside each option, faint. */
+.vbtn .kl { display: none; color: inherit; opacity: .55; border: 1px solid currentColor; }
+body[data-hint="labels"] .vbtn .kl { display: inline-block; }
+/* foot: a quiet line under the switch. */
+.vfoot { display: none; font-size: .72rem; color: var(--ink-faint); }
+.vfoot kbd { border: 1px solid var(--border); background: #fff; color: var(--ink-soft); }
+body[data-hint="foot"] .vfoot { display: block; }
+/* coach: a one-time tip the first time you open Planning on this device. */
+.coach { display: none; position: absolute; top: calc(100% + 12px); right: 0; z-index: 30; width: 250px; padding: 12px 14px; border-radius: 14px;
+  background: var(--ink); color: #fff; font-size: .82rem; line-height: 1.4; box-shadow: 0 16px 30px -10px rgba(26,20,32,.55); }
+.coach::before { content: ""; position: absolute; top: -6px; right: 40px; width: 12px; height: 12px; background: var(--ink); transform: rotate(45deg); }
+.coach kbd { background: rgba(255,255,255,.18); color: #fff; }
+.coach button { display: block; margin: 8px 0 0 auto; border: 0; background: #fff; color: var(--ink); font: inherit; font-weight: 800; font-size: .78rem; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+body[data-hint="coach"].coach-due .coach { display: block; }
+
+/* Views */
+.view { display: none; }
+body[data-view="board"] .v-board, body[data-view="map"] .v-map, body[data-view="cal"] .v-cal { display: block; }
+.view.enter { animation: v-in .2s ease-out; }
+@keyframes v-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* 6a. Board: quick add + Filters, as today. */
+.btools { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; position: relative; }
+.qadd { flex: 1; max-width: 420px; border: 1px solid var(--border); background: #fff; border-radius: 14px; padding: 11px 14px; font: inherit; font-size: .9rem; }
+.tool { border: 1px solid var(--border); background: #fff; border-radius: 12px; padding: 10px 14px; font: inherit; font-size: .85rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.tool.is-active { border-color: var(--accent-vivid); color: var(--accent); }
+.fpop { position: absolute; top: calc(100% + 6px); left: 430px; z-index: 30; background: #fff; border-radius: 16px; box-shadow: var(--shadow-lift, 0 20px 40px -12px rgba(80,30,60,.4)); padding: 12px; width: 230px; display: none; }
+.fpop.show { display: block; }
+.fpop h5 { margin: 0 0 8px; font-size: .7rem; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); }
+.fpop label { display: flex; gap: 8px; align-items: center; padding: 6px 4px; font-size: .86rem; font-weight: 600; cursor: pointer; }
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.col { background: rgba(255,255,255,.55); border-radius: 22px; padding: 14px; min-height: 420px; }
+.col h3 { margin: 0 0 6px; font-size: .92rem; display: flex; align-items: center; gap: 7px; }
+.col h3 i { width: 9px; height: 9px; border-radius: 50%; }
+.col h3 .n { margin-left: auto; font-size: .72rem; color: var(--ink-faint); }
+.bcard { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 14px; padding: 10px 12px; margin-top: 8px; box-shadow: var(--shadow-card);
+  font-size: .86rem; font-weight: 650; color: var(--ink); cursor: pointer; }
+.bcard small { display: block; font-weight: 500; color: var(--ink-faint); font-size: .74rem; }
+.bcard .oncal { margin-left: auto; font-size: .68rem; font-weight: 700; color: var(--stage-itinerary); white-space: nowrap; }
+.is-open { box-shadow: 0 0 0 2px rgba(200, 95, 160, .6), var(--shadow-card) !important; }
+
+/* 6b. Map: list + map, stage chips, Fit all, full screen, as today. */
+.mapwrap { display: grid; grid-template-columns: 280px 1fr; gap: 14px; }
+.maplist { background: rgba(255,255,255,.55); border-radius: 22px; padding: 12px; height: 600px; overflow: auto; box-sizing: border-box; }
+.reg { font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); margin: 14px 2px 0; }
+.reg:first-child { margin-top: 4px; }
+.reg.here { color: var(--accent); }
+.mapbox { position: relative; height: 600px; border-radius: 22px; overflow: hidden; box-shadow: var(--shadow-card);
+  background: radial-gradient(260px 200px at 28% 70%, #dfeadd, transparent 70%), radial-gradient(240px 260px at 60% 35%, #e6eedf, transparent 70%),
+    radial-gradient(300px 200px at 85% 80%, #dbe7f1, transparent 70%), linear-gradient(180deg, #e9f0f4, #f3efe7); }
+.mapbox .inner { position: absolute; inset: 0; transition: transform .5s cubic-bezier(.3,.8,.3,1); transform-origin: 30% 40%; }
+.mapbox.zoomed .inner { transform: scale(1.5); }
+.mapbox .lbl { position: absolute; font-size: .68rem; font-weight: 700; color: #8b8194; letter-spacing: .05em; text-transform: uppercase; }
+.pin { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 8px; border: 2px solid #fff; cursor: pointer;
+  box-shadow: 0 6px 12px -4px rgba(60,20,70,.45); transition: transform .2s cubic-bezier(.34,1.56,.64,1); }
+.pin.is-open { transform: scale(1.4); z-index: 5; box-shadow: 0 0 0 4px rgba(200, 95, 160, .35) !important; }
+.mapbox .mv-chips { z-index: 6; }
+.mbtn { position: absolute; z-index: 6; border: 0; background: rgba(255,255,255,.94); box-shadow: var(--shadow-card); border-radius: 12px; padding: 9px 12px;
+  font: inherit; font-size: .8rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.mbtn.fit { right: 14px; bottom: 14px; }
+.mbtn.full { right: 14px; top: 14px; }
+body.map-full .v-map .mapwrap { position: fixed; inset: 0; z-index: 250; grid-template-columns: 1fr; padding: 0; background: var(--bg); }
+body.map-full .maplist { display: none; }
+body.map-full .mapbox { height: 100vh; border-radius: 0; }
+
+/* 6c. Calendar: week tabs + Building blocks (stage chips A, region groups B). */
+.calws { display: flex; gap: 14px; align-items: flex-start; }
+.blocks { width: 240px; flex: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
+.chips button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; font: inherit; font-size: .74rem; font-weight: 650; color: var(--ink-soft);
+  background: rgba(255,255,255,.75); border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+.chips button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.chips i { width: 8px; height: 8px; border-radius: 50%; }
+.calendar-sidebar-card { margin-top: 7px; padding: 8px 10px; }
+.calendar-sidebar-card .sd { width: 8px; height: 8px; border-radius: 50%; margin-left: auto; flex: none; }
+.cal-wrap { flex: 1; min-width: 0; }
+.wtabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.wtabs button { border: 1px solid var(--border); background: #fff; border-radius: 12px; padding: 7px 12px; font: inherit; font-size: .76rem; font-weight: 750; color: var(--ink); cursor: pointer; }
+.wtabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.calcard { background: rgba(255,255,255,.45); border-radius: 22px; padding: 14px; box-shadow: var(--shadow-card); }
+.cal-grid { grid-template-columns: 74px repeat(7, minmax(84px, 1fr)); }
+.cal-cell.drop-hot { background: linear-gradient(110deg, rgba(154, 91, 224, .14), rgba(255, 142, 110, .16)); border: 2px dashed rgba(200, 95, 160, .7); }
+.drag-g { position: fixed; z-index: 400; pointer-events: none; transform: rotate(-3deg) translate(-50%, -50%); width: 210px; margin: 0; }
+
+/* 5. The card panel: floats over the page like the real .idea-panel,
+   and stays open when you switch views. On Planning it starts below the
+   title row, so the view switch stays clickable with a card open. */
+.panel { position: fixed; z-index: 60; top: 168px; right: 12px; max-height: calc(100vh - 190px); overflow: auto; width: 340px; background: var(--surface); border-radius: 28px; overflow: hidden;
+  box-shadow: -30px 0 80px -30px rgba(90, 40, 100, .35), 0 0 0 1px rgba(255, 255, 255, .8); display: none; }
+body.panel-open .panel { display: block; }
+.panel .ph { padding: 18px; color: #fff; background: var(--hero-bg, linear-gradient(160deg, #241a4a, #6a3a8a 60%, #e2708f)); }
+.panel .ph h3 { margin: 0; font: 800 1.2rem var(--font-display); padding-right: 30px; }
+.panel .x { position: absolute; top: 14px; right: 14px; border: 0; background: rgba(22,18,64,.42); color: #fff; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }
+.panel .pb { padding: 16px 18px 20px; display: grid; gap: 14px; font-size: .86rem; color: var(--ink-soft); }
+.panel .row-l { font-size: .7rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }
+.stageseg { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--tint-soft); }
+.stageseg button { flex: 1; border: 0; background: none; padding: 7px 4px; border-radius: 9px; font: inherit; font-size: .78rem; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
+.stageseg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(60,20,70,.15); }
+.panel .link { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
+
+.mk-toast { position: fixed; left: calc(220px + (100vw - 220px) / 2); bottom: 26px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 12px 11px 18px;
+  border-radius: 999px; font-size: .85rem; z-index: 260; display: none; align-items: center; gap: 12px; white-space: nowrap; }
+.mk-toast.show { display: flex; }
+.mk-toast button { border: 0; background: none; color: #FFB08A; font: inherit; font-weight: 800; cursor: pointer; }
+
+/* 8. Narrow screens: unchanged for now (bottom tabs Ideas and Calendar). */
+.narrow { display: flex; justify-content: center; padding: 18px; }
+.nframe { width: 820px; height: 620px; border: 10px solid #111; border-radius: 28px; background: var(--bg); position: relative; overflow: hidden; }
+.nframe .in { padding: 22px; }
+.nframe .tabbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid var(--border); }
+.nframe .tabbar span { flex: 1; text-align: center; padding: 14px 0; font-size: .82rem; font-weight: 700; color: var(--ink-soft); }
+.nframe .tabbar span.on { color: var(--accent); }
+</style>
+</head>
+<body data-hint="tip" data-screen="wide" data-view="board" data-trip="sco" data-stage="all">
+
+<div class="mk-bar">
+  <span class="lbl">Key hint</span>
+  <div class="mk-seg" data-k="hint"><button data-v="tip" class="on">Tooltip</button><button data-v="labels">Key labels</button><button data-v="foot">Footnote</button><button data-v="coach">One-time tip</button></div>
+  <span class="lbl">Trip</span>
+  <div class="mk-seg" data-k="trip"><button data-v="sco" class="on">Athens + Scotland</button><button data-v="jpn">Japan 2028</button></div>
+  <span class="lbl">Screen</span>
+  <div class="mk-seg" data-k="screen"><button data-v="wide" class="on">Computer</button><button data-v="narrow">Under 1024px</button></div>
+  <button class="mk-reset" onclick="resetAll()">Reset</button>
+</div>
+
+<div class="mk-note">
+  <span class="hn hn-tip"><b>Tooltip:</b> hover an option for a moment and it shows its key ("Map · press 2").</span>
+  <span class="hn hn-labels"><b>Key labels:</b> each option carries its key, faintly, all the time.</span>
+  <span class="hn hn-foot"><b>Footnote:</b> a quiet line under the switch.</span>
+  <span class="hn hn-coach"><b>One-time tip:</b> shows the first time you open Planning on a device, and goes away for good after <b>Got it</b> or your first key press. Reset brings it back.</span>
+  Everything works: switch views (click or <b>1 / 2 / 3</b>), open a card and switch with it open, quick add, Filters, map chips, Fit all, full screen (Esc exits), week tabs, drag a block onto a day. Switch trips to see each remember its own view.
+</div>
+
+<div class="app wide">
+  <nav class="rail">
+    <div class="logo">SetOut</div>
+    <div class="it" onclick="toast('Home (not in this mockup)')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</div>
+    <div class="eb" id="eb"></div>
+    <div class="it on" data-page="planning" onclick="page('planning')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="4.5" width="5" height="15" rx="1.6"/><rect x="9.5" y="4.5" width="5" height="10" rx="1.6"/><rect x="15.5" y="4.5" width="5" height="12.5" rx="1.6"/></svg>Planning</div>
+    <div class="it" data-page="Packing" onclick="page('Packing')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="7" width="14" height="13" rx="3"/><path d="M9 7V4h6v3"/></svg>Packing</div>
+    <div class="it" data-page="Budget" onclick="page('Budget')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/></svg>Budget</div>
+    <div class="it" data-page="Notes" onclick="page('Notes')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>Notes</div>
+  </nav>
+
+  <div class="main" id="main">
+    <div id="planning">
+      <div class="head-row">
+        <div><h1 class="trip-h" id="tripName"></h1><p class="trip-sub" id="tripSub"></p></div>
+        <div class="vswitch-wrap">
+          <div class="vswitch" role="tablist" aria-label="Planning view" id="vswitch"></div>
+          <div class="vfoot">Switch views with <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></div>
+          <div class="coach">New: switch between Board, Map and Calendar with <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> on your keyboard.<button onclick="coachDone()">Got it</button></div>
+        </div>
+      </div>
+
+      <div class="view v-board">
+        <div class="btools">
+          <input class="qadd" id="qadd" placeholder="Add an idea and press Enter" onkeydown="if(event.key==='Enter'&&this.value.trim()){addIdea(this.value.trim());this.value=''}">
+          <button class="tool" id="fbtn" onclick="event.stopPropagation();document.getElementById('fpop').classList.toggle('show')">Filters</button>
+          <div class="fpop" id="fpop" onclick="event.stopPropagation()"><h5>Groups</h5><div id="fgroups"></div></div>
+        </div>
+        <div class="cols" id="board"></div>
+      </div>
+
+      <div class="view v-map">
+        <div class="mapwrap">
+          <div class="maplist" id="maplist"></div>
+          <div class="mapbox" id="mapbox">
+            <div class="mv-chips" id="mchips"></div>
+            <div class="inner" id="map"></div>
+            <button class="mbtn full" onclick="toggleFull()" id="fullBtn">⤢ Full screen</button>
+            <button class="mbtn fit" onclick="fitAll()">Fit all</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="view v-cal">
+        <div class="calws">
+          <aside class="calendar-sidebar blocks"><h2>Building blocks</h2><div class="chips" id="chips"></div><div id="blockList"></div></aside>
+          <div class="cal-wrap"><div class="wtabs" id="wtabs"></div><div class="calcard" id="cal"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="other-page" id="other" hidden></div>
+  </div>
+</div>
+
+<div class="narrow">
+  <div class="nframe"><div class="in">
+    <h1 class="trip-h">Athens + Scotland</h1>
+    <p class="trip-sub" style="margin-bottom:24px">Under 1024px wide nothing changes yet: the bottom tabs stay Ideas and Calendar, and the Ideas page keeps its Board/Map switch, until we design the phone.</p>
+    <div class="cols" style="grid-template-columns:repeat(3,1fr)"><div class="col" style="min-height:300px"><h3><i style="background:var(--stage-ideas)"></i>Ideas</h3></div><div class="col" style="min-height:300px"><h3><i style="background:var(--stage-plan)"></i>Considering</h3></div><div class="col" style="min-height:300px"><h3><i style="background:var(--stage-itinerary)"></i>Decided</h3></div></div>
+  </div><div class="tabbar"><span class="on">Ideas</span><span>Calendar</span><span>Packing</span><span>Budget</span><span>Notes</span></div></div>
+</div>
+
+<aside class="panel" id="panel"></aside>
+<div class="mk-toast" id="toast"></div>
+
+<script>
+const LABEL = { ideas: "Ideas", plan: "Considering", itinerary: "Decided" };
+const GROUPS = { outdoors: "Outdoors & Active", food: "Food & Drink", culture: "History & Arts", exploring: "Sightseeing" };
+const ICO = { outdoors: "M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4", food: "M7.8 3.4h8.4c0 4.2-1.8 6.9-4.2 6.9S7.8 7.6 7.8 3.4ZM12 10.3v7.9M8.2 20.5h7.6", culture: "M7.5 20V6.3H9.3V8H11.1V6.3H12.9V8H14.7V6.3H16.5V20", exploring: "M15.3 8.5 13 13l-4.3 2.5L11 11z" };
+const VIEWS = [["board", "Board", '<rect x="3.5" y="4.5" width="5" height="15" rx="1.6"/><rect x="9.5" y="4.5" width="5" height="10" rx="1.6"/><rect x="15.5" y="4.5" width="5" height="12.5" rx="1.6"/>'],
+  ["map", "Map", '<path d="M9 4.5 3.5 6.6v13l5.5-2.1 6 2.1 5.5-2.1v-13L15 6.6z"/><path d="M9 4.5v13M15 6.6v13"/>'],
+  ["cal", "Calendar", '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>']];
+const SLOTS = [["allday", "All day", 2], ["morning", "Morning", 3], ["midday", "Midday", 4], ["afternoon", "Afternoon", 5], ["evening", "Evening", 6]];
+
+const TRIPS = {
+  sco: { mon: "Jul", name: "Athens + Scotland", sub: "Jul 3 – 21, 2027 · 18 days",
+    weeks: [["Week 1 · Jul 6 – 12", ["6","7","8","9","10","11","12"]], ["Week 2 · Jul 13 – 19", ["13","14","15","16","17","18","19"]]],
+    loc: { "6":"Glasgow","7":"Glasgow","8":"Glasgow","9":"Glasgow","10":"Glasgow","11":"Glasgow","12":"Glencoe","13":"Glencoe","14":"Isle of Skye","15":"Isle of Skye","16":"Applecross","17":"Applecross","18":"Glasgow","19":"Glasgow" },
+    regions: ["Glasgow", "Glencoe", "Isle of Skye", "Applecross"],
+    labels: [["Isle of Skye",8,8],["Applecross",26,22],["Fort William",30,46],["Glencoe",40,70],["Glasgow",58,92]],
+    cards: [
+      { id:"a82", t:"Drive the A82 to Skye", cat:"outdoors", stage:"itinerary", region:"Glencoe", day:"13", slot:"allday", x:38, y:52 },
+      { id:"gc", t:"Glencoe visitor centre", cat:"exploring", stage:"itinerary", region:"Glencoe", day:"13", slot:"midday", x:44, y:62 },
+      { id:"gf", t:"Glenfinnan Viaduct", cat:"culture", stage:"itinerary", region:"Glencoe", day:"13", slot:"afternoon", x:33, y:55 },
+      { id:"ds", t:"Dunvegan Castle", cat:"culture", stage:"itinerary", region:"Isle of Skye", day:"14", slot:"morning", x:12, y:24 },
+      { id:"st", t:"Old Man of Storr", cat:"outdoors", stage:"itinerary", region:"Isle of Skye", x:22, y:18 },
+      { id:"td", t:"Talisker distillery", cat:"food", stage:"plan", region:"Isle of Skye", x:14, y:34 },
+      { id:"fp", t:"Fairy Pools walk", cat:"outdoors", stage:"plan", region:"Isle of Skye", x:18, y:38 },
+      { id:"qr", t:"Quiraing walk", cat:"outdoors", stage:"ideas", region:"Isle of Skye", x:20, y:12 },
+      { id:"bn", t:"Bealach na Bà pass", cat:"outdoors", stage:"plan", region:"Applecross", x:30, y:28 },
+      { id:"ai", t:"Applecross Inn dinner", cat:"food", stage:"ideas", region:"Applecross", x:27, y:30 },
+      { id:"kv", t:"Kelvingrove museum", cat:"culture", stage:"itinerary", region:"Glasgow", day:"7", slot:"midday", x:62, y:84 },
+      { id:"ww", t:"West End food walk", cat:"food", stage:"ideas", region:"Glasgow", x:65, y:80 },
+    ] },
+  jpn: { mon: "Apr", name: "Japan 2028", sub: "Apr 2 – 12, 2028 · 10 days",
+    weeks: [["Week 1 · Apr 2 – 8", ["2","3","4","5","6","7","8"]]],
+    loc: { "2":"Tokyo","3":"Tokyo","4":"Tokyo","5":"Kyoto","6":"Kyoto","7":"Kyoto","8":"Osaka" },
+    regions: ["Tokyo", "Kyoto", "Osaka"],
+    labels: [["Tokyo",72,30],["Kyoto",38,58],["Osaka",30,70]],
+    cards: [
+      { id:"tm", t:"Tsukiji outer market", cat:"food", stage:"ideas", region:"Tokyo", x:74, y:36 },
+      { id:"fi", t:"Fushimi Inari at dawn", cat:"culture", stage:"plan", region:"Kyoto", x:40, y:62 },
+      { id:"ar", t:"Arashiyama bamboo grove", cat:"outdoors", stage:"ideas", region:"Kyoto", x:34, y:55 },
+    ] }
+};
+
+let state = {};           // per trip: { cards, view, week }
+let openId = null, coachSeen = false, mapStages = [];
+const B = document.body, $ = (id) => document.getElementById(id);
+const T = () => TRIPS[B.dataset.trip], S = () => state[B.dataset.trip];
+const byId = (id) => S().cards.find((c) => c.id === id);
+const tile = (c, cls = "is-small") => `<span class="cat-tile cat-${c.cat} ${cls}"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICO[c.cat]}"/></svg></span>`;
+const isOpen = (c) => (c.id === openId ? " is-open" : "");
+let groupFilter = [];
+const passes = (c) => !groupFilter.length || groupFilter.includes(c.cat);
+
+function drawSwitch() {
+  const v = S().view;
+  $("vswitch").innerHTML = VIEWS.map(([k, l, ico], i) =>
+    `<button class="vbtn${v === k ? " on" : ""}" role="tab" aria-selected="${v === k}" onclick="setView('${k}')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ico}</svg>${l}<kbd class="kl">${i + 1}</kbd>
+      <span class="tt">${l} · press <kbd>${i + 1}</kbd></span></button>`).join("");
+}
+
+function drawBoard() {
+  $("fgroups").innerHTML = Object.entries(GROUPS).map(([k, l]) => `<label><input type="checkbox" ${groupFilter.includes(k) ? "checked" : ""} onchange="toggleGroup('${k}')">${l}</label>`).join("");
+  $("fbtn").classList.toggle("is-active", groupFilter.length > 0);
+  $("fbtn").textContent = groupFilter.length ? `Filters · ${groupFilter.length}` : "Filters";
+  $("board").innerHTML = ["ideas", "plan", "itinerary"].map((k) => {
+    const list = S().cards.filter((c) => c.stage === k && passes(c));
+    return `<div class="col"><h3><i style="background:var(--stage-${k})"></i>${LABEL[k]}<span class="n">${list.length}</span></h3>
+      ${list.map((c) => `<div class="bcard${isOpen(c)}" onclick="openCard('${c.id}')">${tile(c)}<div>${c.t}<small>${c.region}</small></div>${c.day ? `<span class="oncal">On the calendar</span>` : ""}</div>`).join("")}</div>`;
+  }).join("");
+}
+
+function drawMap() {
+  const shown = (c) => passes(c) && (!mapStages.length || mapStages.includes(c.stage));
+  const cnt = (k) => S().cards.filter((c) => passes(c) && (k === "all" || c.stage === k)).length;
+  $("mchips").innerHTML = `<button class="${mapStages.length ? "" : "on"}" onclick="mapStage('all')">All<span class="n">${cnt("all")}</span></button>` +
+    ["ideas", "plan", "itinerary"].map((k) => `<button class="${mapStages.includes(k) ? "on" : ""}" onclick="mapStage('${k}')"><span class="dot" style="background:var(--stage-${k})"></span>${LABEL[k]}<span class="n">${cnt(k)}</span></button>`).join("");
+  $("maplist").innerHTML = ["ideas", "plan", "itinerary"].filter((k) => !mapStages.length || mapStages.includes(k)).map((k) => {
+    const list = S().cards.filter((c) => c.stage === k && passes(c));
+    return list.length ? `<div class="reg">${LABEL[k]}</div>${list.map((c) => `<div class="bcard${isOpen(c)}" onclick="openCard('${c.id}')">${tile(c)}<div>${c.t}<small>${c.region}</small></div></div>`).join("")}` : "";
+  }).join("");
+  $("map").innerHTML = T().labels.map(([t, x, y]) => `<span class="lbl" style="left:${x}%;top:${y}%">${t}</span>`).join("") +
+    S().cards.filter(shown).map((c) => `<div class="pin${isOpen(c)}" style="left:${c.x}%;top:${c.y}%;background:var(--stage-${c.stage})" title="${c.t}" onclick="openCard('${c.id}')"></div>`).join("");
+  $("fullBtn").textContent = B.classList.contains("map-full") ? "✕ Exit full screen" : "⤢ Full screen";
+}
+
+function drawCal() {
+  const st = B.dataset.stage, s = S(), t = T();
+  const [wlabel, days] = t.weeks[s.week];
+  const here = new Set(days.map((d) => t.loc[d]));
+  const unplaced = s.cards.filter((c) => !c.day && passes(c));
+  const n = (k) => unplaced.filter((c) => k === "all" || c.stage === k).length;
+  $("chips").innerHTML = ["all", "ideas", "plan", "itinerary"].map((k) =>
+    `<button class="${st === k ? "on" : ""}" onclick="setStage('${k}')">${k === "all" ? "" : `<i style="background:var(--stage-${k})"></i>`}${k === "all" ? "All" : LABEL[k]} ${n(k)}</button>`).join("");
+  const shown = unplaced.filter((c) => st === "all" || c.stage === st);
+  $("blockList").innerHTML = t.regions.map((r) => {
+    const list = shown.filter((c) => c.region === r);
+    return list.length ? `<div class="reg${here.has(r) ? " here" : ""}">${r}</div>${list.map((c) => `<div class="calendar-sidebar-card${isOpen(c)}" onpointerdown="dragStart(event,'${c.id}')">${tile(c)}<div class="row-title">${c.t}</div><span class="sd" title="${LABEL[c.stage]}" style="background:var(--stage-${c.stage})"></span></div>`).join("")}` : "";
+  }).join("") || `<p style="color:var(--ink-soft);font-size:.85rem;margin-top:12px">Nothing waiting here.</p>`;
+  $("wtabs").innerHTML = t.weeks.map(([l], i) => `<button class="${i === s.week ? "on" : ""}" onclick="setWeek(${i})">${l}</button>`).join("");
+  let h = `<div class="cal-corner" style="grid-row:1;grid-column:1"></div>`;
+  days.forEach((d, i) => h += `<div class="cal-day-header" style="grid-row:1;grid-column:${i + 2}">${t.mon} ${d}<span class="dow">${t.loc[d]}</span></div>`);
+  SLOTS.forEach(([k, l, r]) => {
+    h += `<div class="cal-row-label" style="grid-row:${r};grid-column:1">${l}</div>`;
+    days.forEach((d, i) => h += `<div class="cal-cell" data-day="${d}" data-slot="${k}" style="grid-row:${r};grid-column:${i + 2}"></div>`);
+  });
+  s.cards.filter((c) => c.day && days.includes(c.day)).forEach((c) => {
+    const r = SLOTS.find((x) => x[0] === c.slot)[2], col = 2 + days.indexOf(c.day);
+    h += `<div class="cal-placed-group${c.slot === "allday" ? " allday-group" : ""}" style="grid-row:${r};grid-column:${col}">
+      <div class="cal-placed-card${c.slot === "allday" ? " allday-bar" : ""}${isOpen(c)}" onclick="openCard('${c.id}')"><div class="placed-top-row"><span class="placed-label">${tile(c, "is-tiny")}<span class="placed-title">${c.t}</span></span></div></div></div>`;
+  });
+  $("cal").innerHTML = `<div class="cal-grid">${h}</div>`;
+}
+
+function drawPanel() {
+  const c = openId && byId(openId);
+  B.classList.toggle("panel-open", !!c);
+  if (!c) return;
+  $("panel").innerHTML = `<div class="ph"><button class="x" onclick="openCard(null)" aria-label="Close">✕</button><h3>${c.t}</h3></div>
+    <div class="pb">
+      <div><div class="row-l">Stage</div><div class="stageseg">${["ideas", "plan", "itinerary"].map((k) => `<button class="${c.stage === k ? "on" : ""}" onclick="setCardStage('${k}')">${LABEL[k]}</button>`).join("")}</div></div>
+      <div><div class="row-l">Region</div>${c.region}</div>
+      <div><div class="row-l">On the calendar</div>${c.day ? `${T().mon} ${c.day} · ${SLOTS.find((x) => x[0] === c.slot)[1]} &nbsp;<button class="link" onclick="unplace()">Take off the calendar</button>` : "Not yet. Drag it from Building blocks onto a day."}</div>
+      <div style="font-size:.78rem;color:var(--ink-faint)">Switch views with the panel open: it stays, and the card stays highlighted.</div>
+    </div>`;
+}
+
+// The panel starts just under the title row, so the view switch stays
+// clickable with a card open (measured, since the header's height varies).
+function placePanel() {
+  const r = document.querySelector(".head-row").getBoundingClientRect();
+  $("panel").style.top = Math.max(12, r.bottom + 8) + "px";
+}
+window.addEventListener("scroll", placePanel); window.addEventListener("resize", placePanel);
+
+function draw() {
+  $("eb").textContent = T().name; $("tripName").textContent = T().name; $("tripSub").textContent = T().sub;
+  B.dataset.view = S().view;
+  drawSwitch(); drawBoard(); drawMap(); drawCal(); drawPanel(); placePanel();
+}
+
+// ---- Interactions ----
+function setView(v) {
+  S().view = v; B.dataset.view = v; drawSwitch();
+  const el = document.querySelector(`.v-${v}`); el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter");
+  if (v !== "map") B.classList.remove("map-full");
+}
+function openCard(id) { openId = id; draw(); }
+function setCardStage(k) {
+  const c = byId(openId); c.stage = k;
+  if (k !== "itinerary" && c.day) { c.day = null; c.slot = null; toast(`Moved to ${LABEL[k]} and taken off the calendar`); }
+  draw();
+}
+function unplace() { const c = byId(openId); c.day = null; c.slot = null; draw(); }
+function addIdea(t) { S().cards.push({ id: "n" + Date.now(), t, cat: "exploring", stage: "ideas", region: T().regions[0], x: 50, y: 50 }); draw(); toast(`Added "${t}" to Ideas`); }
+function toggleGroup(k) { groupFilter = groupFilter.includes(k) ? groupFilter.filter((x) => x !== k) : [...groupFilter, k]; draw(); }
+function mapStage(k) {
+  if (k === "all") mapStages = [];
+  else mapStages = mapStages.includes(k) ? mapStages.filter((x) => x !== k) : [...mapStages, k];
+  drawMap();
+}
+function fitAll() { $("mapbox").classList.add("zoomed"); setTimeout(() => $("mapbox").classList.remove("zoomed"), 50); }
+function toggleFull() { B.classList.toggle("map-full"); drawMap(); }
+function setStage(k) { B.dataset.stage = k; drawCal(); }
+function setWeek(i) { S().week = i; drawCal(); }
+function page(p) {
+  document.querySelectorAll(".rail .it[data-page]").forEach((it) => it.classList.toggle("on", it.dataset.page === p));
+  $("planning").hidden = p !== "planning"; $("other").hidden = p === "planning";
+  $("other").textContent = `${p} (unchanged, not in this mockup). Click Planning to go back: it opens in the view you left.`;
+}
+function coachDone() { coachSeen = true; B.classList.remove("coach-due"); }
+
+// Keys 1 / 2 / 3, ignored while typing. Esc closes full screen, then the panel.
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($("planning").hidden || B.dataset.screen !== "wide") return;
+  const v = { "1": "board", "2": "map", "3": "cal" }[e.key];
+  if (v) { setView(v); coachDone(); }
+  if (e.key === "Escape") { if (B.classList.contains("map-full")) toggleFull(); else if (openId) openCard(null); }
+});
+document.addEventListener("click", () => $("fpop").classList.remove("show"));
+
+// Drag a Building block onto a day (A: any stage; placing moves it to Decided).
+let drag = null;
+function dragStart(e, id) {
+  e.preventDefault();
+  const src = e.currentTarget, g = src.cloneNode(true); g.classList.add("drag-g"); document.body.appendChild(g);
+  drag = { id, g, hot: null, x: e.clientX, y: e.clientY, moved: false }; moveDrag(e);
+  window.addEventListener("pointermove", moveDrag); window.addEventListener("pointerup", endDrag, { once: true });
+}
+function moveDrag(e) {
+  if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) drag.moved = true;
+  drag.g.style.left = e.clientX + "px"; drag.g.style.top = e.clientY + "px"; drag.g.style.opacity = drag.moved ? 1 : 0;
+  const cell = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains("cal-cell"));
+  if (drag.hot && drag.hot !== cell) drag.hot.classList.remove("drop-hot");
+  drag.hot = cell || null; if (cell) cell.classList.add("drop-hot");
+}
+function endDrag() {
+  window.removeEventListener("pointermove", moveDrag); drag.g.remove();
+  const c = byId(drag.id);
+  if (!drag.moved) { drag = null; openCard(c.id); return; }   // a click opens the card
+  if (drag.hot) {
+    const prev = c.stage;
+    c.day = drag.hot.dataset.day; c.slot = drag.hot.dataset.slot;
+    const moved = prev !== "itinerary"; c.stage = "itinerary";
+    draw();
+    toast(moved ? `Placed on ${T().mon} ${c.day} · moved to Decided` : `Placed on ${T().mon} ${c.day}`, () => { c.day = null; c.slot = null; c.stage = prev; draw(); });
+  }
+  drag = null;
+}
+
+function toast(msg, undo) {
+  const t = $("toast");
+  t.innerHTML = `<span>${msg}</span>${undo ? "<button>Undo</button>" : ""}`;
+  if (undo) t.querySelector("button").onclick = () => { undo(); t.classList.remove("show"); };
+  t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), undo ? 6000 : 3000);
+}
+
+function resetAll() {
+  state = {}; Object.keys(TRIPS).forEach((k) => state[k] = { cards: TRIPS[k].cards.map((c) => ({ ...c })), view: "board", week: TRIPS[k].weeks.length > 1 ? 1 : 0 });
+  openId = null; coachSeen = false; groupFilter = []; mapStages = []; B.dataset.stage = "all";
+  B.classList.remove("map-full"); B.classList.add("coach-due"); page("planning"); draw();
+}
+
+document.querySelectorAll(".mk-seg").forEach((seg) => seg.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  B.dataset[seg.dataset.k] = b.dataset.v;
+  if (seg.dataset.k === "trip") { openId = null; groupFilter = []; mapStages = []; B.classList.remove("map-full"); }
+  if (seg.dataset.k === "hint" && !coachSeen) B.classList.add("coach-due");
+  draw();
+}));
+resetAll();
+</script>
+</body></html>
