@@ -25,11 +25,11 @@ import { imgSrc } from "./lib/media.js";
 const SITE = "https://setoutravelgroup.com"; // canonical origin (domain connects in LUV-83)
 const AUTHOR = {
   name: "Luvean Myers",
-  role: "Founder and SetOut Planner",
+  role: "SetOut Founder and Principal Trip Designer",
   url: "/about/luvean-myers.html", // author bio page (LUV-106)
   // DRAFT bio, awaiting Luvean's approval. Third person, no photo (she isn't featured on the site).
   bio: [
-    "Luvean Myers is the founder of SetOut and one of its planners.",
+    "Luvean Myers is the founder of SetOut and its principal trip designer.",
     "Before SetOut, she spent more than a decade as a strategy consultant, helping companies turn big ambitions into focused plans. She brings the same discipline to travel: dream big, then choose well."
   ]
 };
