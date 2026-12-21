@@ -28,7 +28,7 @@ body[data-screen="narrow"] .wide, body[data-screen="wide"] .narrow { display: no
 .main { flex: 1; min-width: 0; padding: 18px 24px 80px; box-sizing: border-box; position: relative; }
 .trip-h { font: 800 1.45rem var(--font-display); margin: 0; color: var(--ink); }
 .trip-sub { color: var(--ink-soft); font-size: .85rem; margin: 3px 0 0; }
-.head-row { display: flex; align-items: flex-start; gap: 18px; margin-bottom: 16px; }
+.head-row { display: flex; align-items: flex-start; gap: 18px; margin-bottom: 14px; }
 .other-page { padding: 40px; color: var(--ink-soft); }
 
 /* ======================================================================
@@ -37,20 +37,22 @@ body[data-screen="narrow"] .wide, body[data-screen="wide"] .narrow { display: no
 
 /* The switch: white track, icons, current view filled with the brand
    gradient. */
-.vswitch-wrap { margin-left: auto; position: relative; }
-.vswitch { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
+.vswitch-wrap { position: relative; }
+.row-gap { width: 6px; }
+.pfilters-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vswitch { display: flex; padding: 3px; gap: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
 .vbtn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; cursor: pointer;
-  padding: 9px 18px; border-radius: 999px; font-size: .9rem; font-weight: 650; color: var(--ink-soft); }
-.vbtn .ico { width: 18px; height: 18px; }
+  padding: 6px 15px; border-radius: 999px; font-size: .88rem; font-weight: 650; color: var(--ink-soft); }
+.vbtn .ico { width: 16px; height: 16px; }
 .vbtn:hover { color: var(--ink); background: var(--tint-soft); }
 .vbtn.on { background: var(--brand-grad); color: var(--on-accent); box-shadow: var(--btn-shadow); }
 .vbtn:focus-visible { outline: 3px solid var(--accent-vivid); outline-offset: 2px; }
 
 /* One-time tip about the 1 / 2 / 3 keys: the first time you open
    Planning on a device. Gone for good after Got it or a key press. */
-.coach { display: none; position: absolute; top: calc(100% + 12px); right: 0; z-index: 30; width: 250px; padding: 12px 14px; border-radius: 14px;
+.coach { display: none; position: absolute; top: calc(100% + 12px); left: 0; z-index: 30; width: 250px; padding: 12px 14px; border-radius: 14px;
   background: var(--ink); color: #fff; font-size: .82rem; line-height: 1.4; box-shadow: 0 16px 30px -10px rgba(26,20,32,.55); }
-.coach::before { content: ""; position: absolute; top: -6px; right: 40px; width: 12px; height: 12px; background: var(--ink); transform: rotate(45deg); }
+.coach::before { content: ""; position: absolute; top: -6px; left: 40px; width: 12px; height: 12px; background: var(--ink); transform: rotate(45deg); }
 .coach kbd { font: 700 .68rem/1 ui-monospace, Menlo, monospace; background: rgba(255,255,255,.18); color: #fff; border-radius: 5px; padding: 2px 5px; }
 .coach button { display: block; margin: 8px 0 0 auto; border: 0; background: #fff; color: var(--ink); font: inherit; font-weight: 800; font-size: .78rem; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
 body.coach-due .coach { display: block; }
@@ -165,7 +167,7 @@ body.map-full .mapbox { height: 100vh; border-radius: 0; }
 .nframe .tabbar span.on { color: var(--accent); }
 </style>
 </head>
-<body data-screen="wide" data-view="board" data-trip="sco" data-fs="f1">
+<body data-screen="wide" data-view="board" data-trip="sco">
 <!-- Icon sprite, copied from index.html -->
 <svg style="display:none" aria-hidden="true">
     <symbol id="i-land" viewBox="0 0 24 24"><path d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"/><circle cx="16.6" cy="6.4" r="1.5"/></symbol>
@@ -219,8 +221,6 @@ body.map-full .mapbox { height: 100vh; border-radius: 0; }
 
 
 <div class="mk-bar">
-  <span class="lbl">Filter style</span>
-  <div class="mk-seg" data-k="fs"><button data-v="f1" class="on">1 · Filters button</button><button data-v="f2">2 · Stage chips + More</button><button data-v="f3">3 · Search + Filters</button></div>
   <span class="lbl">Trip</span>
   <div class="mk-seg" data-k="trip"><button data-v="sco" class="on">Athens + Scotland</button><button data-v="jpn">Japan 2028</button></div>
   <span class="lbl">Screen</span>
@@ -231,7 +231,7 @@ body.map-full .mapbox { height: 100vh; border-radius: 0; }
 <div class="mk-note">
   <b>One filter for all three views.</b> Set a filter, then switch views: it carries over. What's on shows as chips you can remove one at a time.
   Board and Map hide cards that don't match. Building blocks hide them too; cards already on the calendar fade instead, so a filled day never looks empty.
-  Compare the three styles with "Filter style" above.
+  The view switch now sits in the same row as Add idea and Filters.
 </div>
 
 <div class="app wide">
@@ -249,13 +249,16 @@ body.map-full .mapbox { height: 100vh; border-radius: 0; }
     <div id="planning">
       <div class="head-row" id="headRow">
         <div><h1 class="trip-h" id="tripName"></h1><p class="trip-sub" id="tripSub"></p></div>
+      </div>
+
+      <div class="pfilters ideas-toolbar-row" id="prow">
         <div class="vswitch-wrap">
           <div class="vswitch" role="tablist" aria-label="Planning view" id="vswitch"></div>
           <div class="coach">New: switch between Board, Map and Calendar with <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> on your keyboard.<button onclick="coachDone()">Got it</button></div>
         </div>
+        <span class="row-gap"></span>
+        <div class="pfilters-inner" id="pfilters"></div>
       </div>
-
-      <div class="pfilters ideas-toolbar-row" id="pfilters"></div>
 
       <div class="view v-board">
         <div class="kanban-board" id="board"></div>
@@ -469,7 +472,7 @@ function drawPanel() {
 
 // The panel starts just under the title row, so the switch stays clickable.
 function placePanel() {
-  const r = $("headRow").getBoundingClientRect();
+  const r = $("prow").getBoundingClientRect();
   document.documentElement.style.setProperty("--panel-top", Math.max(12, r.bottom + 8) + "px");
 }
 window.addEventListener("scroll", placePanel); window.addEventListener("resize", placePanel);
@@ -485,7 +488,6 @@ function activeChips(includeStage) {
   if (filt.cat !== "all") out.push(`<span class="fchip">${esc(LONG[filt.cat])}${x("setF('cat','all')")}</span>`);
   if (filt.region !== "all") out.push(`<span class="fchip">${ico("i-pin")}${esc(filt.region)}${x("setF('region','all')")}</span>`);
   if (filt.res !== "all") out.push(`<span class="fchip">${RES[filt.res]}${x("setF('res','all')")}</span>`);
-  if (filt.urgent) out.push(`<span class="fchip">Urgent only${x("setF('urgent',false)")}</span>`);
   return out;
 }
 function popoverHtml(includeStage) {
@@ -494,22 +496,20 @@ function popoverHtml(includeStage) {
     <label class="filter-field"><span>Category</span><select onchange="setF('cat', this.value)"><option value="all">All categories</option>${Object.entries(LONG).map(([k, l]) => `<option value="${k}" ${filt.cat === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
     <label class="filter-field"><span>Region</span><select onchange="setF('region', this.value)"><option value="all">All regions</option>${T().regions.map((r) => `<option ${filt.region === r ? "selected" : ""}>${r}</option>`).join("")}</select></label>
     <label class="filter-field"><span>Reservation</span><select onchange="setF('res', this.value)">${Object.entries(RES).map(([k, l]) => `<option value="${k}" ${filt.res === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <div class="toggle-row">Urgent only <button type="button" class="switch${filt.urgent ? " on" : ""}" aria-pressed="${filt.urgent}" onclick="setF('urgent', ${!filt.urgent})"></button></div>
   </div>`;
 }
 function drawFilters() {
-  const fs = B.dataset.fs;
-  const stageInPopover = fs !== "f2";
+  const stageInPopover = true;
   const chips = activeChips(stageInPopover);
   const n = chips.length;
-  const label = fs === "f2" ? "More filters" : "Filters";
+  const label = "Filters";
   const btn = `<div class="filter-wrap"><button type="button" class="filter-btn${n ? " is-active" : ""}" onclick="event.stopPropagation(); toggleFilters()">${ico("i-filter")}${label}${n ? `<span class="n">${n}</span>` : ""}</button>${filtersOpen ? popoverHtml(stageInPopover) : ""}</div>`;
   const add = `<span class="add-wrap add-only"><button type="button" class="pill-btn" onclick="event.stopPropagation(); toggleQuickAdd()" aria-expanded="${quickAddOpen}">${ico("i-plus")}Add idea</button></span>`;
   const stageChips = `<div class="stagechips"><button type="button" class="${filt.stages.length ? "" : "on"}" onclick="setF('stages', [])">All</button>${["ideas", "plan", "itinerary"].map((k) => `<button type="button" class="${filt.stages.includes(k) ? "on" : ""}" onclick="toggleStage('${k}')"><i style="background:${DOT[k]}"></i>${LABEL[k]}</button>`).join("")}</div>`;
   const search = `<label class="fsearch"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Find a card" value="${esc(filt.q)}" oninput="filt.q=this.value; drawBoard(); drawMap(); drawCal(); drawPanel();"></label>`;
   const anyOn = filt.stages.length || filt.cat !== "all" || filt.region !== "all" || filt.res !== "all" || filt.urgent || filt.q;
   const clear = anyOn ? `<button type="button" class="fclear" onclick="clearF()">Clear all</button>` : "";
-  const parts = fs === "f1" ? [add, btn, ...chips, clear] : fs === "f2" ? [add, stageChips, btn, ...chips, clear] : [add, search, btn, ...chips, clear];
+  const parts = [add, btn, ...chips, clear];
   $("pfilters").innerHTML = parts.join("");
 }
 function setF(k, v) { filt[k] = v; draw(); }
@@ -619,7 +619,6 @@ document.querySelectorAll(".mk-seg").forEach((seg) => seg.addEventListener("clic
   seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
   B.dataset[seg.dataset.k] = b.dataset.v;
   if (seg.dataset.k === "trip") { openId = null; filt = { stages: [], cat: "all", region: "all", res: "all", urgent: false, q: "" }; quickAddOpen = false; B.classList.remove("map-full"); }
-  if (seg.dataset.k === "fs") filtersOpen = false;
   draw();
 }));
 resetAll();
