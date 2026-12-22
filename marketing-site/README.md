@@ -29,6 +29,10 @@ Luvean writes the article in the Wix dashboard, then asks Claude to publish.
 4. Check one article URL with a plain HTTP fetch (no JavaScript): the article
    text and the `application/ld+json` block must be in the response.
 
+To link one article to another, use the full address in the CMS
+(`https://setoutravelgroup.com/articles/<slug>.html`). The build turns it into
+a site path, so the link also works before the domain is connected.
+
 The build skips, and lists, any article with a bad slug (it must be lowercase
 words joined by hyphens), no publish date, or a publish date in the future.
 

@@ -132,6 +132,9 @@ function captionOf(node) {
   const cap = (node.nodes || []).find((n) => n.type === "CAPTION");
   return cap ? (cap.nodes || []).map((t) => (t.textData && t.textData.text) || "").join("") : "";
 }
+// Links to our own pages are written in the CMS with the full setoutravelgroup.com address.
+// Make them site paths, so they work on any host and open in the same tab.
+const siteLinks = (html) => html.replace(/href="https:\/\/setoutravelgroup\.com(\/[^"]*)"[^>]*/g, (_, u) => `href="${p(u)}"`);
 function bodyHtml(body) {
   return ((body && body.nodes) || []).map((node) => {
     if (node.type === "IMAGE") {
@@ -141,7 +144,7 @@ function bodyHtml(body) {
       return `<figure style="margin: 40px 0"><img src="${e(photoSrc(value))}" alt="${e((node.imageData && node.imageData.altText) || "")}" loading="lazy" decoding="async" style="margin: 0">` +
         (cap ? `<figcaption class="muted" style="margin-top: 12px; font-size: 15px; line-height: 1.5; text-align: center">${e(cap)}</figcaption>` : "") + "</figure>";
     }
-    return richContentToHtml({ nodes: [node] }, (v, w, h) => imgSrc(v, w, h));
+    return siteLinks(richContentToHtml({ nodes: [node] }, (v, w, h) => imgSrc(v, w, h)));
   }).join("");
 }
 // "In brief": an HBR-style summary box. The CMS field may be rich content or plain text.
