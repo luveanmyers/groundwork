@@ -75,7 +75,7 @@ const articles = cms.articles.map((item) => {
   return {
     id: item.id, title: d.title || "", slug: d.slug || "", excerpt: d.excerpt || "",
     seoTitle: d.seoTitle || "", inBrief: d.inBrief || null, readTime: d.readTime || "",
-    date: dateOf(d.publishDate), updated: dateOf(d._updatedDate), cats, body: d.body, cover: d.coverImage
+    date: dateOf(d.publishDate), created: String((d._createdDate && d._createdDate.$date) || d._createdDate || ""), updated: dateOf(d._updatedDate), cats, body: d.body, cover: d.coverImage
   };
 }).filter((a) => {
   if (!a.title || !a.slug) { problems.push(`skipped "${a.title || a.id}": no title or slug`); return false; }
@@ -83,7 +83,7 @@ const articles = cms.articles.map((item) => {
   if (!a.date) { problems.push(`skipped "${a.title}": no publish date`); return false; }
   if (a.date.iso > today) { problems.push(`held "${a.title}": scheduled for ${a.date.iso}`); return false; }
   return true;
-}).sort((a, b) => (a.date.iso < b.date.iso ? 1 : -1));
+}).sort((a, b) => b.date.iso.localeCompare(a.date.iso) || b.created.localeCompare(a.created)); // same day: newest entry first
 
 /* ---------- shared bits ---------- */
 const articleUrl = (a) => `/articles/${a.slug}.html`;
