@@ -7,7 +7,7 @@
 const MK = new URLSearchParams(location.search);
 const MK_V = MK.get("v") || "a";
 const MK_ADD = MK.get("add") || "row";       // where + lives: row | list | tab
-const MK_STAGE = MK.get("stage") || "block"; // stage tabs: block | bar
+const MK_STAGE = MK.get("stage") || "block"; // stage tabs: title | dots | block | bar
 
 // Nothing is kept: settings live in memory, and saves go nowhere.
 let mkSettings = { planningKeysTipSeen: true };
@@ -94,6 +94,56 @@ if (MK_NEW) {
   };
   const mkAddButton = () => `<button type="button" class="head-icon-btn is-add" onclick="handleAddIdeaButton()" aria-label="Add idea">${boardIconSvg("i-plus")}</button>`;
   // Round 2: Today's floating + covered the page, so it moves.
+  /* ---- Round 3: slimmer stages ----
+     Both are drawn from the same position as the cards, so they move
+     with your finger. "title" shows the current stage in the middle with
+     its neighbors at the edges. "dots" shows only a name and three dots;
+     tapping that line drops the full choice down. */
+  const stages0 = phoneStagesHtml;
+  phoneStagesHtml = (trip, ideas) => (MK_V === "a" && MK_STAGE === "dots" ? `
+    <button type="button" class="mk-dots" id="mk-dots" onclick="mkToggleStages()" aria-expanded="false" aria-label="Choose a stage"><span id="mk-dots-name"></span><i></i><i></i><i></i></button>` : "") + stages0(trip, ideas);
+  window.mkToggleStages = (open) => {
+    const tabs = document.getElementById("phone-stage-tabs"), dots = document.getElementById("mk-dots");
+    if (!tabs || !dots) return;
+    dots.setAttribute("aria-expanded", tabs.classList.toggle("mk-open", open));
+  };
+  const placeStage0 = placePhoneStage;
+  placePhoneStage = (pos, ms) => {
+    placeStage0(pos, ms);
+    const tabs = document.getElementById("phone-stage-tabs");
+    if (!tabs || MK_V !== "a") return;
+    if (MK_STAGE === "title") {
+      const w = tabs.clientWidth;
+      tabs.querySelectorAll("button").forEach((b, i) => {
+        const d = i - pos, near = Math.max(0, 1 - Math.abs(d)), bw = b.offsetWidth, scale = 0.84 + 0.16 * near;
+        const middle = (w - bw) / 2, edge = d < 0 ? 16 - bw * 0.08 : w - bw - 16 + bw * 0.08;
+        const x = Math.abs(d) <= 1 ? middle + (edge - middle) * Math.abs(d) : edge + Math.sign(d) * (Math.abs(d) - 1) * w;
+        b.style.transition = ms && !prefersReducedMotion ? `transform ${ms}ms ${PHONE_STAGE_EASE}, opacity ${ms}ms` : "none";
+        b.style.transform = `translateX(${x}px) scale(${scale})`;
+        b.style.opacity = Math.abs(d) > 1.5 ? 0 : 0.82 + 0.18 * near;
+        b.style.visibility = Math.abs(d) > 1.5 && !ms ? "hidden" : "visible";
+      });
+    }
+    if (MK_STAGE === "dots") {
+      const i = Math.max(0, Math.min(2, Math.round(pos))), b = tabs.querySelectorAll("button")[i];
+      document.getElementById("mk-dots-name").textContent = `${KANBAN_COLUMN_LABELS[KANBAN_COLUMN_ORDER[i]]} ${b.querySelector("b").textContent}`;
+      document.querySelectorAll("#mk-dots i").forEach((el, n) => { el.className = n === i ? "on" : ""; el.style.setProperty("--c", KANBAN_COLUMN_DOTS[KANBAN_COLUMN_ORDER[n]]); });
+    }
+  };
+  const goStage0 = goPhoneStage;
+  goPhoneStage = (key) => { goStage0(key); if (MK_STAGE === "dots") mkToggleStages(false); };
+  // Scrolling down the cards hides the stage line; scrolling back up a
+  // little brings it back, without going all the way to the top.
+  let mkLastY = 0;
+  window.addEventListener("scroll", () => {
+    const y = window.scrollY, dy = y - mkLastY;
+    if (Math.abs(dy) < 6) return;
+    mkLastY = y;
+    const header = document.querySelector(".app-header");
+    document.body.classList.toggle("mk-tuck", dy > 0 && !!header && y > header.offsetHeight);
+    if (dy > 0) mkToggleStages(false);
+  }, { passive: true });
+
   const mkAddTodayButton = () => `<button type="button" class="head-icon-btn is-add" onclick="openTodaySheet('add')" aria-label="Add to this day">${boardIconSvg("i-plus")}</button>`;
   // The + in the tab bar adds whatever the page you're on holds.
   window.mkTabAdd = () => {

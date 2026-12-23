@@ -15,13 +15,13 @@ figcaption b { display: block; font-size: 17px; } figcaption span { font-size: 1
 iframe { display: block; border: 0; background: #fff; border-radius: 36px; box-shadow: 0 0 0 9px #17141C, 0 24px 50px -18px rgba(20,16,30,.5); margin: 9px; width: 390px; height: 780px; }
 iframe.tab { width: 768px; height: 960px; border-radius: 22px; }
 </style></head><body>
-<div class="bar"><div class="set" id="scr"><button data-k="stage">Stage tabs</button><button data-k="add">Where + goes</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div></div>
+<div class="bar"><div class="set" id="scr"><button data-k="stage">Slim stages</button><button data-k="today">+ on Today</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div></div>
 <div id="frames"></div>
 <script>
 let scr = "stage";
 const F = {
-  stage: [["v=a&stage=block", "", "1. Three blocks", "62px tall. Each stage is its own card with its count."], ["v=a&stage=bar", "", "2. Taller bar", "56px tall. One bar, and the white highlight slides as you swipe."]],
-  add: [["v=a&add=row&when=trip", "", "1. In the top row", "Same spot as on Board and Map. Always in reach."], ["v=a&add=list&when=trip", "", "2. In the day's list", "A line after the day's plans, like the calendar's + Add."], ["v=a&add=tab&when=trip", "", "3. In the tab bar", "One + for the whole app. It adds whatever the page holds."]],
+  stage: [["v=a&stage=title", "", "1. Swipeable title", "One 44px line. Swipe the cards, or tap a name at the edge."], ["v=a&stage=dots", "", "2. Hidden stages", "One 28px line. Swipe the cards, or tap the line to see all three."]],
+  today: [["v=a&stage=title&when=trip", "", "+ in the top row", "The one you picked."]],
   tablet: [["v=a", "tab", "Tablet, held upright", "The computer's Planning row, with the phone's bottom tabs."]],
   now: [["v=now", "", "Before the trip", "The app today."], ["v=now&when=trip", "", "During the trip", "The floating + covers the page."]]
 };
