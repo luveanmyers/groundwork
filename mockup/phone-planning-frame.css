@@ -42,23 +42,50 @@
   [data-stage="bar"][data-v="a"] .phone-stage-tabs button { min-height: 48px; gap: 5px; font-size: .8rem; padding: 0 2px; }
   [data-stage="bar"][data-v="a"] .phone-stage-tabs button b { font-size: .76rem; color: var(--ink-soft); }
 
-  /* Round 3: slim stages. Pinned under the switch, tucked away while you
-     scroll down. */
+  /* Rounds 3 and 4: slim stages. Pinned under the switch, tucked away
+     while you scroll down. */
   [data-stage="title"][data-v="a"] .phone-stage-tabs,
-  [data-stage="dots"] .mk-dots { position: sticky; top: calc(56px + env(safe-area-inset-top, 0px)); z-index: 4; transition: transform .22s ease; }
-  .mk-tuck .mk-dots, [data-stage="title"] .mk-tuck .phone-stage-tabs { transform: translateY(-110%); }
-  [data-stage="title"][data-v="a"] .phone-stage-tabs { display: block; height: 44px; margin: 0 -16px 10px; padding: 0; border: 0; border-radius: 0; background: var(--bg); overflow: hidden; }
+  .mk-stagebar { position: sticky; top: calc(56px + env(safe-area-inset-top, 0px)); z-index: 4; transition: transform .22s ease; }
+  .mk-tuck .mk-stagebar, [data-stage="title"] .mk-tuck .phone-stage-tabs { transform: translateY(-110%); }
+  [data-stage="title"][data-v="a"] .phone-stage-tabs { display: block; height: 48px; margin: 0 -16px 10px; padding: 0; border: 0; border-radius: 0; background: var(--bg); overflow: hidden; }
   [data-stage="title"][data-v="a"] .phone-stage-thumb { display: none; }
-  [data-stage="title"][data-v="a"] .phone-stage-tabs button { position: absolute; top: 0; left: 0; height: 44px; min-width: 44px; padding: 0 6px; border-radius: 0; font-size: 1.08rem; font-weight: 700; }
+  [data-stage="title"][data-v="a"] .phone-stage-tabs button { position: absolute; top: 0; left: 0; height: 48px; min-width: 48px; padding: 0 6px; border-radius: 99px; font-size: 1.06rem; font-weight: 700; }
   [data-stage="title"][data-v="a"] .phone-stage-tabs button b { font-size: .9rem; color: inherit; font-weight: 600; }
-  .mk-dots { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% + 32px); height: 28px; margin: 0 -16px 10px; padding: 0 0 4px; border: 0; background: var(--bg); font: inherit; font-size: .82rem; font-weight: 700; color: var(--ink); cursor: pointer; }
-  .mk-dots::after { content: ""; position: absolute; inset: 0 0 -16px; }
-  .mk-dots span { margin-right: 4px; }
-  .mk-dots i { width: 7px; height: 7px; border-radius: 9px; background: var(--ink-faint); opacity: .55; transition: width .2s; }
-  .mk-dots i.on { width: 18px; background: var(--c); opacity: 1; }
-  [data-stage="dots"][data-v="a"] .phone-stage-tabs { display: none; }
-  [data-stage="dots"][data-v="a"] .phone-stage-tabs.mk-open { display: flex; gap: 4px; margin: 0 0 12px; background: #E3E6EC; border: 0; }
-  [data-stage="dots"][data-v="a"] .phone-stage-tabs button { min-height: 48px; gap: 5px; padding: 0 2px; }
+  /* Neighbors look like the buttons they are: a soft pill with an arrow. */
+  [data-stage="title"] .phone-stage-tabs :is(.mk-prev, .mk-next) { background: var(--surface-2); color: var(--ink); font-weight: 650; font-size: .92rem; padding: 0 13px; }
+  [data-stage="title"] .phone-stage-tabs :is(.mk-prev, .mk-next) :is(.kanban-column-dot, b) { display: none; }
+  .mk-prev::before, .mk-next::after { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 2.2px 0 0 2.2px; transform: rotate(-45deg); flex: none; }
+  .mk-next::after { border-width: 2.2px 2.2px 0 0; transform: rotate(45deg); }
+  /* The next stage's cards show at the edge, so there's plainly more. */
+  [data-stage="title"][data-v="a"] .phone-stage-track { width: calc(300% - 108px); margin-left: 16px; }
+  [data-stage="title"][data-v="a"] .phone-stage-page { padding: 0 10px 90px 0; }
+  .mk-nudge { animation: mk-nudge 1.5s cubic-bezier(.4, 0, .2, 1) .7s 2; }
+  @keyframes mk-nudge { 0%, 100% { translate: 0; } 45%, 55% { translate: -84px; } }
+
+  .mk-stagebar { height: 52px; margin: 0 -16px 8px; padding: 0 16px; background: var(--bg); }
+  .mk-stagebtn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 16px; border-radius: 99px; border: 1.5px solid var(--ink); background: var(--surface); font: inherit; font-size: 1rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .mk-stagebtn b { font-weight: 600; font-size: .9rem; color: var(--ink-soft); }
+  .mk-stagebtn .ico { width: 18px; height: 18px; stroke-width: 2.4; transform: rotate(90deg); transition: transform .2s; }
+  .mk-stagebtn[aria-expanded="true"] .ico { transform: rotate(-90deg); }
+  .mk-stagemenu { position: absolute; left: 16px; top: 50px; width: 250px; padding: 6px; border-radius: 18px; background: var(--surface); box-shadow: 0 20px 44px -14px rgba(12, 14, 20, .4), 0 0 0 1px var(--border); }
+  .mk-stagemenu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 13px; background: none; font: inherit; font-size: .98rem; font-weight: 650; color: var(--ink); text-align: left; cursor: pointer; }
+  .mk-stagemenu button[aria-selected="true"] { background: var(--surface-2); }
+  .mk-stagemenu b { margin-left: auto; font-weight: 600; color: var(--ink-soft); }
+  .mk-stagemenu .ico, .mk-stagemenu i { width: 18px; height: 18px; stroke-width: 2.4; }
+  [data-stage="menu"][data-v="a"] .phone-stage-tabs { display: none; }
+
+  /* The first-time prompt. It sits in the page and pushes the cards
+     down, so it never covers one. */
+  .mk-tip { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: var(--ink); color: #fff; }
+  .mk-tip p { flex: 1; margin: 0; font-size: .88rem; line-height: 1.35; }
+  .mk-tip button { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: #fff; color: var(--ink); font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; }
+  .mk-hand { flex: none; width: 40px; display: grid; place-items: center; }
+  .mk-hand svg { width: 28px; height: 28px; }
+  .mk-hand.title svg { animation: mk-swipe 1.5s ease-in-out .7s 4; }
+  .mk-hand.menu svg { animation: mk-tap 1.2s ease-in-out .5s 4; }
+  @keyframes mk-swipe { 0%, 100% { transform: translateX(8px); } 50% { transform: translateX(-10px) rotate(-10deg); } }
+  @keyframes mk-tap { 0%, 100% { transform: none; } 50% { transform: translateY(-5px) scale(.9); } }
+  @media (prefers-reduced-motion: reduce) { .mk-hand svg, .mk-nudge { animation: none !important; } }
 
   /* Round 2: places for + that never sit on top of the page. */
   .mk-addline { width: 100%; min-height: 50px; margin-top: 10px; }

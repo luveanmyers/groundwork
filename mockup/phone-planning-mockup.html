@@ -15,12 +15,12 @@ figcaption b { display: block; font-size: 17px; } figcaption span { font-size: 1
 iframe { display: block; border: 0; background: #fff; border-radius: 36px; box-shadow: 0 0 0 9px #17141C, 0 24px 50px -18px rgba(20,16,30,.5); margin: 9px; width: 390px; height: 780px; }
 iframe.tab { width: 768px; height: 960px; border-radius: 22px; }
 </style></head><body>
-<div class="bar"><div class="set" id="scr"><button data-k="stage">Slim stages</button><button data-k="today">+ on Today</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div></div>
+<div class="bar"><div class="set" id="scr"><button data-k="stage">Stages</button><button data-k="today">+ on Today</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div><div class="set"><button id="again">Replay the first visit</button></div></div>
 <div id="frames"></div>
 <script>
 let scr = "stage";
 const F = {
-  stage: [["v=a&stage=title", "", "1. Swipeable title", "One 44px line. Swipe the cards, or tap a name at the edge."], ["v=a&stage=dots", "", "2. Hidden stages", "One 28px line. Swipe the cards, or tap the line to see all three."]],
+  stage: [["v=a&stage=title", "", "1. Swipe", "Arrows on the neighbors, and the next stage's cards show at the edge."], ["v=a&stage=menu", "", "2. Tap to choose", "A button with an arrow that opens a list of all three."]],
   today: [["v=a&stage=title&when=trip", "", "+ in the top row", "The one you picked."]],
   tablet: [["v=a", "tab", "Tablet, held upright", "The computer's Planning row, with the phone's bottom tabs."]],
   now: [["v=now", "", "Before the trip", "The app today."], ["v=now&when=trip", "", "During the trip", "The floating + covers the page."]]
@@ -30,5 +30,6 @@ function draw() {
   document.getElementById("frames").innerHTML = F[scr].map(([q, c, t, s]) => `<figure><figcaption><b>${t}</b><span>${s}</span></figcaption><iframe class="${c}" title="${t}" src="phone-planning-frame.html?${q}"></iframe></figure>`).join("");
 }
 document.getElementById("scr").onclick = e => { if (e.target.dataset.k) { scr = e.target.dataset.k; draw(); } };
+document.getElementById("again").onclick = draw;
 draw();
 </script></body></html>

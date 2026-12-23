@@ -7,7 +7,7 @@
 const MK = new URLSearchParams(location.search);
 const MK_V = MK.get("v") || "a";
 const MK_ADD = MK.get("add") || "row";       // where + lives: row | list | tab
-const MK_STAGE = MK.get("stage") || "block"; // stage tabs: title | dots | block | bar
+const MK_STAGE = MK.get("stage") || "block"; // stage tabs: title | menu | block | bar
 
 // Nothing is kept: settings live in memory, and saves go nowhere.
 let mkSettings = { planningKeysTipSeen: true };
@@ -94,44 +94,80 @@ if (MK_NEW) {
   };
   const mkAddButton = () => `<button type="button" class="head-icon-btn is-add" onclick="handleAddIdeaButton()" aria-label="Add idea">${boardIconSvg("i-plus")}</button>`;
   // Round 2: Today's floating + covered the page, so it moves.
-  /* ---- Round 3: slimmer stages ----
-     Both are drawn from the same position as the cards, so they move
-     with your finger. "title" shows the current stage in the middle with
-     its neighbors at the edges. "dots" shows only a name and three dots;
-     tapping that line drops the full choice down. */
-  const stages0 = phoneStagesHtml;
-  phoneStagesHtml = (trip, ideas) => (MK_V === "a" && MK_STAGE === "dots" ? `
-    <button type="button" class="mk-dots" id="mk-dots" onclick="mkToggleStages()" aria-expanded="false" aria-label="Choose a stage"><span id="mk-dots-name"></span><i></i><i></i><i></i></button>` : "") + stages0(trip, ideas);
-  window.mkToggleStages = (open) => {
-    const tabs = document.getElementById("phone-stage-tabs"), dots = document.getElementById("mk-dots");
-    if (!tabs || !dots) return;
-    dots.setAttribute("aria-expanded", tabs.classList.toggle("mk-open", open));
+  /* ---- Rounds 3 and 4: slimmer stages that show how they work ----
+     "title": the current stage in the middle, its neighbors at the edges
+     with arrows, and the edge of the next stage's cards showing.
+     "menu": one button with the current stage; tapping it lists all three.
+     Both explain themselves once, on the first visit to the board. */
+  let mkTipSeen = false;
+  const mkHand = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11.5V5.2a1.6 1.6 0 0 1 3.2 0v5l4.6.9a2.4 2.4 0 0 1 1.9 2.7l-.6 3.7a4 4 0 0 1-4 3.4h-1.9a4 4 0 0 1-3.1-1.5l-3.6-4.5a1.5 1.5 0 0 1 2.2-2z"/></svg>`;
+  const mkTip = () => mkTipSeen ? "" : `
+    <div class="mk-tip" id="mk-tip" role="note"><span class="mk-hand ${MK_STAGE}">${mkHand}</span>
+      <p>${MK_STAGE === "title" ? "<b>Swipe the cards</b> to see Considering and Decided." : "<b>Tap the stage name</b> to switch to Considering or Decided."}</p>
+      <button type="button" onclick="mkTipDone()">Got it</button></div>`;
+  window.mkTipDone = () => {
+    if (mkTipSeen) return;
+    mkTipSeen = true;
+    const tip = document.getElementById("mk-tip");
+    if (tip) tip.remove();
+    document.getElementById("phone-stage-track")?.classList.remove("mk-nudge");
   };
+  const stages0 = phoneStagesHtml;
+  phoneStagesHtml = (trip, ideas) => {
+    const html = stages0(trip, ideas);
+    if (MK_V !== "a" || !["title", "menu"].includes(MK_STAGE)) return html;
+    const menu = MK_STAGE === "menu" ? `
+      <div class="mk-stagebar"><button type="button" class="mk-stagebtn" id="mk-stagebtn" onclick="mkStageMenu()" aria-haspopup="listbox" aria-expanded="false"></button>
+        <div class="mk-stagemenu" id="mk-stagemenu" role="listbox" hidden></div></div>` : "";
+    return menu + html.replace('<div class="phone-stage-viewport"', `${mkTip()}<div class="phone-stage-viewport"`);
+  };
+  window.mkStageMenu = (open) => {
+    const menu = document.getElementById("mk-stagemenu"), btn = document.getElementById("mk-stagebtn");
+    if (!menu) return;
+    menu.hidden = open === undefined ? !menu.hidden : !open;
+    btn.setAttribute("aria-expanded", !menu.hidden);
+    if (!menu.hidden) mkTipDone();
+  };
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".mk-stagebar")) mkStageMenu(false); });
   const placeStage0 = placePhoneStage;
   placePhoneStage = (pos, ms) => {
     placeStage0(pos, ms);
     const tabs = document.getElementById("phone-stage-tabs");
     if (!tabs || MK_V !== "a") return;
+    const now = Math.max(0, Math.min(2, Math.round(pos)));
+    // Any real swipe means you've got it.
+    if (Math.abs(pos - KANBAN_COLUMN_ORDER.indexOf(phoneIdeasStage)) > 0.15) mkTipDone();
     if (MK_STAGE === "title") {
       const w = tabs.clientWidth;
       tabs.querySelectorAll("button").forEach((b, i) => {
-        const d = i - pos, near = Math.max(0, 1 - Math.abs(d)), bw = b.offsetWidth, scale = 0.84 + 0.16 * near;
-        const middle = (w - bw) / 2, edge = d < 0 ? 16 - bw * 0.08 : w - bw - 16 + bw * 0.08;
+        b.classList.toggle("mk-prev", i < now);
+        b.classList.toggle("mk-next", i > now);
+        const d = i - pos, near = Math.max(0, 1 - Math.abs(d)), bw = b.offsetWidth, scale = 0.92 + 0.08 * near;
+        const middle = (w - bw) / 2, edge = d < 0 ? 10 - bw * 0.04 : w - bw - 10 + bw * 0.04;
         const x = Math.abs(d) <= 1 ? middle + (edge - middle) * Math.abs(d) : edge + Math.sign(d) * (Math.abs(d) - 1) * w;
         b.style.transition = ms && !prefersReducedMotion ? `transform ${ms}ms ${PHONE_STAGE_EASE}, opacity ${ms}ms` : "none";
         b.style.transform = `translateX(${x}px) scale(${scale})`;
-        b.style.opacity = Math.abs(d) > 1.5 ? 0 : 0.82 + 0.18 * near;
+        b.style.opacity = Math.abs(d) > 1.5 ? 0 : 1;
         b.style.visibility = Math.abs(d) > 1.5 && !ms ? "hidden" : "visible";
       });
     }
-    if (MK_STAGE === "dots") {
-      const i = Math.max(0, Math.min(2, Math.round(pos))), b = tabs.querySelectorAll("button")[i];
-      document.getElementById("mk-dots-name").textContent = `${KANBAN_COLUMN_LABELS[KANBAN_COLUMN_ORDER[i]]} ${b.querySelector("b").textContent}`;
-      document.querySelectorAll("#mk-dots i").forEach((el, n) => { el.className = n === i ? "on" : ""; el.style.setProperty("--c", KANBAN_COLUMN_DOTS[KANBAN_COLUMN_ORDER[n]]); });
+    if (MK_STAGE === "menu") {
+      const n = (i) => tabs.querySelectorAll("button")[i].querySelector("b").textContent;
+      const dot = (k) => `<span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[k]}"></span>`;
+      const k = KANBAN_COLUMN_ORDER[now];
+      document.getElementById("mk-stagebtn").innerHTML = `${dot(k)}${KANBAN_COLUMN_LABELS[k]}<b>${n(now)}</b>${boardIconSvg("i-chevron")}`;
+      document.getElementById("mk-stagemenu").innerHTML = KANBAN_COLUMN_ORDER.map((key, i) => `<button type="button" role="option" aria-selected="${i === now}" onclick="goPhoneStage('${key}')">${dot(key)}${KANBAN_COLUMN_LABELS[key]}<b>${n(i)}</b>${i === now ? boardIconSvg("i-check") : "<i></i>"}</button>`).join("");
     }
   };
+  // The cards lean toward the next stage and back, twice, the first time.
+  const wire0 = wirePhoneStages;
+  wirePhoneStages = () => {
+    wire0();
+    const track = document.getElementById("phone-stage-track");
+    if (MK_V === "a" && MK_STAGE === "title" && !mkTipSeen && track && !prefersReducedMotion) track.classList.add("mk-nudge");
+  };
   const goStage0 = goPhoneStage;
-  goPhoneStage = (key) => { goStage0(key); if (MK_STAGE === "dots") mkToggleStages(false); };
+  goPhoneStage = (key) => { goStage0(key); mkStageMenu(false); mkTipDone(); };
   // Scrolling down the cards hides the stage line; scrolling back up a
   // little brings it back, without going all the way to the top.
   let mkLastY = 0;
@@ -141,7 +177,7 @@ if (MK_NEW) {
     mkLastY = y;
     const header = document.querySelector(".app-header");
     document.body.classList.toggle("mk-tuck", dy > 0 && !!header && y > header.offsetHeight);
-    if (dy > 0) mkToggleStages(false);
+    if (dy > 0) mkStageMenu(false);
   }, { passive: true });
 
   const mkAddTodayButton = () => `<button type="button" class="head-icon-btn is-add" onclick="openTodaySheet('add')" aria-label="Add to this day">${boardIconSvg("i-plus")}</button>`;
