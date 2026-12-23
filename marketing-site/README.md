@@ -30,7 +30,7 @@ Luvean writes the article in the Wix dashboard, then asks Claude to publish.
    text and the `application/ld+json` block must be in the response.
 
 To link one article to another, use the full address in the CMS
-(`https://setoutravelgroup.com/articles/<slug>.html`). The build turns it into
+(`https://www.setoutravelgroup.com/articles/<slug>.html`). The build turns it into
 a site path, so the link also works before the domain is connected.
 
 The build skips, and lists, any article with a bad slug (it must be lowercase

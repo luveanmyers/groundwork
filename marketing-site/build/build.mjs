@@ -22,7 +22,7 @@ import path from "node:path";
 import { richContentToHtml, richContentToText, escapeHtml, imageValue } from "./lib/rich-content.js";
 import { imgSrc } from "./lib/media.js";
 
-const SITE = "https://setoutravelgroup.com"; // canonical origin (domain connects in LUV-83)
+const SITE = "https://www.setoutravelgroup.com"; // canonical origin: Wix serves the site on www and redirects the bare domain to it
 const AUTHOR = {
   name: "Luvean Myers",
   role: "SetOut Founder and Principal Trip Designer",
@@ -132,9 +132,9 @@ function captionOf(node) {
   const cap = (node.nodes || []).find((n) => n.type === "CAPTION");
   return cap ? (cap.nodes || []).map((t) => (t.textData && t.textData.text) || "").join("") : "";
 }
-// Links to our own pages are written in the CMS with the full setoutravelgroup.com address.
+// Links to our own pages are written in the CMS with the full setoutravelgroup.com address (with or without www).
 // Make them site paths, so they work on any host and open in the same tab.
-const siteLinks = (html) => html.replace(/href="https:\/\/setoutravelgroup\.com(\/[^"]*)"[^>]*/g, (_, u) => `href="${p(u)}"`);
+const siteLinks = (html) => html.replace(/href="https:\/\/(?:www\.)?setoutravelgroup\.com(\/[^"]*)"[^>]*/g, (_, u) => `href="${p(u)}"`);
 function bodyHtml(body) {
   return ((body && body.nodes) || []).map((node) => {
     if (node.type === "IMAGE") {
