@@ -26,15 +26,15 @@ function mkCard(title, type, region, stage, extra = {}) {
     urgent: false, urgencyNotes: "", reservationNeeded: false, reserved: false, confirmationInfo: "", from: "", to: "", departureDate: "", departureTime: "",
     arrivalDate: "", arrivalTime: "", checkInDate: "", checkOutDate: "", checkInTime: "", checkOutTime: "", reservationTime: "",
     scheduled: { date: null, slot: null, span: 1 }, selected: stage !== "ideas", finalized: stage === "itinerary",
-    location: { placeName: "", lat: p[0] + off[0], lng: p[1] + off[1], geocodeStatus: "found", precision: "place" }, ...extra };
+    location: { placeName: "", lat: p[0] + off[0], lng: p[1] + off[1], geocodeStatus: "success", precision: "place" }, ...extra };
 }
 const at = (day, slot, span = 1) => ({ scheduled: { date: mkDay(day), slot, span } });
 const MK_CARDS = [
-  mkCard("Philadelphia to Athens", "flight", "Athens", "itinerary", { from: "Philadelphia", to: "Athens", departureDate: mkDay(0), departureTime: "17:30", arrivalDate: mkDay(1), arrivalTime: "10:15", reservationNeeded: true, reserved: true }),
+  mkCard("Philadelphia to Athens", "flight", "Athens", "itinerary", { from: "Philadelphia", to: "Athens",  fromLocation: { lat: 39.872, lng: -75.241, geocodeStatus: "success" }, toLocation: { lat: 37.936, lng: 23.947, geocodeStatus: "success" }, departureDate: mkDay(0), departureTime: "17:30", arrivalDate: mkDay(1), arrivalTime: "10:15", reservationNeeded: true, reserved: true }),
   mkCard("Hotel in Plaka", "lodging", "Athens", "itinerary", { checkInDate: mkDay(1), checkOutDate: mkDay(4), reservationNeeded: true, reserved: true }),
   mkCard("Acropolis at opening", "culture", "Athens", "itinerary", { ...at(2, "morning"), reservationNeeded: true, reserved: true, reservationTime: "08:00" }),
   mkCard("Lunch in Koukaki", "food", "Athens", "itinerary", at(2, "midday")),
-  mkCard("Athens to Edinburgh", "flight", "Edinburgh", "itinerary", { from: "Athens", to: "Edinburgh", departureDate: mkDay(4), departureTime: "09:40", arrivalDate: mkDay(4), arrivalTime: "14:10" }),
+  mkCard("Athens to Edinburgh", "flight", "Edinburgh", "itinerary", { from: "Athens", to: "Edinburgh", fromLocation: { lat: 37.936, lng: 23.947, geocodeStatus: "success" }, toLocation: { lat: 55.950, lng: -3.372, geocodeStatus: "success" }, departureDate: mkDay(4), departureTime: "09:40", arrivalDate: mkDay(4), arrivalTime: "14:10" }),
   mkCard("Edinburgh Old Town hotel", "lodging", "Edinburgh", "itinerary", { checkInDate: mkDay(4), checkOutDate: mkDay(6) }),
   mkCard("Arthur's Seat", "outdoors", "Edinburgh", "itinerary", at(5, "morning")),
   mkCard("National Museum of Scotland", "culture", "Edinburgh", "itinerary", at(5, "afternoon")),
