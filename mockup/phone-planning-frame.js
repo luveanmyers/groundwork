@@ -6,6 +6,8 @@
 */
 const MK = new URLSearchParams(location.search);
 const MK_V = MK.get("v") || "a";
+const MK_ADD = MK.get("add") || "row";       // where + lives: row | list | tab
+const MK_STAGE = MK.get("stage") || "block"; // stage tabs: block | bar
 
 // Nothing is kept: settings live in memory, and saves go nowhere.
 let mkSettings = { planningKeysTipSeen: true };
@@ -73,6 +75,8 @@ function mkBoot() {
 const MK_NEW = MK_V !== "now";
 const mkPhone = () => window.innerWidth <= 640;
 document.documentElement.dataset.v = MK_V;
+document.documentElement.dataset.stage = MK_STAGE;
+document.documentElement.dataset.add = MK_ADD;
 let mkFiltersOpen = false, mkSheetFresh = false;
 
 if (MK_NEW) {
@@ -89,6 +93,28 @@ if (MK_NEW) {
     return `<button type="button" class="head-icon-btn ${n ? "is-active" : ""}" onclick="mkOpenFilters()" aria-label="Filters${n ? ` (${n} on)` : ""}">${boardIconSvg("i-filter")}${n ? `<span class="filter-count">${n}</span>` : ""}</button>`;
   };
   const mkAddButton = () => `<button type="button" class="head-icon-btn is-add" onclick="handleAddIdeaButton()" aria-label="Add idea">${boardIconSvg("i-plus")}</button>`;
+  // Round 2: Today's floating + covered the page, so it moves.
+  const mkAddTodayButton = () => `<button type="button" class="head-icon-btn is-add" onclick="openTodaySheet('add')" aria-label="Add to this day">${boardIconSvg("i-plus")}</button>`;
+  // The + in the tab bar adds whatever the page you're on holds.
+  window.mkTabAdd = () => {
+    const trip = getActiveTrip();
+    if (currentTab === "ideas") return handleAddIdeaButton();
+    if (currentTab === "itinerary") return showTodayView(trip) ? openTodaySheet("add") : openPhoneBlocks(null);
+    const input = document.querySelector("#tab-content form input:not([type=checkbox])");
+    if (input) { input.scrollIntoView({ block: "center" }); input.focus({ preventScroll: true }); }
+  };
+  const today0 = todayViewHtml;
+  todayViewHtml = (trip, cal) => {
+    const box = document.createElement("div");
+    box.innerHTML = today0(trip, cal);
+    if (MK_V !== "a") return box.innerHTML;
+    box.querySelector(".od-fab").remove();
+    if (MK_ADD === "list") {
+      const lines = box.querySelectorAll(".od-line");
+      lines[lines.length - 1].insertAdjacentHTML("afterend", `<button type="button" class="pd-slot mk-addline" onclick="openTodaySheet('add')">+ Add to ${todayDay === localTodayKey() ? "today" : "this day"}</button>`);
+    }
+    return box.innerHTML;
+  };
   const mkFilterSheet = (trip) => {
     if (!mkFiltersOpen) return "";
     const all = getIdeas(trip.id), shown = applyIdeaFilters(all).length;
@@ -122,7 +148,7 @@ if (MK_NEW) {
     return `
       <div class="mk-row" id="mk-row">
         <div class="mk-switch" role="tablist" aria-label="Planning view">${PLANNING_VIEWS.map(([k, label]) => `<button type="button" role="tab" class="${k === view ? "on" : ""}" aria-selected="${k === view}" onclick="mkSwitch('${k}')">${label}</button>`).join("")}</div>
-        <div class="mk-acts">${view === "cal" ? "" : mkAddButton()}${today ? "" : mkFilterButton()}</div>
+        <div class="mk-acts">${MK_ADD === "tab" ? "" : view !== "cal" ? mkAddButton() : today && MK_ADD === "row" ? mkAddTodayButton() : ""}${today ? "" : mkFilterButton()}</div>
       </div>`;
   };
   // Changing view keeps the switch where your thumb is: if the trip
@@ -159,6 +185,7 @@ if (MK_NEW) {
     ideas.classList.toggle("active", isPlanningTab(currentTab));
     ideas.setAttribute("onclick", "openPlanning()");
     cal.remove();
+    if (MK_ADD === "tab") document.querySelectorAll(".tab-bar .tab-btn")[1].insertAdjacentHTML("afterend", `<button type="button" class="mk-tabadd" onclick="mkTabAdd()" aria-label="Add">${boardIconSvg("i-plus")}</button>`);
   };
 
   // Cards the filter hides on the board fade on the calendar instead, so

@@ -26,10 +26,27 @@
   .mk-switch button { flex: 1 1 auto; min-height: 38px; border: 0; background: none; border-radius: 99px; font: inherit; font-size: .86rem; font-weight: 650; color: var(--ink-soft); cursor: pointer; }
   .mk-switch button.on { background: var(--action); color: var(--on-accent); }
   .mk-acts { display: flex; gap: 8px; }
-  /* Stages become plain underlined tabs, so there aren't two pill
-     switches stacked on top of each other. */
-  [data-v="a"] .phone-stage-tabs { background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0 4px; margin: 0 -16px 12px; }
-  [data-v="a"] .phone-stage-thumb { top: auto; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ink); box-shadow: none; }
+  /* Round 2: stage tabs a thumb can hit. "block" is three separate
+     cards, "bar" is one tall segmented bar. Both use squared corners,
+     so they don't read as a second copy of the round switch above. */
+  [data-stage="block"][data-v="a"] .phone-stage-tabs { gap: 8px; padding: 0; margin: 4px 0 14px; background: none; border: 0; }
+  [data-stage="block"][data-v="a"] .phone-stage-thumb { display: none; }
+  [data-stage="block"][data-v="a"] .phone-stage-tabs button { --c: var(--stage-ideas); display: grid; grid-template-columns: auto 1fr; justify-items: start; align-items: center; gap: 2px 7px; min-height: 62px; padding: 9px 10px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--border); font-size: .82rem; color: var(--ink-soft); }
+  [data-stage="block"][data-v="a"] .phone-stage-tabs button:nth-of-type(2) { --c: var(--stage-plan); }
+  [data-stage="block"][data-v="a"] .phone-stage-tabs button:nth-of-type(3) { --c: var(--stage-itinerary); }
+  [data-stage="block"][data-v="a"] .phone-stage-tabs button b { order: -1; font-size: 1.2rem; line-height: 1.1; color: var(--ink-soft); justify-self: end; grid-column: 2; grid-row: 1; }
+  [data-stage="block"][data-v="a"] .phone-stage-tabs button .kanban-column-dot { grid-column: 1; grid-row: 1; width: 10px; height: 10px; }
+  [data-stage="block"][data-v="a"] .phone-stage-tabs button.on { color: var(--ink); border-color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff); }
+  [data-stage="block"][data-v="a"] .phone-stage-tabs button.on b { color: var(--ink); }
+  [data-stage="bar"][data-v="a"] .phone-stage-tabs { margin-top: 4px; background: #E3E6EC; border: 0; border-radius: 16px; }
+  [data-stage="bar"][data-v="a"] .phone-stage-tabs button { min-height: 48px; gap: 5px; font-size: .8rem; padding: 0 2px; }
+  [data-stage="bar"][data-v="a"] .phone-stage-tabs button b { font-size: .76rem; color: var(--ink-soft); }
+
+  /* Round 2: places for + that never sit on top of the page. */
+  .mk-addline { width: 100%; min-height: 50px; margin-top: 10px; }
+  [data-add="tab"] .tab-bar { align-items: center; }
+  .mk-tabadd { flex: none; width: 48px; height: 48px; margin: 4px 6px; border: 0; border-radius: 16px; background: var(--action); color: var(--on-accent); display: grid; place-items: center; cursor: pointer; }
+  .mk-tabadd .ico { width: 22px; height: 22px; stroke-width: 2.4; }
   [data-v="a"] .phone-stage-page { padding-bottom: 90px; }
   [data-v="a"] .mv-map { margin-top: 4px; }
   [data-v="a"] .mv-preview { bottom: 12px; }
