@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Mockup only (LUV-112): the real app with sample data and no sign-in.
+       phone-planning-frame.js swaps in the proposed phone Planning. Open
+       phone-planning-mockup.html to see the versions side by side. -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Phone Planning frame (LUV-112 mockup)</title>
+
+  <!-- Makes the app installable and gives iOS the info it needs for
+       "Add to Home Screen" to behave like a real standalone app. -->
+  
+  <meta name="theme-color" content="#FFFFFF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SetOut" />
+  <link rel="apple-touch-icon" href="../icons/icon-192.png" />
+  <link rel="icon" href="../icons/favicon-32.png" />
+
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="phone-planning-frame.css">
+</head>
+<body>
+  <!-- Everything on screen is generated into this single div by app.js.
+       See app.js's render() function for how that works. -->
+  <div id="app"></div>
+  <!-- The desktop sidebar (LUV-87). Kept outside #app so a screen's
+       redraw doesn't wipe it; render() in app.js fills it. CSS shows it
+       only on wide screens - phones never see it. -->
+  <div id="sidebar-root"></div>
+
+  <!-- Line-icon sprite, referenced via <use href="#i-..."> from app.js.
+       Lives outside #app since app.js replaces #app's innerHTML wholesale
+       on every render() - this block stays untouched across re-renders. -->
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-land" viewBox="0 0 24 24"><path d="M3 17.6 8.5 8.3c.3-.5 1-.5 1.3 0l2.6 4.5 1.7-2.6c.3-.5 1-.5 1.3 0l5.1 7.4"/><circle cx="16.6" cy="6.4" r="1.5"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M2.5 10.4c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"/><path d="M2.5 15.3c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 4.8 0 3.2 1.3 4.8 0"/></symbol>
+    <symbol id="i-culture" viewBox="0 0 24 24"><path d="M7.5 20V6.3H9.3V8H11.1V6.3H12.9V8H14.7V6.3H16.5V20"/><path d="M10.7 20v-2.7a1.3 1.3 0 0 1 2.6 0V20"/><path d="M12 6.3V3.9"/><path d="M12 3.9l2.3.9-2.3.9"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M7.8 3.4h8.4c0 4.2-1.8 6.9-4.2 6.9S7.8 7.6 7.8 3.4Z"/><path d="M12 10.3v7.9"/><path d="M8.2 20.5h7.6"/></symbol>
+    <symbol id="i-explore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M15.3 8.5 13 13l-4.3 2.5L11 11z"/></symbol>
+    <!-- Today, on the trip (LUV-10): directions, copy, the Plan and Today chips. -->
+    <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+    <!-- Building blocks chip on the phone calendar (LUV-79): stacked cards. -->
+    <symbol id="i-blocks" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M6.5 6.5h11M9 3h6"/></symbol>
+    <!-- LUV-73 (2026-12-19): Relaxation group and the Activity card type,
+         picked from mockup/icon-options-mockup.html. -->
+    <symbol id="i-teacup" viewBox="0 0 24 24"><path d="M5 10h11v3.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11.2h1.3a2.1 2.1 0 0 1 0 4.2H16"/><path d="M9 3.8c-.7.8-.7 1.6 0 2.4s.7 1.6 0 2.4M12.5 3.8c-.7.8-.7 1.6 0 2.4s.7 1.6 0 2.4"/></symbol>
+    <symbol id="i-balloon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6c0 3.4 3.3 5.9 5 7h2c1.7-1.1 5-3.6 5-7a6 6 0 0 0-6-6z"/><path d="M12 3c-1.6 2-2.3 4.3-2.3 6.5S10.6 14.4 11 16M12 3c1.6 2 2.3 4.3 2.3 6.5S13.4 14.4 13 16"/><rect x="10.3" y="18" width="3.4" height="3" rx=".6"/><path d="M11 16v2M13 16v2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <!-- Transport (2026-12-19): a train replaces the ferry, which was too
+         specific for the trains and rental cars most trips use. -->
+    <!-- Full-screen map button (LUV-9) -->
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+    <symbol id="i-train" viewBox="0 0 24 24"><rect x="6" y="3.5" width="12" height="13" rx="3"/><path d="M6 10h12"/><circle cx="9.2" cy="13.3" r=".9"/><circle cx="14.8" cy="13.3" r=".9"/><path d="M8.8 16.5 7 20.5M15.2 16.5l1.8 4"/></symbol>
+    <symbol id="i-other" viewBox="0 0 24 24"><path d="M12 3.4v17.2"/><path d="M4 8.2l16 7.6"/><path d="M20 8.2 4 15.8"/></symbol>
+    <!-- Line pencil, on Location bars to show they can be clicked (LUV-52). -->
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <!-- Calendar gap flags (LUV-29): filled, so they read as signs at 14px. -->
+    <symbol id="i-stop" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><rect x="6" y="10.5" width="12" height="3" rx="1" fill="#fff" stroke="none"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10.3 3.2a2 2 0 0 1 3.4 0l8.6 15a2 2 0 0 1-1.7 3H3.4a2 2 0 0 1-1.7-3z"/><rect x="11" y="8.5" width="2" height="6.5" rx="1" fill="#fff" stroke="none"/><circle cx="12" cy="17.6" r="1.2" fill="#fff" stroke="none"/></symbol>
+    <!-- Home (LUV-22 redesign, step 2) -->
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+    <!-- Ideas board (LUV-22 redesign, step 3): category tiles for the
+         three logistics types, plus the board's small UI icons. -->
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14l-6 2 1-3 5-3V5a2 2 0 0 1 4 0v5l5 3 1 3-6-2v4l2 2h-8l2-2z"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="1.8"/></symbol>
+    <symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 15l2 4h14l2-4z"/><path d="M6 15V10h12v5"/><path d="M9 10V7h6v3"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="5" height="15" rx="1.6"/><rect x="9.5" y="4.5" width="5" height="10" rx="1.6"/><rect x="15.5" y="4.5" width="5" height="12.5" rx="1.6"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.6v13l5.5-2.1 6 2.1 5.5-2.1v-13L15 6.6z"/><path d="M9 4.5v13M15 6.6v13"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  </svg>
+
+  <!-- Load order matters: storage.js defines the data functions that
+       app.js calls, so it has to load first. -->
+  <script src="../js/storage.js"></script>
+  <!-- Map lookups (LUV-8). Only storage.js calls it, so it loads right
+       after it. -->
+  <script src="../js/geocode.js"></script>
+  <script src="../js/app.js"></script>
+  <!-- The Ideas map (LUV-9). map.js is the only file that talks to
+       Google Maps; it loads Google's code itself, the first time the
+       Map view opens, so the rest of the app never waits for it. -->
+  <script src="../js/maps-config.js"></script>
+  <script src="../js/map.js"></script>
+  <!-- Sign-in and sync (LUV-40, LUV-41). firebase-config.js picks the
+       Firebase project (dev everywhere except the real site). auth.js is
+       a module because Firebase's SDK is; it imports firebase-init.js
+       (starts Firebase once) and sync.js (keeps trips in step between
+       devices). They load after storage.js and app.js because they call
+       functions defined there. If auth.js can't load at all (first launch
+       with no signal), handleAuthLoadFailed() shows the sign-in screen's
+       offline message instead of a blank page. -->
+  <script src="phone-planning-frame.js"></script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+/*
+  Mockup only (LUV-112). Runs the real app with a sample trip, no sign-in
+  and nothing saved, then replaces a few of its functions with the
+  proposed phone Planning. ?v=now|a|b picks the version and &when=trip
+  puts today inside the trip.
+*/
+const MK = new URLSearchParams(location.search);
+const MK_V = MK.get("v") || "a";
+
+// Nothing is kept: settings live in memory, and saves go nowhere.
+let mkSettings = { planningKeysTipSeen: true };
+loadDeviceSettings = () => mkSettings;
+saveDeviceSettings = (s) => { mkSettings = s; };
+remote = () => {};
+window.setoutGeocode = { locate: async () => null, locateAllPending: () => {}, findCentre: async () => ({ lat: 56.8, lng: -4.8 }) };
+
+/* ---- Sample trip ---- */
+const mkIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const mkStart = MK.get("when") === "trip" ? (() => { const d = new Date(); d.setDate(d.getDate() - 5); return d; })() : new Date(2027, 6, 8);
+const mkDay = (n) => { const d = new Date(mkStart); d.setDate(d.getDate() + n); return mkIso(d); };
+const MK_PLACES = { Athens: [37.972, 23.728], Edinburgh: [55.950, -3.188], Skye: [57.413, -6.196], Glencoe: [56.682, -5.102], Inverness: [57.478, -4.225] };
+let mkN = 0;
+function mkCard(title, type, region, stage, extra = {}) {
+  const p = MK_PLACES[region] || MK_PLACES.Edinburgh, n = ++mkN, off = [(n * 7 % 5 - 2) * 0.012, (n * 3 % 5 - 2) * 0.02];
+  return { id: `c${String(n).padStart(2, "0")}`, title, description: "", link: "", region, activityType: type, category: null, tags: [], style: "none",
+    urgent: false, urgencyNotes: "", reservationNeeded: false, reserved: false, confirmationInfo: "", from: "", to: "", departureDate: "", departureTime: "",
+    arrivalDate: "", arrivalTime: "", checkInDate: "", checkOutDate: "", checkInTime: "", checkOutTime: "", reservationTime: "",
+    scheduled: { date: null, slot: null, span: 1 }, selected: stage !== "ideas", finalized: stage === "itinerary",
+    location: { placeName: "", lat: p[0] + off[0], lng: p[1] + off[1], geocodeStatus: "found", precision: "place" }, ...extra };
+}
+const at = (day, slot, span = 1) => ({ scheduled: { date: mkDay(day), slot, span } });
+const MK_CARDS = [
+  mkCard("Philadelphia to Athens", "flight", "Athens", "itinerary", { from: "Philadelphia", to: "Athens", departureDate: mkDay(0), departureTime: "17:30", arrivalDate: mkDay(1), arrivalTime: "10:15", reservationNeeded: true, reserved: true }),
+  mkCard("Hotel in Plaka", "lodging", "Athens", "itinerary", { checkInDate: mkDay(1), checkOutDate: mkDay(4), reservationNeeded: true, reserved: true }),
+  mkCard("Acropolis at opening", "culture", "Athens", "itinerary", { ...at(2, "morning"), reservationNeeded: true, reserved: true, reservationTime: "08:00" }),
+  mkCard("Lunch in Koukaki", "food", "Athens", "itinerary", at(2, "midday")),
+  mkCard("Athens to Edinburgh", "flight", "Edinburgh", "itinerary", { from: "Athens", to: "Edinburgh", departureDate: mkDay(4), departureTime: "09:40", arrivalDate: mkDay(4), arrivalTime: "14:10" }),
+  mkCard("Edinburgh Old Town hotel", "lodging", "Edinburgh", "itinerary", { checkInDate: mkDay(4), checkOutDate: mkDay(6) }),
+  mkCard("Arthur's Seat", "outdoors", "Edinburgh", "itinerary", at(5, "morning")),
+  mkCard("National Museum of Scotland", "culture", "Edinburgh", "itinerary", at(5, "afternoon")),
+  mkCard("Dinner in Leith", "food", "Edinburgh", "itinerary", { ...at(5, "evening"), reservationNeeded: true, reservationTime: "19:30" }),
+  mkCard("Guesthouse on Skye", "lodging", "Skye", "itinerary", { checkInDate: mkDay(7), checkOutDate: mkDay(10), reservationNeeded: true, reserved: true }),
+  mkCard("Old Man of Storr", "outdoors", "Skye", "itinerary"),
+  mkCard("Boat trip to Loch Coruisk", "outdoors", "Skye", "itinerary", { reservationNeeded: true }),
+  mkCard("Glencoe viewpoints", "exploring", "Glencoe", "plan"),
+  mkCard("Whisky distillery tour", "food", "Skye", "plan", { reservationNeeded: true }),
+  mkCard("Royal Yacht Britannia", "culture", "Edinburgh", "plan"),
+  mkCard("Fairy Pools", "outdoors", "Skye", "plan"),
+  mkCard("Loch Ness by kayak", "outdoors", "Inverness", "ideas"),
+  mkCard("Rooftop bar with a view", "food", "Athens", "ideas"),
+  mkCard("Thermal spa in Vouliagmeni", "wellness", "Athens", "ideas"),
+  mkCard("Culloden Battlefield", "culture", "Inverness", "ideas"),
+  mkCard("Dean Village walk", "exploring", "Edinburgh", "ideas")
+];
+const MK_TRIP = { id: "mk", name: "Athens + Scotland", destination: "Greece and Scotland", startDate: mkDay(0), endDate: mkDay(13), memberEmails: ["luvean@example.com", "dave@example.com"], createdBy: "luvean@example.com", schemaVersion: 1,
+  dayLocations: Object.fromEntries([...Array(14)].map((_, i) => [mkDay(i), i < 4 ? "Athens" : i < 7 ? "Edinburgh" : i < 11 ? "Skye" : "Inverness"])) };
+
+function mkBoot() {
+  setSyncUser({ uid: "mk", email: "luvean@example.com" });
+  applyRemoteTrips([MK_TRIP]);
+  applyRemoteList("mk", "ideas", MK_CARDS);
+  ["packing", "budget", "notes"].forEach((l) => applyRemoteList("mk", l, []));
+  markSyncReady();
+  setActiveTrip("mk");
+  currentScreen = "trip";
+  if (typeof syncStatus !== "undefined") syncStatus = "synced";
+  phoneDay = mkDay(5);
+  if (typeof mkStartView === "function") mkStartView();
+  handleAuthChange({ uid: "mk", email: "luvean@example.com", displayName: "Luvean" });
+}
+
+/* ==== The proposal ==== */
+const MK_NEW = MK_V !== "now";
+const mkPhone = () => window.innerWidth <= 640;
+document.documentElement.dataset.v = MK_V;
+let mkFiltersOpen = false, mkSheetFresh = false;
+
+if (MK_NEW) {
+  // Tablets held upright: the computer's Planning row, with the bottom tabs.
+  isPlanningDesktop = () => window.innerWidth > 640;
+  // Stage is part of the shared filter now, so the map's own chips go.
+  mapStagesFor = () => [];
+
+  /* ---- The shared filter, as a sheet from the bottom ---- */
+  window.mkOpenFilters = () => { mkFiltersOpen = true; mkSheetFresh = true; renderTabContent(getActiveTrip()); };
+  window.mkCloseFilters = () => { mkFiltersOpen = false; renderTabContent(getActiveTrip()); };
+  const mkFilterButton = () => {
+    const n = activeIdeaFilterCount();
+    return `<button type="button" class="head-icon-btn ${n ? "is-active" : ""}" onclick="mkOpenFilters()" aria-label="Filters${n ? ` (${n} on)` : ""}">${boardIconSvg("i-filter")}${n ? `<span class="filter-count">${n}</span>` : ""}</button>`;
+  };
+  const mkAddButton = () => `<button type="button" class="head-icon-btn is-add" onclick="handleAddIdeaButton()" aria-label="Add idea">${boardIconSvg("i-plus")}</button>`;
+  const mkFilterSheet = (trip) => {
+    if (!mkFiltersOpen) return "";
+    const all = getIdeas(trip.id), shown = applyIdeaFilters(all).length;
+    const chip = (on, click, label, dot) => `<button type="button" class="mk-chip${on ? " on" : ""}" aria-pressed="${on}" onclick="${click}">${dot ? `<span class="kanban-column-dot" style="background:${dot}"></span>` : ""}${escapeHtml(label)}</button>`;
+    // Tapping the chip that's on turns it back off, so there's no "All" chip.
+    const one = (key, value, label) => chip(ideaFilters[key] === value, `handleIdeaFilterChange('${key}', '${ideaFilters[key] === value ? "all" : value}')`, label);
+    const types = [...new Set(all.map((i) => i.activityType))];
+    const regions = [...new Set(all.map((i) => i.region).filter(Boolean))].sort();
+    const group = (title, chips) => `<div class="mk-fg"><h4>${title}</h4><div class="mk-chips">${chips}</div></div>`;
+    const html = `
+      <div class="pd-sheet-back${mkSheetFresh ? "" : " mk-still"}" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+      <div class="pd-sheet mk-filters${mkSheetFresh ? "" : " mk-still"}" role="dialog" aria-label="Filters" data-swipe-close="mkCloseFilters">
+        <div class="pd-grab" aria-hidden="true"></div>
+        <h3>Filters</h3>
+        ${group("Stage", KANBAN_COLUMN_ORDER.map((k) => chip(ideaFilters.stages.includes(k), `toggleFilterStage('${k}')`, KANBAN_COLUMN_LABELS[k], KANBAN_COLUMN_DOTS[k])).join(""))}
+        ${group("Region", regions.map((r) => one("region", r, r)).join(""))}
+        ${group("Category", types.map((t) => one("activityType", t, activityTypeLabel(t))).join(""))}
+        ${group("Reservation", [["needs_reservation", "Needs reservation"], ["reserved", "Reserved"], ["not_needed", "Not needed"]].map(([v, l]) => one("reservation", v, l)).join(""))}
+        <div class="mk-ffoot"><button type="button" class="mk-clear" onclick="handleClearIdeaFilters()" ${isAnyIdeaFilterActive() ? "" : "disabled"}>Clear all</button>
+        <button type="button" class="mk-done" onclick="slideClosed(this.closest('.pd-sheet'))">Show ${shown} ${shown === 1 ? "card" : "cards"}</button></div>
+      </div>`;
+    mkSheetFresh = false;
+    return html;
+  };
+
+  /* ---- Version A: one row with the view switch ---- */
+  const mkRow = (trip) => {
+    if (MK_V !== "a" || !mkPhone()) return "";
+    const view = planningView();
+    const today = view === "cal" && showTodayView(trip);
+    return `
+      <div class="mk-row" id="mk-row">
+        <div class="mk-switch" role="tablist" aria-label="Planning view">${PLANNING_VIEWS.map(([k, label]) => `<button type="button" role="tab" class="${k === view ? "on" : ""}" aria-selected="${k === view}" onclick="mkSwitch('${k}')">${label}</button>`).join("")}</div>
+        <div class="mk-acts">${view === "cal" ? "" : mkAddButton()}${today ? "" : mkFilterButton()}</div>
+      </div>`;
+  };
+  // Changing view keeps the switch where your thumb is: if the trip
+  // header had scrolled away, it stays away.
+  window.mkSwitch = (view) => {
+    const h = document.querySelector(".app-header").offsetHeight;
+    const y = window.scrollY;
+    setPlanningView(view);
+    window.scrollTo(0, Math.min(y, h));
+  };
+
+  const ideasTab0 = ideasTabHtml;
+  ideasTabHtml = (trip) => (mkPhone() ? mkRow(trip) + ideasTab0(trip) + mkFilterSheet(trip) : ideasTab0(trip));
+  const itinTab0 = itineraryTabHtml;
+  itineraryTabHtml = (trip) => (mkPhone() ? mkRow(trip) + itinTab0(trip) + mkFilterSheet(trip) : itinTab0(trip));
+  if (MK_V === "a") { const pill0 = ideasViewPillHtml; ideasViewPillHtml = () => (mkPhone() ? "" : pill0()); }
+
+  // Version B keeps Filters and + in the header, on the Calendar too.
+  renderIdeasHeadActs = (trip) => {
+    const slot = document.getElementById("ideas-head-acts");
+    if (!slot) return;
+    const on = MK_V === "b" && mkPhone() && isPlanningTab(currentTab) && !(currentTab === "itinerary" && showTodayView(trip));
+    slot.innerHTML = on ? mkFilterButton() + (currentTab === "ideas" ? mkAddButton() : "") : "";
+    const row = document.querySelector(".app-header .header-meta-row");
+    if (row) slot.style.top = `${row.offsetTop + row.offsetHeight / 2 - 20}px`;
+  };
+
+  const tripScreen0 = renderTripScreen;
+  renderTripScreen = (trip) => {
+    tripScreen0(trip);
+    if (MK_V !== "a") return;
+    const [ideas, cal] = document.querySelectorAll(".tab-bar .tab-btn");
+    ideas.textContent = "Planning";
+    ideas.classList.toggle("active", isPlanningTab(currentTab));
+    ideas.setAttribute("onclick", "openPlanning()");
+    cal.remove();
+  };
+
+  // Cards the filter hides on the board fade on the calendar instead, so
+  // the day keeps its shape. An empty stage says the filter did it.
+  const tabContent0 = renderTabContent;
+  renderTabContent = (trip) => {
+    tabContent0(trip);
+    if (!mkPhone() || !isAnyIdeaFilterActive()) return;
+    const ok = new Set(applyIdeaFilters(getIdeas(trip.id)).map((i) => i.id));
+    document.querySelectorAll("#tab-content .pd-view [onclick*=openCalendarCard]").forEach((el) => {
+      const id = /'([^']+)'\)$/.exec(el.getAttribute("onclick"));
+      if (id && !ok.has(id[1])) el.classList.add("mk-dim");
+    });
+    document.querySelectorAll(".phone-stage-empty").forEach((el) => { el.textContent = "No cards match the filters."; });
+  };
+
+  /* ---- Building blocks: every stage, grouped by region, like the computer ---- */
+  const unplaced = (trip) => applyIdeaFilters(getIdeas(trip.id).filter((i) => !(i.scheduled && i.scheduled.date)));
+  const day0 = phoneDayHtml;
+  phoneDayHtml = (trip, cal) => day0(trip, { ...cal, itineraryIdeas: [...cal.itineraryIdeas, ...getIdeas(trip.id).filter((i) => columnKeyForIdea(i) !== "itinerary")] });
+  phoneBlocksSheetHtml = (trip, day, cal) => {
+    const slot = phoneSheet.slot;
+    const label = slot === "allday" ? "All day" : (CALENDAR_SLOTS.find((s) => s.key === slot) || {}).label;
+    const when = `${parseLocalDate(day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${label}`;
+    const cards = unplaced(trip).filter((i) => !slot || !AUTO_SCHEDULE_TYPES.includes(i.activityType));
+    const here = cal.dayLocations[day];
+    const route = [...new Set(Object.keys(cal.dayLocations).sort().map((d) => cal.dayLocations[d]))];
+    const regions = [...new Set([here, ...route, ...cards.map((c) => c.region)])].filter((r) => cards.some((c) => c.region === r));
+    const row = (i) => `
+      <div class="pd-row"><button type="button" class="pd-card" onclick="handlePhoneSheetCard('${i.id}')">${categoryTileHtml(i.activityType)}
+        <span class="pd-text"><span class="t">${escapeHtml(i.title)}</span><span class="s"><span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[columnKeyForIdea(i)]}"></span> ${KANBAN_COLUMN_LABELS[columnKeyForIdea(i)]}</span></span></button>
+        ${slot ? "" : `<button type="button" class="pd-details" onclick="handlePhoneDetails(event, '${i.id}')">Details</button>`}</div>`;
+    return `
+      <div class="pd-sheet-back" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+      <div class="pd-sheet" role="dialog" aria-label="Building blocks" data-swipe-close="closePhoneBlocks">
+        <div class="pd-grab" aria-hidden="true"></div>
+        <h3>${slot ? `Add to ${escapeHtml(when)}` : "Building blocks"}</h3>
+        <p class="pd-hint">${slot ? "Tap a card to put it here." : "Tap a card, then tap where it goes."} A card from Ideas or Considering moves to Decided.</p>
+        ${regions.map((r) => `<div class="pd-group">${escapeHtml(r)}${r === here ? " · where you are this day" : ""}</div>${cards.filter((c) => c.region === r).map(row).join("")}`).join("") || `<p class="pd-hint">${isAnyIdeaFilterActive() ? "No cards match the filters." : "Every card has a day."}</p>`}
+      </div>`;
+  };
+  // Placing a card from Ideas or Considering moves it to Decided; Undo
+  // puts it back in its old stage as well as off the day.
+  let mkMoved = null;
+  const toast0 = showToast;
+  showToast = (msg, action) => {
+    if (mkMoved && action) {
+      const m = mkMoved;
+      return toast0(`${msg.replace(/\.$/, "")}, and moved to Decided.`, { label: action.label, run: () => { updateIdea("mk", m.id, m.stage); action.run(); } });
+    }
+    toast0(msg, action);
+  };
+  const place0 = phonePlace;
+  phonePlace = (trip, idea, slot) => {
+    const from = columnKeyForIdea(idea);
+    if (from !== "itinerary") {
+      mkMoved = { id: idea.id, stage: { selected: from !== "ideas", finalized: false } };
+      updateIdea(trip.id, idea.id, { selected: true, finalized: true });
+      idea = getIdeas(trip.id).find((i) => i.id === idea.id);
+    }
+    place0(trip, idea, slot);
+    const after = getIdeas(trip.id).find((i) => i.id === idea.id);
+    if (mkMoved && !(after.scheduled && after.scheduled.date)) { updateIdea(trip.id, idea.id, mkMoved.stage); renderTabContent(trip); }
+    mkMoved = null;
+  };
+}
+
+// During the trip, open straight on the calendar's Today view.
+function mkStartView() {
+  currentTab = MK.get("when") === "trip" ? "itinerary" : "ideas";
+  ideasView = "board";
+  if (currentTab === "itinerary") mkSettings.planningViews = { mk: "cal" };
+}
+
+mkBoot();

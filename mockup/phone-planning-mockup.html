@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Planning mockup (LUV-112)</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+body { min-height: 100vh; background: #ECEBEF; padding: 20px 24px 40px; }
+.bar { display: flex; gap: 20px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 22px; }
+.set { display: flex; padding: 3px; background: #fff; border-radius: 99px; }
+.set button { border: 0; background: none; font: 600 14px/1 var(--font-body); color: var(--ink-soft); padding: 11px 16px; border-radius: 99px; cursor: pointer; }
+.set button.on { background: var(--ink); color: #fff; }
+.set button:focus-visible { outline: 3px solid var(--accent-vivid); }
+#frames { display: flex; gap: 36px; justify-content: center; flex-wrap: wrap; }
+figure { margin: 0; } figcaption { margin: 0 4px 12px; max-width: 390px; min-height: 62px; }
+figcaption b { display: block; font-size: 17px; } figcaption span { font-size: 14px; line-height: 1.4; color: var(--ink-soft); }
+iframe { display: block; border: 0; background: #fff; border-radius: 36px; box-shadow: 0 0 0 9px #17141C, 0 24px 50px -18px rgba(20,16,30,.5); margin: 9px; width: 390px; height: 780px; }
+iframe.tab { width: 768px; height: 960px; border-radius: 22px; }
+</style></head><body>
+<div class="bar"><div class="set" id="scr"><button data-k="phone">Phone</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div>
+<div class="set" id="when"><button data-k="plan">Before the trip</button><button data-k="trip">During the trip</button></div></div>
+<div id="frames"></div>
+<script>
+let scr = "phone", when = "plan";
+const F = {
+  phone: [["a", "", "A. One Planning tab", "Board, Map and Calendar share one switch that stays pinned as you scroll."], ["b", "", "B. Separate tabs", "Ideas and Calendar stay as they are, with the shared filter added to both."]],
+  tablet: [["a", "tab", "Tablet, held upright", "The computer's Planning row, with the phone's bottom tabs."]],
+  now: [["now", "", "The app today", "For comparison."]]
+};
+function draw() {
+  document.querySelectorAll("#scr button").forEach(b => b.classList.toggle("on", b.dataset.k === scr));
+  document.querySelectorAll("#when button").forEach(b => b.classList.toggle("on", b.dataset.k === when));
+  document.getElementById("frames").innerHTML = F[scr].map(([v, c, t, s]) => `<figure><figcaption><b>${t}</b><span>${s}</span></figcaption><iframe class="${c}" title="${t}" src="phone-planning-frame.html?v=${v}&when=${when}"></iframe></figure>`).join("");
+}
+document.getElementById("scr").onclick = e => { if (e.target.dataset.k) { scr = e.target.dataset.k; draw(); } };
+document.getElementById("when").onclick = e => { if (e.target.dataset.k) { when = e.target.dataset.k; draw(); } };
+draw();
+</script></body></html>

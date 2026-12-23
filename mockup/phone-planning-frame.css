@@ -1,0 +1,38 @@
+/* Mockup only (LUV-112): styles the proposal would add to css/style.css. */
+@media (max-width: 640px) {
+  /* Both new versions */
+  :root:not([data-v="now"]) .mv-chips { display: none; }
+  :root:not([data-v="now"]) .mv-fit { top: 12px; }
+  .mk-dim { opacity: .35; }
+  .mk-still { animation: none !important; }
+  .mk-filters { max-height: 88vh; padding-bottom: 0; }
+  .mk-fg { margin-top: 14px; }
+  .mk-fg h4 { margin: 0 0 8px; font-size: .8rem; font-weight: 650; color: var(--ink-soft); }
+  .mk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mk-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; }
+  .mk-chip.on { background: var(--action); border-color: var(--action); color: var(--on-accent); }
+  .mk-ffoot { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; background: var(--surface); margin: 18px -16px 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+  .mk-clear { border: 0; background: none; font: inherit; font-weight: 650; color: var(--ink); padding: 12px 10px; cursor: pointer; }
+  .mk-clear:disabled { color: var(--ink-faint); cursor: default; }
+  .mk-done { flex: 1; border: 0; border-radius: 99px; min-height: 48px; background: var(--action); color: var(--on-accent); font: inherit; font-weight: 650; cursor: pointer; }
+
+  :root:not([data-v="now"]) .app-toast { bottom: calc(64px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100vw - 32px); }
+  [data-v="b"] body:has(.view-pill) .app-toast { bottom: calc(122px + env(safe-area-inset-bottom)); }
+
+  /* Version A: the switch row is what stays pinned; the header scrolls away. */
+  [data-v="a"] .app-header { position: static; }
+  .mk-row { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 56px; margin: -8px -16px 0; padding: 0 16px; background: var(--bg); }
+  .mk-switch { display: flex; width: 250px; padding: 3px; border-radius: 99px; background: var(--surface-2); }
+  .mk-switch button { flex: 1 1 auto; min-height: 38px; border: 0; background: none; border-radius: 99px; font: inherit; font-size: .86rem; font-weight: 650; color: var(--ink-soft); cursor: pointer; }
+  .mk-switch button.on { background: var(--action); color: var(--on-accent); }
+  .mk-acts { display: flex; gap: 8px; }
+  /* Stages become plain underlined tabs, so there aren't two pill
+     switches stacked on top of each other. */
+  [data-v="a"] .phone-stage-tabs { background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0 4px; margin: 0 -16px 12px; }
+  [data-v="a"] .phone-stage-thumb { top: auto; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ink); box-shadow: none; }
+  [data-v="a"] .phone-stage-page { padding-bottom: 90px; }
+  [data-v="a"] .mv-map { margin-top: 4px; }
+  [data-v="a"] .mv-preview { bottom: 12px; }
+  [data-v="a"] .pd-stripbar, [data-v="a"] body:has(.pd-view) .pd-stripbar { top: calc(56px + env(safe-area-inset-top, 0px)); margin-top: 0; }
+  [data-v="a"] body:has(.pd-view) .pd-placing { top: calc(122px + env(safe-area-inset-top, 0px)); }
+}
