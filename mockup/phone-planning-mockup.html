@@ -13,15 +13,18 @@ body { min-height: 100vh; background: #ECEBEF; padding: 20px 24px 40px; }
 figure { margin: 0; } figcaption { margin: 0 4px 12px; max-width: 390px; min-height: 62px; }
 figcaption b { display: block; font-size: 17px; } figcaption span { font-size: 14px; line-height: 1.4; color: var(--ink-soft); }
 iframe { display: block; border: 0; background: #fff; border-radius: 36px; box-shadow: 0 0 0 9px #17141C, 0 24px 50px -18px rgba(20,16,30,.5); margin: 9px; width: 390px; height: 780px; }
+iframe.desk { width: 1280px; height: 800px; border-radius: 14px; }
+.fit { overflow: hidden; }
 iframe.tab { width: 768px; height: 960px; border-radius: 22px; }
 </style></head><body>
-<div class="bar"><div class="set" id="scr"><button data-k="phone">Phone</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div>
+<div class="bar"><div class="set" id="scr"><button data-k="desk">Computer</button><button data-k="phone">Phone</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div>
 <div class="set" id="sync"><button data-k="synced">Synced</button><button data-k="offline">Offline</button></div></div>
 <div id="frames"></div>
 <script>
-let scr = "phone", sync = "synced";
+let scr = "desk", sync = "synced";
 const F = {
-  phone: [["v=a", "", "Try it here", "Pick a stage, then switch between Board, Map and Calendar. Your choice carries over."], ["v=a&view=cal&blocks=1", "", "Calendar: Building blocks", "The same stage choice decides which cards you're offered."], ["v=a&when=trip", "", "Calendar, during the trip", "Today shows your plan, so it has no stage button."]],
+  desk: [["v=a&view=cal", "desk", "Computer", "One stage button for all three views. Point at a card on the calendar to see its remove button."]],
+  phone: [["v=a", "", "Try it here", "Pick a stage, then switch between Board, Map and Calendar. Your choice carries over."], ["v=a&view=cal", "", "Calendar", "Each card has an ✕ to take it off the day. + Add opens Building blocks."], ["v=a&when=trip", "", "Calendar, during the trip", "Today shows your plan, so it has no stage button."]],
   tablet: [["v=a", "tab", "Tablet, held upright", "The stage button sits in the top row for all three views."]],
   now: [["v=now", "", "Board", "The app today."], ["v=now&view=map", "", "Map", "The app today."]]
 };
@@ -31,5 +34,15 @@ function draw() {
 }
 document.getElementById("scr").onclick = e => { if (e.target.dataset.k) { scr = e.target.dataset.k; draw(); } };
 document.getElementById("sync").onclick = e => { if (e.target.dataset.k) { sync = e.target.dataset.k; draw(); } };
+// Shrinks the computer version to fit the window without changing its layout.
+function fit() {
+  const f = document.querySelector("iframe.desk");
+  if (!f) return;
+  const k = Math.min(1, (window.innerWidth - 60) / 1300);
+  f.style.transformOrigin = "0 0"; f.style.transform = `scale(${k})`;
+  f.parentElement.style.cssText = `width:${1300 * k}px;height:${822 * k + 80}px`;
+}
+const draw0 = draw; draw = () => { draw0(); fit(); };
+window.addEventListener("resize", fit);
 draw();
 </script></body></html>

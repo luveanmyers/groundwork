@@ -118,12 +118,12 @@ if (MK_NEW) {
     try { return fn(); } finally { isPlanningDesktop = keep; }
   };
   const count0 = activeIdeaFilterCount;
-  activeIdeaFilterCount = () => (mkNarrow() ? mkNoStage(count0) : count0());
+  activeIdeaFilterCount = () => mkNoStage(count0);
   isAnyIdeaFilterActive = () => activeIdeaFilterCount() > 0 || ideaFilters.stages.length > 0;
   const apply0 = applyIdeaFilters;
   applyIdeaFilters = (ideas) => {
     const placed = currentTab === "itinerary" && ideas.length === 1 && ideas[0].scheduled && ideas[0].scheduled.date;
-    return mkNarrow() && placed ? mkNoStage(() => apply0(ideas)) : apply0(ideas);
+    return placed ? mkNoStage(() => apply0(ideas)) : apply0(ideas);
   };
   const mkClear = () => { ideaFilters = { ...defaultIdeaFilters(), stages: ideaFilters.stages }; renderTabContent(getActiveTrip()); };
   handleClearIdeaFilters = mkClear;
@@ -179,7 +179,7 @@ if (MK_NEW) {
   // On a tablet it sits in the row, in the same place for all three views.
   const toolbar0 = planningToolbarHtml;
   planningToolbarHtml = (trip) => {
-    const add = planningView() !== "map" ? "" : `<div class="add-wrap">
+    const add = planningView() !== "map" || !mkNarrow() ? "" : `<div class="add-wrap">
         <button type="button" class="pill-btn" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-expanded="${isMapQuickAddOpen}">${boardIconSvg("i-plus")}Add idea</button>
         ${isMapQuickAddOpen ? `<div class="add-popover" role="dialog" aria-label="Add an idea">${quickAddFormHtml("qa-map-input")}<p class="muted small">Press Enter to add it to Ideas. The pin drops once the map finds the place.</p></div>` : ""}
       </div>`;
@@ -356,6 +356,36 @@ if (MK_NEW) {
     });
     document.querySelectorAll(".phone-stage-empty").forEach((el) => { el.textContent = "No cards match the filters."; });
   };
+
+  /* ---- Round 7: take a card off the calendar from the card itself ----
+     Stays, flights and timed transport follow their booked dates, so
+     they have no x: their dates move them. */
+  window.mkUnplace = (event, id) => {
+    if (event) event.stopPropagation();
+    const trip = getActiveTrip(), idea = getIdeas(trip.id).find((i) => i.id === id), was = { ...idea.scheduled };
+    const day = parseLocalDate(was.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    unscheduleIdea(trip.id, id);
+    if (openIdeaId === id) closeIdeaPanel();
+    renderTabContent(trip);
+    showToast(`Removed from ${day}. It's back in Building blocks.`, { label: "Undo", run: () => { scheduleIdea(trip.id, id, was); renderTabContent(getActiveTrip()); } });
+  };
+  const mkCanRemove = (idea) => idea.scheduled && idea.scheduled.date && idea.activityType !== "lodging" && !isLockedOnCalendar(idea);
+  const placedCard0 = calendarPlacedCardHtml;
+  calendarPlacedCardHtml = (idea, trip, span, last, first, interactive) => {
+    const html = placedCard0(idea, trip, span, last, first, interactive);
+    if (!mkCanRemove(idea) || last === false || interactive === false) return html;
+    return html.replace(/<\/div>\s*$/, `<button type="button" class="mk-x" aria-label="Remove ${escapeHtml(idea.title)} from the calendar" title="Remove from calendar" onpointerdown="event.stopPropagation()" onclick="mkUnplace(event, '${idea.id}')">${boardIconSvg("i-x")}</button></div>`);
+  };
+  const phoneCard0 = phoneCardHtml;
+  phoneCardHtml = (idea, sub, cls, placing, slot) => {
+    const html = phoneCard0(idea, sub, cls, placing, slot);
+    if (placing || !mkCanRemove(idea)) return html;
+    return `<div class="mk-cardwrap">${html}<button type="button" class="mk-px" aria-label="Remove ${escapeHtml(idea.title)} from this day" onclick="mkUnplace(event, '${idea.id}')">${boardIconSvg("i-x")}</button></div>`;
+  };
+  const place1 = calendarPanelPlacementHtml;
+  calendarPanelPlacementHtml = (trip, idea) => place1(trip, idea)
+    .replace("Back to Building blocks", "Remove from calendar")
+    .replace("handleCalendarPanelUnplace()", `mkUnplace(event, '${idea.id}')`);
 
   /* ---- Building blocks: every stage, grouped by region, like the computer ---- */
   const unplaced = (trip) => applyIdeaFilters(getIdeas(trip.id).filter((i) => !(i.scheduled && i.scheduled.date)));

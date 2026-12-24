@@ -1,3 +1,15 @@
+/* The shared stage button and its list, on every screen size. */
+.mk-stagebtn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 16px; border-radius: 99px; border: 1.5px solid var(--ink); background: var(--surface); font: inherit; font-size: 1rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.mk-stagebtn b { font-weight: 600; font-size: .9rem; color: var(--ink-soft); }
+.mk-stagebtn .ico { width: 18px; height: 18px; stroke-width: 2.4; transform: rotate(90deg); transition: transform .2s; }
+.mk-stagebtn[aria-expanded="true"] .ico { transform: rotate(-90deg); }
+.mk-stagemenu { position: absolute; left: 16px; top: 50px; width: 250px; padding: 6px; border-radius: 18px; background: var(--surface); box-shadow: 0 20px 44px -14px rgba(12, 14, 20, .4), 0 0 0 1px var(--border); }
+.mk-stagemenu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 13px; background: none; font: inherit; font-size: .98rem; font-weight: 650; color: var(--ink); text-align: left; cursor: pointer; }
+.mk-stagemenu button[aria-selected="true"] { background: var(--surface-2); }
+.mk-stagemenu b { margin-left: auto; font-weight: 600; color: var(--ink-soft); }
+.mk-stagemenu .ico, .mk-stagemenu i { width: 18px; height: 18px; stroke-width: 2.4; }
+.mk-stagebar { position: relative; }
+
 /* Mockup only (LUV-112): styles the proposal would add to css/style.css. */
 @media (max-width: 1023px) {
   /* Both new versions */
@@ -63,10 +75,6 @@
   @keyframes mk-nudge { 0%, 100% { translate: 0; } 45%, 55% { translate: -84px; } }
 
   .mk-stagebar { height: 52px; margin: 0 -16px 8px; padding: 0 16px; background: var(--bg); }
-  .mk-stagebtn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 16px; border-radius: 99px; border: 1.5px solid var(--ink); background: var(--surface); font: inherit; font-size: 1rem; font-weight: 700; color: var(--ink); cursor: pointer; }
-  .mk-stagebtn b { font-weight: 600; font-size: .9rem; color: var(--ink-soft); }
-  .mk-stagebtn .ico { width: 18px; height: 18px; stroke-width: 2.4; transform: rotate(90deg); transition: transform .2s; }
-  .mk-stagebtn[aria-expanded="true"] .ico { transform: rotate(-90deg); }
   /* On the map the stage button floats, and the map fills the width. */
   .mk-stagebar.in-map { position: relative; top: 0; height: 0; margin-bottom: 0; }
   .mk-stagebar.in-map .mk-stagebtn { position: relative; top: 12px; border-color: transparent; box-shadow: 0 8px 20px -8px rgba(12, 14, 20, .45), 0 0 0 1px var(--border); }
@@ -98,11 +106,6 @@
   .mk-tripsheet > button svg { width: 22px; height: 22px; flex: none; }
   .mk-tripsheet > button small { display: block; font-size: .8rem; font-weight: 500; color: var(--ink-soft); margin-top: 1px; }
   [data-v="a"] .mk-row { margin-top: -12px; }
-  .mk-stagemenu { position: absolute; left: 16px; top: 50px; width: 250px; padding: 6px; border-radius: 18px; background: var(--surface); box-shadow: 0 20px 44px -14px rgba(12, 14, 20, .4), 0 0 0 1px var(--border); }
-  .mk-stagemenu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 13px; background: none; font: inherit; font-size: .98rem; font-weight: 650; color: var(--ink); text-align: left; cursor: pointer; }
-  .mk-stagemenu button[aria-selected="true"] { background: var(--surface-2); }
-  .mk-stagemenu b { margin-left: auto; font-weight: 600; color: var(--ink-soft); }
-  .mk-stagemenu .ico, .mk-stagemenu i { width: 18px; height: 18px; stroke-width: 2.4; }
   [data-stage="menu"][data-v="a"] .phone-stage-tabs { display: none; }
 
   /* The first-time prompt. It sits in the page and pushes the cards
@@ -155,9 +158,22 @@
   .mk-stagebar.in-sheet .mk-stagemenu { left: 0; }
   .mk-blocks { min-height: 62vh; }
 }
-@media (min-width: 641px) and (max-width: 1023px) {
+@media (min-width: 641px) {
   .mk-stagebar.in-row { position: relative; top: 0; height: auto; margin: 0; padding: 0; background: none; z-index: 6; transform: none !important; }
   .mk-stagebar.in-row .mk-stagebtn { height: 40px; font-size: .88rem; border: 1px solid var(--border); }
   .mk-stagebar.in-row .mk-stagemenu { left: 0; top: 46px; }
   [data-v="a"] .planning-row { position: relative; z-index: 5; flex-wrap: nowrap; }
 }
+
+/* Round 7: remove from the calendar. On a computer the x shows on hover
+   (or keyboard focus); on a phone it's always there, with a full-size
+   tap area. */
+.cal-placed-card { position: relative; }
+.mk-x { position: absolute; top: 3px; right: 3px; z-index: 2; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: var(--ink); color: #fff; opacity: 0; cursor: pointer; transition: opacity .12s; }
+.mk-x .ico { width: 13px; height: 13px; stroke-width: 2.6; }
+.cal-placed-card:hover .mk-x, .cal-placed-card:focus-within .mk-x, .mk-x:focus-visible { opacity: 1; }
+@media (hover: none) { .cal-placed-card .mk-x { display: none; } }
+.mk-cardwrap { position: relative; }
+.mk-cardwrap .pd-card { width: 100%; padding-right: 52px; }
+.mk-px { position: absolute; top: 50%; right: 4px; width: 44px; height: 44px; transform: translateY(-50%); display: grid; place-items: center; border: 0; background: none; color: var(--ink-soft); cursor: pointer; }
+.mk-px .ico { width: 17px; height: 17px; stroke-width: 2.2; }
