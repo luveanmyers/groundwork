@@ -67,6 +67,7 @@
   .mk-stagebtn b { font-weight: 600; font-size: .9rem; color: var(--ink-soft); }
   .mk-stagebtn .ico { width: 18px; height: 18px; stroke-width: 2.4; transform: rotate(90deg); transition: transform .2s; }
   .mk-stagebtn[aria-expanded="true"] .ico { transform: rotate(-90deg); }
+  .mk-stagebar.on-map { margin-bottom: 0; }
   .mk-stagemenu { position: absolute; left: 16px; top: 50px; width: 250px; padding: 6px; border-radius: 18px; background: var(--surface); box-shadow: 0 20px 44px -14px rgba(12, 14, 20, .4), 0 0 0 1px var(--border); }
   .mk-stagemenu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 13px; background: none; font: inherit; font-size: .98rem; font-weight: 650; color: var(--ink); text-align: left; cursor: pointer; }
   .mk-stagemenu button[aria-selected="true"] { background: var(--surface-2); }
