@@ -171,7 +171,7 @@ body {
   position: sticky;
   top: 0;
   /* Solid, not see-through: a blurred glass header would trap the
-     dropdown menu and panels inside it (a CSS quirk), so it uses the
+     panels inside it (a CSS quirk), so it uses the
      wash's solid color instead. */
   background: var(--bg);
   z-index: 5;
@@ -200,10 +200,6 @@ body {
   /* Placeholder look for now - real type treatment is a design-
      language-pass decision, not made here. This only proves position. */
 }
-.app-header .icon-btn {
-  flex: none;
-}
-
 /* SetOut logo - see app.js's brandLockupSvg(). The lockup is "Set" +
    mark + "Out", matching the marketing site (LUV-84, 2026-12-16). It's an inline
    drawing, so it's sized by height and keeps its own colors. Home and
@@ -778,35 +774,11 @@ button.primary:active {
   margin-bottom: 0;
 }
 
-.view-toggle {
-  display: inline-flex;
-  background: var(--surface-2);
-  border-radius: 999px;
-  padding: 3px;
-  gap: 2px;
-}
-
-.view-toggle button {
-  border: none;
-  background: none;
-  color: var(--ink-soft);
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 7px 16px;
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.view-toggle button.active {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 4px rgba(120, 50, 90, .16);
-}
-
 /* ---- Planning: Board, Map and Calendar in one place (LUV-100) ----
-   Computer only (1024px and up). Reviewed in mockup/planning-mockup.html.
-   One row: Add idea (Board only), Filters and its chips on the left, the
-   Board / Map / Calendar switch at the right end. */
+   Tablets and computers (641px and up). Reviewed in
+   mockup/planning-mockup.html and mockup/phone-planning-mockup.html.
+   One row: Add idea, the stage button, Filters and its chips on the left,
+   the Board / Map / Calendar switch at the right end. */
 .planning-row { justify-content: flex-start; gap: 8px; margin-bottom: 16px; }
 .planning-row .pill-btn { margin-bottom: 0; height: 32px; box-sizing: border-box; }
 .planning-row .filter-wrap { margin-right: 0; }
@@ -837,58 +809,43 @@ button.primary:active {
 .filter-chip button:hover { background: var(--tint-soft); color: var(--ink); }
 .filter-chip button .ico { width: 11px; height: 11px; }
 .filter-clear { border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 700; color: var(--ink-soft); cursor: pointer; padding: 6px; }
-.filter-stages { display: flex; flex-wrap: wrap; gap: 6px; }
-.filter-stages button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .8rem; font-weight: 650; padding: 6px 10px; border-radius: var(--radius-pill);
-  border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-soft); cursor: pointer; }
-.filter-stages button .kanban-column-dot { width: 8px; height: 8px; }
-.filter-stages button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
 /* Building blocks grouped by region (LUV-95); the regions of the week
    you're looking at are darker. */
 .bb-region { font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); margin: 16px 2px 0; }
 .bb-region.is-here { color: var(--ink); }
 /* A placed card the filter would hide fades instead, so the day never
    looks free. */
-.cal-placed-card.is-filtered-out { opacity: .28; }
+.is-filtered-out { opacity: .32; }
 /* The card panel starts under the switch row on Planning (placePlanningPanel). */
 body.planning-desk .idea-panel { top: var(--panel-top, 12px); }
 
-/* ---- Floating "Show map" / "Show board" pill (LUV-90) ----
-   Desktop only for now: phones keep the segmented toggle above until
-   the phone layout is designed (LUV-15). Reviewed as option D in
-   mockup/ideas-view-toggle-mockup.html. */
-.view-pill { display: none; }
-
-@media (min-width: 1024px) {
-  .ideas-toolbar-row .view-toggle { display: none; }
-
-  .view-pill {
-    display: inline-flex; align-items: center; gap: 8px;
-    position: fixed; bottom: 26px; z-index: 30;
-    /* Centered in the space to the right of the sidebar, not the whole
-       window, so it lines up under the board and map. --sb-w is 0 when
-       there's no sidebar. */
-    left: calc(var(--sb-w, 0px) + (100vw - var(--sb-w, 0px)) / 2);
-    transform: translateX(-50%);
-    border: 0; font: inherit; font-size: .95rem; font-weight: 650; padding: 13px 22px; border-radius: var(--radius-pill);
-    background: var(--ink); color: #fff; cursor: pointer;
-    box-shadow: 0 16px 30px -10px rgba(26, 20, 32, .55);
-    transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), opacity .15s;
-  }
-  .view-pill .ico { width: 19px; height: 19px; }
-  .view-pill:hover { transform: translateX(-50%) scale(1.05); }
-  .view-pill:focus-visible { outline: 3px solid var(--accent-vivid); outline-offset: 3px; }
-
-  /* Out of the way while dragging a card, so it never blocks a drop,
-     and in full-screen map, which has its own exit button. */
-  body.is-dragging-card .view-pill { opacity: 0; pointer-events: none; }
-  body.mv-full .view-pill { display: none; }
-
-  /* Things that used the same bottom-center spot move up above it. */
-  body:has(.view-pill) .app-toast { bottom: 92px; left: calc(var(--sb-w, 0px) + (100vw - var(--sb-w, 0px)) / 2); }
-  .mv-empty { bottom: 84px; }
-  /* Room under the last cards so the pill never sits on top of them. */
-  .kanban-board { padding-bottom: 80px; }
-}
+/* ---- The stage button (LUV-112) ----
+   "All stages", or the ones you've picked, with a list to pick from. The
+   same on every screen size; only where it sits changes (.in-row,
+   .in-board, .in-map, .in-sheet: see stageButtonHtml in app.js). */
+.stage-bar { position: relative; }
+.stage-btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 16px; border-radius: var(--radius-pill); border: 1.5px solid var(--ink);
+  background: var(--surface); font: inherit; font-size: 1rem; font-weight: 700; color: var(--ink); white-space: nowrap; cursor: pointer; }
+.stage-btn b { font-weight: 600; font-size: .9rem; color: var(--ink-soft); }
+.stage-btn .ico { width: 18px; height: 18px; stroke-width: 2.4; transform: rotate(90deg); transition: transform .2s; }
+.stage-btn[aria-expanded="true"] .ico { transform: rotate(-90deg); }
+.stage-btn:focus-visible, .stage-menu button:focus-visible { outline: 3px solid var(--accent-vivid); outline-offset: 2px; }
+.stage-menu { position: absolute; left: 0; top: calc(100% + 6px); width: 250px; padding: 6px; border-radius: 18px; background: var(--surface);
+  box-shadow: 0 20px 44px -14px rgba(12, 14, 20, .4), 0 0 0 1px var(--border); }
+.stage-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 13px; background: none;
+  font: inherit; font-size: .98rem; font-weight: 650; color: var(--ink); text-align: left; cursor: pointer; }
+.stage-menu button:hover, .stage-menu button[aria-selected="true"] { background: var(--surface-2); }
+.stage-menu b { margin-left: auto; font-weight: 600; color: var(--ink-soft); }
+.stage-menu .ico, .stage-menu i { width: 18px; height: 18px; stroke-width: 2.4; }
+/* In the row it matches the pills beside it, and its list opens over the
+   board, the map and the calendar's sticky week tabs. */
+.planning-row { position: relative; z-index: 7; }
+/* While Filters or Add idea is open, the row has to sit above the
+   invisible layer that closes them when you click elsewhere (20). */
+.planning-row:has(.filter-popover, .add-popover) { z-index: 21; }
+.stage-bar.in-row .stage-btn { height: 34px; box-sizing: border-box; padding: 0 12px 0 14px; border: 1px solid var(--border); font-size: .88rem; font-weight: 650; box-shadow: var(--shadow-card); }
+.stage-bar.in-row .stage-btn b { font-size: .8rem; }
+.stage-bar.in-row .stage-btn .ico { width: 15px; height: 15px; }
 
 /* ============================================================================
    Ideas board (LUV-22 redesign, step 3)
@@ -1149,22 +1106,13 @@ body.is-dragging-card, body.is-dragging-card * { cursor: grabbing !important; }
 .mv-map { position: relative; border-radius: 24px; overflow: hidden; box-shadow: var(--shadow-card); border: 1px solid var(--border); background: #EEF1F4; }
 .mv-gslot, .mv-gmap { position: absolute; inset: 0; }
 /* When the map can't load, its controls have nothing to act on. */
-.mv-map:has(.mv-message) :is(.mv-chips, .mv-fit, .mv-expand, .mv-empty, .mv-preview) { display: none; }
+.mv-map:has(.mv-message) :is(.mv-fit, .mv-expand, .mv-empty, .mv-preview) { display: none; }
 .mv-message { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; font-size: .9rem; font-weight: 600; color: var(--ink-soft); }
 .mv-empty { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: calc(100% - 40px); padding: 10px 16px; border-radius: 14px;
   background: rgba(255,255,255,.95); box-shadow: var(--shadow-card); font-size: .84rem; font-weight: 600; color: var(--ink-soft); text-align: center; }
 .mv-credit { position: absolute; left: 8px; bottom: 6px; font-size: .64rem; color: #6b6878; background: rgba(255,255,255,.75); padding: 1px 6px; border-radius: 6px; }
 .mv-credit a { color: inherit; }
 
-/* Stage switch: All on its own, or any mix of the three stages. */
-.mv-chips { position: absolute; top: 14px; left: 14px; z-index: 2; display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: var(--shadow-card); }
-.mv-chips button { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 650; color: var(--ink-faint);
-  padding: 7px 11px; border-radius: 10px; cursor: pointer; }
-.mv-chips button .dot { width: 9px; height: 9px; border-radius: 50%; opacity: .35; }
-.mv-chips button .n { font-size: .7rem; color: var(--ink-faint); }
-.mv-chips button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(60,20,70,.15); }
-.mv-chips button.on .dot { opacity: 1; }
-.mv-chips button.on .n { color: var(--ink-soft); }
 .mv-fit { position: absolute; top: 14px; right: 62px; z-index: 2; border: 0; background: #fff; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: .8rem; font-weight: 650; box-shadow: var(--shadow-card); cursor: pointer; }
 
 /* Full screen: the map grows over the sidebar, header and list. The
@@ -1178,7 +1126,7 @@ body.mv-full::before { content: ""; position: fixed; inset: 0; z-index: 35; back
 body.mv-full .mv-fit { right: 184px; }
 @keyframes mv-grow { from { transform: scale(.96); opacity: .6; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { body.mv-full .mv-map { animation: none; } }
-/* Desktop only for now; the phone map comes in LUV-15. */
+/* Phones and tablets: the map already fills the screen. */
 @media (max-width: 1023px) { .mv-expand { display: none; } .mv-fit { right: 14px; } }
 
 /* A card's pin: its group tile with a little point under it. */
@@ -1224,16 +1172,7 @@ body.mv-full .mv-fit { right: 184px; }
 /* On a phone it's a sheet at the bottom of the map, where the pin
    preview card goes. */
 @media (max-width: 640px) {
-  .gcluster-list, .gcluster-list.is-below { left: 12px; right: 12px; top: auto; bottom: 96px; width: auto; transform: none; max-height: 50%; border-radius: 20px; padding: 8px; }
-}
-
-/* Phones get their own map layout in LUV-15; until then the list sits
-   above a shorter map so nothing is cut off. */
-@media (max-width: 760px) {
-  .mv { grid-template-columns: 1fr; grid-template-rows: auto 60vh; height: auto; min-height: 0; }
-  .mv-list { overflow: visible; order: 2; }
-  .mv-chips { flex-wrap: wrap; right: 14px; }
-  .mv-fit { top: auto; bottom: 30px; right: 14px; }
+  .gcluster-list, .gcluster-list.is-below { left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; transform: none; max-height: 50%; border-radius: 20px; padding: 8px; }
 }
 
 /* --------------------------- Tab bar ---------------------------- */
@@ -1457,7 +1396,7 @@ body.mv-full .mv-fit { right: 184px; }
 }
 
 /* ============================================================================
-   Past trips (Luvean, 2026-12-13): its own screen, reached from the menu.
+   Past trips (Luvean, 2026-12-13): its own screen, reached from Home.
    The "Postcards" layout from mockup/past-trips-mockup.html: a summary
    of every trip taken, then one sky card per trip, most recent first.
    ============================================================================ */
@@ -1496,81 +1435,6 @@ body.mv-full .mv-fit { right: 184px; }
    My Trips screen in the redesign). */
 .edit-danger { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
 .edit-delete { font: inherit; font-size: 0.88rem; font-weight: 700; color: var(--danger); background: var(--danger-soft); border: 0; border-radius: var(--radius-pill); padding: 8px 14px; cursor: pointer; }
-
-/* --------------------------- Hamburger menu -------------------------- */
-/* The single navigation trigger shown on every screen except Home
-   (whose bento tiles already are the navigation). Opens a dropdown
-   that jumps straight to any section - see product-decisions.md. */
-
-.icon-btn {
-  position: relative;
-}
-.menu-dropdown {
-  position: absolute;
-  top: 38px;
-  right: 0;
-  background: var(--surface);
-  border: 1px solid var(--surface-2);
-  border-radius: 12px;
-  padding: 6px;
-  min-width: 190px;
-  box-shadow: 0 8px 24px rgba(49, 47, 59, 0.18);
-  z-index: 10;
-  text-align: left;
-}
-.menu-dropdown .menu-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  cursor: pointer;
-  color: var(--ink);
-}
-.menu-dropdown .menu-item:hover {
-  background: var(--surface-2);
-}
-.menu-dropdown .menu-item.muted {
-  cursor: default;
-  color: var(--ink-faint);
-}
-/* "Soon" / "None yet" at the end of a greyed-out menu item */
-.menu-soon {
-  margin-left: auto;
-  padding-left: 12px;
-  font-size: 0.66rem;
-  font-weight: 750;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-  white-space: nowrap;
-}
-.menu-dropdown .menu-item.muted:hover {
-  background: none;
-}
-.menu-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9;
-}
-
-/* Account section at the bottom of the menu (LUV-40): who's signed in
-   on this device, and Sign out. */
-.menu-divider {
-  height: 1px;
-  background: var(--surface-2);
-  margin: 4px 6px;
-}
-.menu-dropdown .menu-item.menu-account {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  line-height: 1.3;
-}
-.menu-dropdown .menu-item.menu-account small {
-  font-size: 0.78rem;
-}
 
 /* ------------------------- Sharing a trip (LUV-42) ------------------------ */
 /* The Share button under a trip's name and the panel it opens - see
@@ -2981,7 +2845,7 @@ button.cal-gap-flag {
    under the header. Same look as the on-trip view's strip (round 2), so
    planning and travelling feel like one app. A red dot marks a night
    with nowhere to sleep yet, like the laptop's week tabs. */
-.pd-stripbar { position: sticky; top: var(--header-h, 0px); z-index: 4; background: var(--bg); margin: -8px -16px 0; padding: 8px 16px 10px; display: flex; gap: 8px; }
+.pd-stripbar { position: sticky; top: var(--header-h, 0px); z-index: 4; background: var(--bg); margin: 0 -16px; padding: 8px 16px 10px; display: flex; gap: 8px; }
 /* The strip fades out on the right, so days visibly slide under the
    Blocks chip rather than stopping at a hard edge. */
 .pd-strip { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
@@ -3128,10 +2992,6 @@ button.cal-gap-flag {
 .od-peek .s { font-size: 0.74rem; color: var(--ink-soft); }
 .od-peek .ico.go { margin-left: auto; width: 16px; height: 16px; color: var(--ink-faint); }
 
-/* "+": add to the day while travelling. */
-.od-fab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 20; width: 56px; height: 56px; border-radius: 50%; border: 0; color: #fff; background: var(--action); box-shadow: 0 14px 28px -10px rgba(26,20,32,.5); display: grid; place-items: center; cursor: pointer; }
-.od-fab .ico { width: 24px; height: 24px; stroke-width: 2.4; }
-
 /* Item sheet. */
 .od-sheet-head { display: flex; gap: 12px; align-items: center; }
 .od-sheet-head .cat-tile { width: 40px; height: 40px; border-radius: 12px; }
@@ -3163,7 +3023,7 @@ button.cal-gap-flag {
 @keyframes od-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
 .pd-sheet-back { animation: od-fade-in .3s ease-out; touch-action: none; }
 @keyframes od-fade-in { from { opacity: 0; } }
-.pd-sheet.no-enter, .pd-sheet-back.no-enter { animation: none; }
+.pd-sheet:is(.no-enter, .is-still), .pd-sheet-back:is(.no-enter, .is-still) { animation: none; }
 .pd-sheet.is-dragging { animation: none; transition: none; }
 .pd-sheet.is-settling { animation: none; transition: transform .38s cubic-bezier(.32,.72,0,1); }
 .pd-sheet-back.is-settling { animation: none; transition: opacity .38s cubic-bezier(.32,.72,0,1); }
@@ -3204,18 +3064,6 @@ button.cal-gap-flag {
   .idea-panel-head::before { content: ""; position: absolute; z-index: 2; top: calc(6px + env(safe-area-inset-top)); left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(255, 255, 255, .45); }
 }
 
-/* On the phone calendar, the trip header scrolls away (LUV-80): the
-   name, dates and Edit/Share aren't needed while you work through a
-   day, and pinning them cost about a quarter of the screen. The day
-   strip and Blocks chip become the only thing pinned, at the very top.
-   The installed app draws under the status bar, so "the top" starts
-   below the notch. Scoped with :has() so every other tab, and the
-   laptop calendar, keep the pinned header. */
-@media (max-width: 640px) {
-  body:has(.pd-view) .app-header { position: static; }
-  body:has(.pd-view) .pd-stripbar { top: env(safe-area-inset-top, 0px); }
-  body:has(.pd-view) .pd-placing { top: calc(env(safe-area-inset-top, 0px) + 66px); }
-}
 .pd-divider { flex: none; width: 1px; margin: 6px 0; background: var(--border); }
 .pd-blocks-chip { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 60px; padding: 6px 0; border-radius: 15px; border: 0; background: linear-gradient(160deg, #EEE3FF 0%, #FBE1EE 100%); font: inherit; font-size: 0.62rem; line-height: 1.1; font-weight: 750; color: #5A3596; cursor: pointer; }
 .pd-blocks-chip .ico { width: 18px; height: 18px; }
@@ -3264,9 +3112,8 @@ button.cal-gap-flag {
 /* ============================================================================
    Desktop sidebar (LUV-87)
    ============================================================================ */
-/* On screens 1024px and wider, a left sidebar replaces the bottom tab bar
-   and the hamburger menu. Below that width it's hidden and nothing else
-   changes, so phones keep the bottom bar and the menu. Confirmed in
+/* On screens 1024px and wider, a left sidebar replaces the bottom tab
+   bar. Below that width it's hidden. Confirmed in
    mockup/desktop-trip-nav-mockup.html. The body gets .has-sidebar only
    when someone is signed in and isn't on Home (see renderSidebar() in
    app.js). */
@@ -3288,7 +3135,6 @@ button.cal-gap-flag {
   /* Make room, and retire the phone-style navigation */
   body.has-sidebar #app { padding-left: var(--sb-w); }
   body.has-sidebar .tab-bar,
-  body.has-sidebar .app-header .menu-btn,
   body.has-sidebar .app-header .header-left > .brand-lockup { display: none; }
 
   .sb {
@@ -3423,73 +3269,122 @@ button.cal-gap-flag {
 .add-sheet .qa-grid { position: static; width: auto; margin-top: 8px; box-shadow: none; }
 .add-sheet .qa-grid-exp { grid-template-columns: repeat(2, 1fr); }
 
-/* ---- Phone Ideas board (LUV-15) ----
-   One stage at a time, paged like iPhone home screens (see app.js's
-   phoneStagesHtml). Reviewed in mockup/phone-ideas-board-mockup.html.
-   Everything here is phone-only; wider screens hide it. It sits at the
-   end of the file so it wins over the board and map rules above. */
-.ideas-head-acts, .mv-fit-ico, .mv-preview, .gmaps-btn { display: none; }
+/* ============================================================================
+   Planning on phones and tablets (LUV-15, LUV-112)
+   ============================================================================
+   Reviewed in mockup/phone-planning-mockup.html. It sits at the end of the
+   file so it wins over the board and map rules above. */
+.mv-fit-ico, .mv-preview, .gmaps-btn { display: none; }
+.head-icon-btn { position: relative; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+.head-icon-btn.is-active { border-color: var(--accent-vivid); color: var(--accent); }
+.head-icon-btn.is-add { border: 0; background: var(--action); color: var(--on-accent); box-shadow: var(--action-shadow); }
+.head-icon-btn .filter-count { position: absolute; top: -6px; right: -6px; }
 
-@media (max-width: 640px) {
-  /* Filters and + sit at the right of the header, level with the
-     Edit / Share row (app.js lines them up with it). */
-  .ideas-head-acts { display: flex; gap: 8px; position: absolute; right: 16px; }
-  /* Keep room for them, so a longer sync status wraps rather than
-     running underneath. Only the part they overlap: the header's left
-     column already stops short of the menu button's column. */
-  .header-meta-row:has(.ideas-head-acts:not(:empty)) { padding-right: 44px; }
-  .ideas-head-acts .filter-wrap { margin-right: 0; }
-  .ideas-head-acts .filter-popover { left: auto; right: 0; }
-  .head-icon-btn { position: relative; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; cursor: pointer;
-    border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
-  .head-icon-btn.is-active { border-color: var(--accent-vivid); color: var(--accent); }
-  .head-icon-btn.is-add { border: 0; background: var(--action); color: var(--on-accent); box-shadow: var(--action-shadow); }
-  .head-icon-btn .filter-count { position: absolute; top: -6px; right: -6px; }
+/* ---- Removing a card from the calendar ----
+   On a computer the x shows when you point at the card or reach it with
+   the keyboard. Touch tablets have no hover, so there it's in the card's
+   panel. On a phone it's always there, with a full-size tap area. */
+.placed-x { position: absolute; top: 3px; right: 3px; z-index: 2; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px;
+  background: var(--ink); color: #fff; opacity: 0; cursor: pointer; transition: opacity .12s; }
+.placed-x .ico { width: 13px; height: 13px; stroke-width: 2.6; }
+.cal-placed-card:hover .placed-x, .cal-placed-card:focus-visible .placed-x, .placed-x:focus-visible { opacity: 1; }
+body.is-dragging-card .placed-x, .is-stretching .placed-x { opacity: 0; }
+@media (hover: none) { .placed-x { display: none; } }
+.pd-card-wrap { position: relative; display: flex; }
+.pd-card-wrap:has(> .span) { flex: 1; }
+.pd-card-wrap.has-x > .pd-card { padding-right: 52px; }
+.pd-x { position: absolute; top: 50%; right: 4px; width: 44px; height: 44px; transform: translateY(-50%); display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--ink-soft); cursor: pointer; }
+.pd-x .ico { width: 17px; height: 17px; stroke-width: 2.2; }
 
-  /* Stage tabs: the white highlight (thumb) is drawn from the same
-     position as the cards, so it slides with your finger. */
-  .phone-stage-tabs { position: relative; display: flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 16px;
-    background: rgba(255, 255, 255, .6); border: 1px solid var(--border); }
-  .phone-stage-tabs button { position: relative; z-index: 1; flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 650; color: var(--ink-soft); padding: 9px 4px; border-radius: 12px; cursor: pointer;
-    transition: color .2s; white-space: nowrap; }
-  .phone-stage-tabs button.on { color: var(--ink); }
-  .phone-stage-tabs button b { font-size: .72rem; color: var(--ink-faint); }
-  .phone-stage-tabs .kanban-column-dot { width: 8px; height: 8px; }
-  .phone-stage-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 16px) / 3); border-radius: 12px;
-    background: var(--surface); box-shadow: var(--shadow-card); will-change: transform; }
+@media (max-width: 1023px) {
+  /* The one-line header. It scrolls away with the page. */
+  .app-header.is-compact { position: static; align-items: center; gap: 2px; min-height: 56px; box-sizing: border-box; padding: calc(6px + env(safe-area-inset-top, 0px)) 16px 6px 4px; }
+  .hd-back { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .hd-back .ico { width: 24px; height: 24px; stroke-width: 2.3; transform: rotate(180deg); }
+  .app-header .hd-title { flex: 1; min-width: 0; font-size: 1.12rem; letter-spacing: -.02em; }
+  .hd-title button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
+  .hd-title button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hd-title .ico { flex: none; width: 17px; height: 17px; stroke-width: 2.6; transform: rotate(90deg); }
+  .hd-sync { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: var(--need-soft); color: var(--need); font: inherit; font-size: .8rem; font-weight: 650; cursor: pointer; }
+  .hd-sync[hidden] { display: none; }
+  .hd-sync svg { width: 15px; height: 15px; }
 
-  /* The viewport runs edge to edge (cancelling the screen's 16px side
-     padding) so the next stage slides in from the edge of the phone. */
-  .phone-stage-viewport { overflow: hidden; touch-action: pan-y; margin: 0 -16px; transition: height .25s ease; }
-  .phone-stage-track { display: flex; width: 300%; align-items: flex-start; will-change: transform; }
-  .phone-stage-page { width: calc(100% / 3); box-sizing: border-box; padding: 0 16px 120px; display: grid; gap: 10px; align-content: start; }
-  .phone-stage-empty { text-align: center; color: var(--ink-soft); font-size: .88rem; padding: 40px 20px; margin: 0; }
+  /* The sheet behind the trip's name. */
+  .trip-sheet > button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 4px; border: 0; border-top: 1px solid var(--border); background: none; font: inherit; font-weight: 650; color: var(--ink); text-align: left; cursor: pointer; }
+  .trip-sheet > button svg { flex: none; width: 22px; height: 22px; }
+  .trip-sheet > button small { display: block; margin-top: 1px; font-size: .8rem; font-weight: 500; color: var(--ink-soft); }
 
-  /* The view pill, just above the tab bar. */
-  .ideas-toolbar-row .view-toggle { display: none; }
-  .view-pill {
-    display: inline-flex; align-items: center; gap: 8px; position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
-    bottom: calc(60px + env(safe-area-inset-bottom));
-    border: 0; font: inherit; font-size: .95rem; font-weight: 650; padding: 12px 20px; border-radius: var(--radius-pill);
-    background: var(--ink); color: #fff; cursor: pointer; box-shadow: 0 16px 30px -10px rgba(26, 20, 32, .55);
-  }
-  .view-pill .ico { width: 18px; height: 18px; }
-  body:has(.view-pill) .app-toast { bottom: calc(122px + env(safe-area-inset-bottom)); }
+  /* Messages sit just above the tab bar. */
+  .app-toast { bottom: calc(64px + env(safe-area-inset-bottom)); width: max-content; border-radius: 22px; }
 
-  /* Map: fills the screen (height set in sizePhoneMap); no list under it. */
+  /* Map: edge to edge, down to the tab bar (height set in
+     sizeCompactMap), with no list beside it. */
+  .screen:has(.mv-map) { padding-bottom: 0; }
   .mv { display: block; height: auto; min-height: 0; }
   .mv-list { display: none; }
-  .mv-map { border-radius: 20px; }
-  .mv-chips { top: 10px; left: 10px; right: 10px; flex-wrap: nowrap; overflow-x: auto; }
-  .mv-fit { top: 64px; right: 10px; bottom: auto; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+  .mv-map { margin: 0 -16px; border-radius: 0; border-width: 0; box-shadow: none; }
+}
+
+@media (max-width: 640px) {
+  /* The row with the view switch: pinned while the header scrolls away.
+     The strip behind it covers the status bar in the installed app, so
+     cards don't show through above it. */
+  .phone-row { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 56px; box-sizing: border-box; margin: 0 -16px; padding: 0 16px; background: var(--bg); }
+  .screen:has(.phone-row) { padding-top: 0; }
+  body:has(.phone-row)::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); z-index: 4; background: var(--bg); }
+  .phone-switch { display: flex; width: 250px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-2); }
+  .phone-switch button { flex: 1 1 auto; min-height: 38px; padding: 0 6px; border: 0; background: none; border-radius: var(--radius-pill); font: inherit; font-size: .86rem; font-weight: 650; color: var(--ink-soft); cursor: pointer; }
+  .phone-switch button.on { background: var(--action); color: var(--on-accent); }
+  .phone-row-acts { display: flex; gap: 8px; }
+
+  /* The stage button's three homes on a phone. On the board it's pinned
+     under the row, and tucks away while you scroll down. */
+  .stage-bar.in-board { position: sticky; top: calc(56px + env(safe-area-inset-top, 0px)); z-index: 4; height: 52px; margin: 0 -16px; padding: 0 16px; background: var(--bg); transition: transform .22s ease; }
+  .stage-bar.in-board .stage-menu { left: 16px; top: 50px; }
+  .is-stage-tucked .stage-bar.in-board { transform: translateY(-110%); }
+  .stage-bar.in-map { position: absolute; top: 12px; left: 16px; z-index: 3; }
+  .stage-bar.in-map .stage-btn { border-color: transparent; box-shadow: 0 8px 20px -8px rgba(12, 14, 20, .45), 0 0 0 1px var(--border); }
+  .stage-bar.in-sheet { z-index: 2; }
+
+  /* The board: one list, each stage's heading pinned while you're in it. */
+  .phone-board { display: grid; gap: 18px; padding-bottom: 30px; }
+  .phone-board section { display: grid; gap: 10px; }
+  .phone-stage-head { position: sticky; top: calc(108px + env(safe-area-inset-top, 0px)); z-index: 3; display: flex; align-items: center; gap: 8px; margin: 0 -16px; padding: 7px 16px; background: var(--bg); font-size: .95rem; transition: top .22s ease; }
+  .is-stage-tucked .phone-stage-head { top: calc(56px + env(safe-area-inset-top, 0px)); }
+  .phone-stage-head b { font-size: .85rem; font-weight: 600; color: var(--ink-soft); }
+  .phone-stage-empty { margin: 0; padding: 12px 0; font-size: .87rem; color: var(--ink-soft); }
+
+  /* Filters. */
+  .filter-sheet { max-height: 88vh; padding-bottom: 0; }
+  .filter-group { margin-top: 14px; }
+  .filter-group h4 { margin: 0 0 8px; font-size: .8rem; font-weight: 650; color: var(--ink-soft); }
+  .filter-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filter-picks button { min-height: 40px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; }
+  .filter-picks button.on { background: var(--action); border-color: var(--action); color: var(--on-accent); }
+  .filter-sheet-foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; margin: 18px -16px 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+  .filter-sheet-clear { border: 0; background: none; font: inherit; font-weight: 650; color: var(--ink); padding: 12px 10px; cursor: pointer; }
+  .filter-sheet-clear:disabled { color: var(--ink-faint); cursor: default; }
+  .filter-sheet-done { flex: 1; min-height: 48px; border: 0; border-radius: var(--radius-pill); background: var(--action); color: var(--on-accent); font: inherit; font-weight: 650; cursor: pointer; }
+
+  /* Building blocks: tall enough that its stage list never gets cut off. */
+  .blocks-sheet { min-height: 62vh; box-sizing: border-box; }
+  .blocks-sheet .pd-text .kanban-column-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; }
+
+  /* Map controls, and the card that shows when you tap a pin. */
+  .mv-fit { top: 14px; right: 14px; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
   .mv-fit-text { display: none; }
   .mv-fit-ico { display: block; }
-  .mv-preview { display: block; position: absolute; left: 12px; right: 12px; bottom: 96px; z-index: 3; animation: sheet-up .35s cubic-bezier(.34, 1.56, .64, 1); }
+  .mv-preview { display: block; position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; animation: sheet-up .35s cubic-bezier(.34, 1.56, .64, 1); }
   .mv-preview[hidden] { display: none; }
-  .mv-empty { bottom: 100px; }
 
   /* Open in Google Maps, in the card panel. */
   .gmaps-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; margin: 0 0 14px; border-radius: 14px;
     border: 1px solid var(--border); background: #fff; font-size: .9rem; font-weight: 700; color: var(--accent); text-decoration: none; }
+}
+
+/* Upright tablets. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .screen:has(.planning-row) { padding-top: 10px; }
+  .planning-row:has(+ .mv), .planning-row:has(~ .mv) { margin-bottom: 12px; }
 }

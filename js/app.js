@@ -114,10 +114,6 @@ function isCalendarPopoverOpen() {
 // treatment as everything else in this block.
 let ideasView = "board";
 
-// Phone Ideas board (LUV-15): which stage is on screen. A phone shows one
-// stage at a time instead of three columns. Not remembered: every time a
-// trip opens it starts on Ideas.
-let phoneIdeasStage = "ideas";
 // The card's stage when its panel opened, so closing the panel can tell
 // whether it moved (and say so with an Undo).
 let panelOpenedColumn = null;
@@ -125,8 +121,7 @@ let panelOpenedColumn = null;
 // Map view (LUV-9). Which cards are inside the map's current view
 // (null until the map reports, meaning "show everything"), which card
 // the mouse is over, and the trip the map last drew - switching trips
-// re-fits the map. Which stages show is remembered per device instead:
-// see mapStagesFor() below.
+// re-fits the map.
 let mapInViewIds = null;
 let mapHoverId = null;
 let mapDrawnTripId = null;
@@ -137,7 +132,7 @@ let isMapFullScreen = false;
 
 // Which top-level screen is showing: "home" (the trip gallery, which
 // replaced the separate My Trips list in the LUV-22 redesign),
-// "pastTrips" (trips that are over, reached from the menu), "newTrip"
+// "pastTrips" (trips that are over, reached from Home), "newTrip"
 // (the create-trip form), or "trip"
 // (inside an active trip - itinerary/packing/etc. tabs). In-memory
 // only, like everything else in this block - always starts back at
@@ -146,9 +141,9 @@ let isMapFullScreen = false;
 // on Home is what lets you jump straight back in.
 let currentScreen = "home";
 
-// Whether the hamburger dropdown (shown on every screen except Home)
-// is currently open. In-memory only.
-let isMenuOpen = false;
+// The sheet behind the trip's name on phones and tablets (LUV-112): Edit,
+// Share, and sync. In-memory only.
+let isTripSheetOpen = false;
 
 // ---- Sign-in state (LUV-40) ----
 // Who's signed in on this device, as reported by auth.js. In memory
@@ -249,7 +244,6 @@ function handleAuthChange(user) {
     // A fresh sign-in always starts from Home, not wherever the last
     // person left off.
     currentScreen = "home";
-    isMenuOpen = false;
     isAccountOpen = false;
   }
   render();
@@ -285,14 +279,13 @@ async function handleSignIn() {
 // is lost - signing back in brings everything back.
 // Changes still waiting to sync can't be sent once signed out (the
 // server only accepts them from the person who made them), so in that
-// case it asks first. Used by the menu, the account panel, and Home's
+// case it asks first. Used by the sidebar, the account panel, and Home's
 // "Switch account" - switching is signing out, because the sign-in
 // screen always asks which Google account to use.
 async function handleSignOut() {
   if (unsyncedChanges && !confirm("Some changes on this device haven't synced yet. If you sign out now, they'll be lost.\n\nSign out anyway?")) {
     return;
   }
-  isMenuOpen = false;
   isAccountOpen = false;
   isSidebarMenuOpen = false;
   if (window.setoutAuth) await window.setoutAuth.signOut();
@@ -367,6 +360,8 @@ function handleSyncStatus(status, unsent) {
   syncStatus = status;
   document.querySelectorAll("[data-sync-status]").forEach((el) => { el.outerHTML = syncStatusHtml(); });
   document.querySelectorAll("[data-sync-card]").forEach((el) => { el.outerHTML = syncCardHtml(); });
+  document.querySelectorAll("[data-sync-pill]").forEach((el) => { el.outerHTML = syncPillHtml(); });
+  document.querySelectorAll("[data-sync-row]").forEach((el) => { el.innerHTML = tripSheetSyncHtml(); });
 }
 
 // Redraws to show the other device's change - but never while you're
@@ -410,12 +405,12 @@ window.addEventListener("offline", () => { if (authState === "signedOut") render
 
 /* ------------------------- Navigation helpers ------------------------- */
 // Every screen change goes through one of these three, so there's a
-// single place that closes the hamburger menu and re-renders - no
+// single place that closes any open sheet or panel and re-renders - no
 // screen-switching code path can forget to do either.
 
 function goHome() {
   currentScreen = "home";
-  isMenuOpen = false;
+  isTripSheetOpen = false;
   isShareOpen = false;
   isEditTripOpen = false;
   isAccountOpen = false;
@@ -424,15 +419,10 @@ function goHome() {
 
 function goToScreen(screen) {
   currentScreen = screen;
-  isMenuOpen = false;
+  isTripSheetOpen = false;
   isShareOpen = false;
   isEditTripOpen = false;
   isAccountOpen = false;
-  render();
-}
-
-function toggleMenu() {
-  isMenuOpen = !isMenuOpen;
   render();
 }
 
@@ -442,29 +432,8 @@ function toggleMenu() {
 // `cls` lets a caller add "tile-icon" for the bigger bento sizing; the
 // dropdown uses the default (no class) size below.
 
-function hamburgerIconSvg(cls) {
-  return `<svg class="${cls || ""}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>`;
-}
 function homeIconSvg(cls) {
   return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>`;
-}
-function tripsIconSvg(cls) {
-  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="7" y1="14" x2="12" y2="14"/></svg>`;
-}
-function plusIconSvg(cls) {
-  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
-}
-function dashboardIconSvg(cls) {
-  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="19" x2="4" y2="10"/><line x1="12" y1="19" x2="12" y2="4"/><line x1="20" y1="19" x2="20" y2="14"/></svg>`;
-}
-function pastTripsIconSvg(cls) {
-  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`;
-}
-function sparkIconSvg(cls) {
-  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>`;
-}
-function tipsIconSvg(cls) {
-  return `<svg class="${cls || ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2z"/><path d="M20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 0 2-2z"/></svg>`;
 }
 
 /* SetOut logo (LUV-84, decided 2026-12-16): "Set" + mark + "Out",
@@ -513,7 +482,8 @@ function activityTypeIconHtml(value) {
 }
 
 /* Shared sub-page header: the lockup (tap = go Home) stacked with this
-   screen's own title on the left, hamburger menu alone on the right.
+   screen's own title. (A hamburger menu sat on the right until LUV-112:
+   everything in it was already on Home or in the account panel.)
    Every header except Home's is built through this - see
    product-decisions.md for why Home is the one exception.
    Under the title: the sync status (LUV-43), after any extra buttons
@@ -528,59 +498,18 @@ function subpageHeaderHtml(titleHtml, extraHtml = "") {
         <button class="sync-btn" type="button" onclick="openAccountPanel()" aria-label="Sync status and account">${syncStatusHtml()}</button>
       </div>
     </div>
-    ${menuButtonHtml()}
-  `;
-}
-
-/* ----------------------------- Hamburger menu --------------------------- */
-// Shown in the header of every screen except Home (whose bento tiles
-// already ARE the navigation - a menu there would just duplicate
-// them). Opens a dropdown that jumps straight to any section in one
-// tap, rather than forcing a detour back through Home first. Since the
-// redesign (Luvean, 2026-12-13) it also lists the three planned features
-// that live on Home (the expert chat, travel stats, tips and articles),
-// greyed out with "Soon" until each is built, and Past trips, which
-// opens its own screen (always on; it explains itself when empty).
-// The old Dashboard and Settings items are gone: Home's stats replaced
-// the Dashboard, and account settings live behind the account button.
-
-function menuButtonHtml() {
-  const dropdown = isMenuOpen
-    ? `
-      <div class="menu-dropdown">
-        <div class="menu-item" onclick="event.stopPropagation(); goHome()">${tripsIconSvg()} All trips</div>
-        <div class="menu-item" onclick="event.stopPropagation(); goToScreen('pastTrips')">${pastTripsIconSvg()} Past trips</div>
-        <div class="menu-item" onclick="event.stopPropagation(); goToScreen('newTrip')">${plusIconSvg()} Start a New Trip</div>
-        <div class="menu-divider"></div>
-        <div class="menu-item muted" title="Coming soon" onclick="event.stopPropagation()">${sparkIconSvg()} Ask an expert <span class="menu-soon">Soon</span></div>
-        <div class="menu-item muted" title="Coming soon" onclick="event.stopPropagation()">${dashboardIconSvg()} Travel stats <span class="menu-soon">Soon</span></div>
-        <div class="menu-item muted" title="Coming soon" onclick="event.stopPropagation()">${tipsIconSvg()} Tips &amp; articles <span class="menu-soon">Soon</span></div>
-        ${signedInEmail ? `
-          <div class="menu-divider"></div>
-          <div class="menu-item muted menu-account">Signed in as<small>${escapeHtml(signedInEmail)}</small></div>
-          <div class="menu-item" onclick="event.stopPropagation(); handleSignOut()">Sign out</div>
-        ` : ""}
-      </div>`
-    : "";
-  return `
-    <button class="icon-btn menu-btn" onclick="event.stopPropagation(); toggleMenu()" aria-label="Menu">
-      ${hamburgerIconSvg()}
-      ${dropdown}
-    </button>
-    ${isMenuOpen ? `<div class="menu-overlay" onclick="toggleMenu()"></div>` : ""}
   `;
 }
 
 /* -------------------------- Desktop sidebar (LUV-87) ------------------------- */
 // On wide screens (1024px and up) a left sidebar replaces the bottom tab
-// bar and the hamburger menu. Phones keep both, unchanged: the CSS hides
-// the sidebar below 1024px and hides the tab bar and menu above it, so
-// this code always draws the sidebar and lets the screen width decide.
+// bar. The CSS hides the sidebar below 1024px and the tab bar above it,
+// so this code always draws the sidebar and lets the screen width decide.
 // Reviewed first as mockup/desktop-trip-nav-mockup.html.
 //
-// It holds Home, the open trip's sections and the account row. Every
-// other menu item (all trips, past trips, new trip, the coming-soon
-// features) already lives on Home, so the sidebar doesn't repeat them.
+// It holds Home, the open trip's sections and the account row. All
+// trips, past trips, new trip and the coming-soon features live on Home,
+// so the sidebar doesn't repeat them.
 // Home itself has no sidebar (Luvean, 2026-12-19): Home already IS the
 // navigation, so a sidebar there would only repeat it.
 
@@ -606,9 +535,8 @@ function sidebarIcon(name) {
 }
 
 // Planning (LUV-100) is one item for the Ideas board, its map and the
-// calendar; the switch at the top of the page picks the view. The phone's
-// bottom tab bar still has Ideas and Calendar separately until the phone
-// is redesigned.
+// calendar; the switch at the top of the page picks the view. The bottom
+// tab bar on phones and tablets has the same four items (LUV-112).
 const SIDEBAR_TRIP_TABS = [
   ["planning", "Planning"], ["packing", "Packing"], ["budget", "Budget"], ["notes", "Notes"]
 ];
@@ -685,7 +613,7 @@ function renderSidebar() {
   const show = authState === "signedIn" && isSyncReady() && currentScreen !== "home";
   if (!show) isSidebarMenuOpen = false;
   // Body classes let the CSS make room for the sidebar (and hide the
-  // tab bar and menu) only when it's really there.
+  // tab bar) only when it's really there.
   document.body.classList.toggle("has-sidebar", show);
   document.body.classList.toggle("sidebar-collapsed", show && isSidebarCollapsed());
   // Full screen only lasts while you're on the map: leaving it in any
@@ -768,7 +696,7 @@ function accountPanelHtml() {
 }
 
 function openAccountPanel() {
-  isMenuOpen = false;
+  isTripSheetOpen = false;
   isAccountOpen = true;
   render();
 }
@@ -1115,7 +1043,7 @@ function renderHomeScreen() {
   const todayKey = isoDateKey(now);
   const hero = soonestTrip(trips);
   const others = homeOtherTrips(trips, hero, todayKey);
-  // Past trips used to be reachable only from the hamburger menu. On wide
+  // Past trips used to be reachable only from a hamburger menu. On wide
   // screens the sidebar replaces that menu (LUV-87), so Home links to it.
   const hasPast = trips.some((t) => tripPhase(t, todayKey) === "past");
 
@@ -1272,15 +1200,14 @@ function handleCreateTrip(event) {
 function openTrip(tripId, tab) {
   setActiveTrip(tripId);
   currentTab = tab || TRIP_START_TAB;
-  // On a computer, Planning reopens in the view you last used for this
-  // trip (LUV-100). An explicit tab (Home opening a trip that's on now)
+  // Planning reopens in the view you last used for this trip (LUV-100).
+  // An explicit tab (Home opening a trip that's on now)
   // still wins.
-  if (!tab && isPlanningDesktop()) applyPlanningView(planningViewFor(tripId));
+  if (!tab) applyPlanningView(planningViewFor(tripId));
   currentScreen = "trip";
   isShareOpen = false;
   isEditTripOpen = false;
   ideaFilters = defaultIdeaFilters();
-  phoneIdeasStage = "ideas";
   openIdeaId = null;
   openPlaceDay = null;
   placeDraft = null;
@@ -1296,7 +1223,8 @@ function openTrip(tripId, tab) {
   isAddSheetOpen = false;
   isQuickAddOpen = false;
   isMapQuickAddOpen = false;
-  isMenuOpen = false;
+  isTripSheetOpen = false;
+  isStageMenuOpen = false;
   render();
 }
 
@@ -1316,29 +1244,94 @@ function confirmDeleteTrip(tripId) {
    SCREEN: Inside a trip (itinerary / packing / budget / notes)
    ======================================================================== */
 
+// Phones and tablets: narrower than the layout with the sidebar.
+const COMPACT_QUERY = window.matchMedia("(max-width: 1023px)");
+function isCompact() { return COMPACT_QUERY.matches; }
+
+const TAB_BAR_ITEMS = [["packing", "Packing"], ["budget", "Budget"], ["notes", "Notes"]];
+
 function renderTripScreen(trip) {
+  const compact = isCompact();
   appRoot().innerHTML = `
-    <header class="app-header">
-      ${subpageHeaderHtml(`<h1 class="page-title">${escapeHtml(trip.name)}</h1><div class="muted small">${escapeHtml(trip.destination || "")} ${formatDateRange(trip.startDate, trip.endDate)}</div>`, editTripChipHtml() + shareChipHtml(trip) + `<span class="ideas-head-acts" id="ideas-head-acts"></span>`)}
-    </header>
+    ${compact ? compactTripHeaderHtml(trip) : `<header class="app-header">
+      ${subpageHeaderHtml(`<h1 class="page-title">${escapeHtml(trip.name)}</h1><div class="muted small">${escapeHtml(trip.destination || "")} ${formatDateRange(trip.startDate, trip.endDate)}</div>`, editTripChipHtml() + shareChipHtml(trip))}
+    </header>`}
     <main class="screen" id="tab-content"></main>
     <nav class="tab-bar">
-      <button class="tab-btn ${currentTab === "ideas" ? "active" : ""}" onclick="showTab('ideas')">Ideas</button>
-      <button class="tab-btn ${currentTab === "itinerary" ? "active" : ""}" onclick="showTab('itinerary')">Calendar</button>
-      <button class="tab-btn ${currentTab === "packing" ? "active" : ""}" onclick="showTab('packing')">Packing</button>
-      <button class="tab-btn ${currentTab === "budget" ? "active" : ""}" onclick="showTab('budget')">Budget</button>
-      <button class="tab-btn ${currentTab === "notes" ? "active" : ""}" onclick="showTab('notes')">Notes</button>
+      <button class="tab-btn ${isPlanningTab(currentTab) ? "active" : ""}" onclick="openPlanning()">Planning</button>
+      ${TAB_BAR_ITEMS.map(([key, label]) => `<button class="tab-btn ${currentTab === key ? "active" : ""}" onclick="showTab('${key}')">${label}</button>`).join("")}
     </nav>
     <div id="idea-panel-root">${ideaPanelHtml(trip)}</div>
+    ${compact && isTripSheetOpen ? tripSheetHtml(trip) : ""}
     ${isShareOpen ? sharePanelHtml(trip) : ""}
     ${isEditTripOpen ? editTripPanelHtml(trip) : ""}
   `;
   panelJustOpened = false;
-  // The header's height, for things that stick just under it (the
-  // calendar's week tabs and Building blocks).
+  // How far down things that stick (the calendar's week tabs and Building
+  // blocks, the phone's day strip) should stop. On a computer that's
+  // under the header, which stays put. On phones and tablets the header
+  // scrolls away; a phone keeps its Planning row pinned instead.
   const header = appRoot().querySelector(".app-header");
-  if (header) document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+  const pinned = compact ? (isPhoneIdeas() ? "calc(56px + env(safe-area-inset-top, 0px))" : "0px") : `${header.offsetHeight}px`;
+  document.documentElement.style.setProperty("--header-h", pinned);
   renderTabContent(trip);
+}
+
+/* ---- The one-line trip header on phones and tablets (LUV-112) ----
+   Reviewed in mockup/phone-planning-mockup.html (option 2). The full
+   header took about a quarter of a phone's screen, mostly for things you
+   use a few times a trip. Now it's a back arrow and the trip's name;
+   tapping the name opens Edit, Share and sync in a sheet. Sync only
+   speaks up in the header when something is actually waiting. */
+function compactTripHeaderHtml(trip) {
+  return `
+    <header class="app-header is-compact">
+      <button type="button" class="hd-back" onclick="goHome()" aria-label="All trips">${boardIconSvg("i-chevron")}</button>
+      <h1 class="hd-title"><button type="button" onclick="openTripSheet()" aria-haspopup="dialog" aria-expanded="${isTripSheetOpen}"><span>${escapeHtml(trip.name)}</span>${boardIconSvg("i-chevron")}</button></h1>
+      ${syncPillHtml()}
+    </header>`;
+}
+
+// Only "Offline" and "Waiting to sync" show here. "Syncing" comes and
+// goes in a moment after every edit, so it would just flicker.
+// data-sync-pill marks it for handleSyncStatus() to swap in place.
+function syncPillHtml() {
+  const quiet = syncStatus === "synced" || syncStatus === "syncing";
+  return `<button type="button" class="hd-sync" data-sync-pill onclick="openAccountPanel()" ${quiet ? "hidden" : ""}>${syncIconSvg(syncStatus)}${SYNC_STATUS_LABELS[syncStatus]}</button>`;
+}
+
+function tripSheetSyncHtml() {
+  return `${syncIconSvg(syncStatus)}<span>${SYNC_STATUS_LABELS[syncStatus]}<small>Sync details and sign out</small></span>`;
+}
+
+function tripSheetHtml(trip) {
+  const others = (trip.memberEmails || []).length - 1;
+  const still = sheetStillClass("trip");
+  const about = `${escapeHtml(trip.destination || "")} ${formatDateRange(trip.startDate, trip.endDate)}`;
+  return `
+    <div class="pd-sheet-back${still}" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+    <div class="pd-sheet trip-sheet${still}" role="dialog" aria-label="Trip details" data-swipe-close="closeTripSheet">
+      <div class="pd-grab" aria-hidden="true"></div>
+      <h3>${escapeHtml(trip.name)}</h3>
+      <p class="pd-hint">${about}</p>
+      <button type="button" onclick="openEditTripPanel()">${pencilIconSvg()}<span>Edit trip<small>Name, places and dates</small></span></button>
+      <button type="button" onclick="openSharePanel()">${peopleIconSvg()}<span>${others > 0 ? `Shared with ${others}` : "Share this trip"}<small>${others > 0 ? "See who's on it, or add someone" : "Plan it with someone"}</small></span></button>
+      <button type="button" data-sync-row onclick="openAccountPanel()">${tripSheetSyncHtml()}</button>
+    </div>`;
+}
+
+function openTripSheet() { isTripSheetOpen = true; render(); }
+function closeTripSheet() { isTripSheetOpen = false; render(); }
+
+// A sheet slides up when it opens. Anything that redraws the screen while
+// it's open (tapping a filter, an edit arriving from Dave) would replay
+// that slide, so a sheet that was already up is drawn standing still.
+// renderTabContent() forgets it once no sheet is on screen.
+let sheetOnScreen = null;
+function sheetStillClass(name) {
+  const still = sheetOnScreen === name;
+  sheetOnScreen = name;
+  return still ? " is-still" : "";
 }
 
 /* ------------------------- Sharing a trip (LUV-42) ------------------------ */
@@ -1397,6 +1390,7 @@ function sharePanelHtml(trip) {
 }
 
 function openSharePanel() {
+  isTripSheetOpen = false;
   isShareOpen = true;
   isEditTripOpen = false;
   shareDraft = "";
@@ -1468,6 +1462,7 @@ function openEditTripPanel() {
   EDIT_TRIP_FIELDS.forEach((f) => { editTripDraft[f] = trip[f] || ""; });
   editTripOriginal = { ...editTripDraft };
   isEditTripOpen = true;
+  isTripSheetOpen = false;
   isShareOpen = false;
   render();
 }
@@ -1589,12 +1584,16 @@ function handleSaveTrip(event, tripId) {
 function showTab(tab) {
   // Switching between Planning's views (Board/Map and Calendar) keeps the
   // open card and the filters; leaving Planning closes things as before.
-  const withinPlanning = isPlanningDesktop() && isPlanningTab(tab) && isPlanningTab(currentTab);
+  const withinPlanning = isPlanningTab(tab) && isPlanningTab(currentTab);
   if (tab !== currentTab && withinPlanning) {
     if (typeof flushPanelSave === "function") flushPanelSave();
     openPlaceDay = null;
     placeDraft = null;
+    phonePlacingId = null;
+    phoneSheet = null;
+    todaySheet = null;
     isFilterOpen = false;
+    isAddSheetOpen = false;
     isQuickAddOpen = false;
     isMapQuickAddOpen = false;
   } else if (tab !== currentTab) {
@@ -1612,6 +1611,9 @@ function showTab(tab) {
     isMapQuickAddOpen = false;
   }
   currentTab = tab;
+  isStageMenuOpen = false;
+  isTripSheetOpen = false;
+  document.body.classList.remove("is-stage-tucked");
   const trip = getActiveTrip();
   if (trip) renderTripScreen(trip);
   // The sidebar lives outside the trip screen, so it needs its own
@@ -1621,8 +1623,13 @@ function showTab(tab) {
 
 function renderTabContent(trip) {
   const el = document.getElementById("tab-content");
-  if (currentTab === "ideas") el.innerHTML = ideasTabHtml(trip);
-  else if (currentTab === "itinerary") el.innerHTML = itineraryTabHtml(trip);
+  // On a phone, every Planning view gets the same row on top and the same
+  // Filters sheet (LUV-112).
+  const onPhone = isPhoneIdeas();
+  const above = onPhone && isPlanningTab(currentTab) ? phonePlanningRowHtml(trip) : "";
+  const below = onPhone && isPlanningTab(currentTab) && isFilterOpen ? phoneFilterSheetHtml(trip) : "";
+  if (currentTab === "ideas") el.innerHTML = above + ideasTabHtml(trip) + below;
+  else if (currentTab === "itinerary") el.innerHTML = above + itineraryTabHtml(trip) + below;
   else if (currentTab === "packing") el.innerHTML = packingTabHtml(trip);
   else if (currentTab === "budget") el.innerHTML = budgetTabHtml(trip);
   else if (currentTab === "notes") el.innerHTML = notesTabHtml(trip);
@@ -1637,9 +1644,8 @@ function renderTabContent(trip) {
   if (currentTab === "itinerary") watchCalendarWeeks();
   if (currentTab === "itinerary" && isPhoneCalendar()) restorePhoneStrip();
   if (currentTab === "ideas" && ideasView === "map") drawIdeasMap(trip);
-  renderIdeasHeadActs(trip);
-  if (currentTab === "ideas" && ideasView === "board" && isPhoneIdeas()) wirePhoneStages();
-  if (currentTab === "ideas" && ideasView === "map" && isPhoneIdeas()) sizePhoneMap();
+  if (currentTab === "ideas" && ideasView === "map" && isCompact()) sizeCompactMap();
+  if (!document.querySelector(".pd-sheet")) sheetOnScreen = null;
   wireSwipeToClose();
   placePlanningPanel();
 }
@@ -1682,104 +1688,55 @@ function columnKeyForIdea(idea) {
 
 function ideasTabHtml(trip) {
   const allIdeas = getIdeas(trip.id);
-  const activeFilters = activeIdeaFilterCount();
   const phone = isPhoneIdeas();
-  // On a phone, Filters and + live in the header (renderIdeasHeadActs)
-  // and the pill switches views, so the toolbar row goes away entirely.
-  const toolbar = phone ? "" : isPlanningDesktop() ? planningToolbarHtml(trip) : `
-    <div class="ideas-toolbar-row">
-      <div class="add-wrap">
-        <button type="button" class="pill-btn" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-expanded="${isQuickAddOpen || isMapQuickAddOpen}">${boardIconSvg("i-plus")}Add idea</button>
-        ${isMapQuickAddOpen && ideasView === "map" ? `<div class="add-popover" role="dialog" aria-label="Add an idea">${quickAddFormHtml("qa-map-input")}<p class="muted small">Press Enter to add it to Ideas. The pin drops once the map finds the place.</p></div>` : ""}
-      </div>
-      <div class="filter-wrap">
-        <button type="button" class="filter-btn ${activeFilters ? "is-active" : ""}" onclick="event.stopPropagation(); toggleIdeaFilters()" aria-expanded="${isFilterOpen}">
-          ${boardIconSvg("i-filter")}Filters${activeFilters ? `<span class="filter-count">${activeFilters}</span>` : ""}
-        </button>
-        ${isFilterOpen ? ideaFilterPopoverHtml(allIdeas) : ""}
-      </div>
-      ${ideasViewToggleHtml()}
-    </div>
-    ${isFilterOpen ? `<div class="filter-overlay" onclick="toggleIdeaFilters()"></div>` : ""}
-    ${isMapQuickAddOpen && ideasView === "map" ? `<div class="filter-overlay" onclick="closeQuickAdd()"></div>` : ""}
-  `;
+  // Phones have their own row (phonePlanningRowHtml), added around every
+  // Planning view by renderTabContent().
+  const toolbar = phone ? "" : planningToolbarHtml(trip);
 
   // Filtered once here, then handed to whichever view is showing - the
   // Board and Map views share one filtered list rather than each doing
   // their own filtering, so a filter does the same thing no matter
-  // which view you're looking at it through. (Stage isn't a filter: the
-  // board shows stages as columns, and the map has its own stage switch.)
+  // which view you're looking at it through.
   const visibleIdeas = applyIdeaFilters(allIdeas);
   const boardOrMap = ideasView === "map" ? mapViewHtml(visibleIdeas)
-    : phone ? phoneStagesHtml(trip, visibleIdeas) : kanbanBoardHtml(trip, visibleIdeas);
+    : phone ? phoneBoardHtml(trip, visibleIdeas) : kanbanBoardHtml(trip, visibleIdeas);
 
-  // The floating pill hides while a card's side panel is open: it would
-  // otherwise sit half under the panel's edge (LUV-90, item 9).
   return `
     ${toolbar}
     ${boardOrMap}
-    ${openIdeaId || openPlaceDay || isPlanningDesktop() ? "" : ideasViewPillHtml()}
     ${isAddSheetOpen ? addIdeaSheetHtml() : ""}
   `;
 }
 
-// The floating "Show map" / "Show board" pill (LUV-90), like Airbnb's
-// "Show map" button. On desktop it replaces the toolbar's segmented
-// toggle below, which was easy to miss: a pale pill on a background of
-// almost the same color. It's a single button that names the view you'd
-// switch *to*, so it always offers the one thing you can't see right
-// now. Phones keep the old toggle until the phone layout is designed
-// (LUV-15); the CSS decides which one shows.
-function ideasViewPillHtml() {
-  const next = ideasView === "map" ? "board" : "map";
-  const label = next === "map" ? "Show map" : "Show board";
-  return `
-    <button type="button" class="view-pill" onclick="setIdeasView('${next}')">
-      ${label}${boardIconSvg(next === "map" ? "i-map" : "i-board")}
-    </button>
-  `;
-}
-
-// "Board" / "Map" segmented toggle - see product-decisions.md's "Map
-// view" section for what was reviewed in mockup/map-table-mockup.html
-// before this got built for real.
-function ideasViewToggleHtml() {
-  return `
-    <div class="view-toggle">
-      <button type="button" class="${ideasView === "board" ? "active" : ""}" onclick="setIdeasView('board')">Board</button>
-      <button type="button" class="${ideasView === "map" ? "active" : ""}" onclick="setIdeasView('map')">Map</button>
-    </div>
-  `;
-}
-
-function setIdeasView(view) {
-  ideasView = view;
-  renderTabContent(getActiveTrip());
-}
-
-/* ---- Planning: Board, Map and Calendar in one place (LUV-100) ----
-   Reviewed in mockup/planning-mockup.html. On a computer, the Ideas tab
-   (Board and Map) and the Calendar tab become one sidebar item, Planning,
-   with a Board / Map / Calendar switch at the right end of the row that
-   also holds Add idea and Filters. Underneath, they're still the two
-   tabs they always were ("ideas" with ideasView, and "itinerary"), so
-   nothing about the phone, the data or the views themselves changes.
-   Narrower screens keep the old tabs until the phone is redesigned. */
-const PLANNING_DESKTOP_QUERY = window.matchMedia("(min-width: 1024px)");
-function isPlanningDesktop() { return PLANNING_DESKTOP_QUERY.matches; }
+/* ---- Planning: Board, Map and Calendar in one place (LUV-100, LUV-112) ----
+   Reviewed in mockup/planning-mockup.html (computer) and
+   mockup/phone-planning-mockup.html (phone and tablet). The Ideas tab
+   (Board and Map) and the Calendar tab are one item, Planning, with a
+   Board / Map / Calendar switch. Underneath, they're still the two tabs
+   they always were ("ideas" with ideasView, and "itinerary").
+   Tablets and computers share one row: Add idea, the stage button,
+   Filters, and the switch at the right end (planningToolbarHtml). A
+   phone has a narrower row of its own (phonePlanningRowHtml). */
+const PLANNING_ROW_QUERY = window.matchMedia("(min-width: 641px)");
+function hasPlanningRow() { return PLANNING_ROW_QUERY.matches; }
 function isPlanningTab(tab) { return tab === "ideas" || tab === "itinerary"; }
-PLANNING_DESKTOP_QUERY.addEventListener("change", () => {
+// Crossing a width where the layout changes (rotating a tablet, resizing
+// a window) swaps the header and the row, so redraw the whole trip.
+[PLANNING_ROW_QUERY, COMPACT_QUERY].forEach((query) => query.addEventListener("change", () => {
   if (currentScreen === "trip" && getActiveTrip()) { renderTripScreen(getActiveTrip()); renderSidebar(); }
-});
+}));
 
 const PLANNING_VIEWS = [["board", "Board", "i-board"], ["map", "Map", "i-map"], ["cal", "Calendar", "i-cal"]];
 
 // The view showing now: "board", "map" or "cal".
 function planningView() { return currentTab === "itinerary" ? "cal" : ideasView; }
 
-// Each trip remembers its last view on this device, like the map's stage
-// switch used to. It's a way of looking, so it isn't synced.
+// Each trip remembers its last view on this device. It's a way of
+// looking, so it isn't synced. During the trip a phone always comes back
+// to the calendar, where Today is: that's what you're after by then.
 function planningViewFor(tripId) {
+  const trip = getTrips().find((t) => t.id === tripId);
+  if (trip && isPhoneIdeas() && isTripInProgress(trip)) return "cal";
   const v = (loadDeviceSettings().planningViews || {})[tripId];
   return PLANNING_VIEWS.some(([k]) => k === v) ? v : "board";
 }
@@ -1794,32 +1751,41 @@ function setPlanningView(view) {
   const settings = loadDeviceSettings();
   saveDeviceSettings({ ...settings, planningViews: { ...(settings.planningViews || {}), [trip.id]: view } });
   if (view !== "map") isMapFullScreen = false;
+  isStageMenuOpen = false;
+  document.body.classList.remove("is-stage-tucked");
   const tab = view === "cal" ? "itinerary" : "ideas";
   if (tab === currentTab) { ideasView = view; isQuickAddOpen = false; isMapQuickAddOpen = false; isFilterOpen = false; renderTabContent(trip); }
   else { if (view !== "cal") ideasView = view; showTab(tab); }
 }
 
-// The sidebar's Planning item: back to the view you were last in.
+// The Planning item in the sidebar and the tab bar: back to the view you
+// were last in. If you're already on Planning, back to the top.
 function openPlanning() {
   const trip = getActiveTrip();
   if (!trip) return;
+  if (isPlanningTab(currentTab)) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   const view = planningViewFor(trip.id);
   if (view !== "cal") ideasView = view;
   showTab(view === "cal" ? "itinerary" : "ideas");
 }
 
-// The row at the top of every Planning view: Add idea (Board only),
-// Filters and the chips for any filters that are on, then the switch.
+// The row at the top of every Planning view on a tablet or computer: Add
+// idea, the stage button, Filters and the chips for any filters that are
+// on, then the switch. Add idea is on the Board, and on a tablet's map
+// too, which has no list beside it to add from.
 function planningToolbarHtml(trip) {
   const view = planningView();
   const n = activeIdeaFilterCount();
-  const add = view === "board" ? `
+  const onMap = view === "map" && isCompact();
+  const add = view === "board" || onMap ? `
       <div class="add-wrap">
-        <button type="button" class="pill-btn" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-expanded="${isQuickAddOpen}">${boardIconSvg("i-plus")}Add idea</button>
+        <button type="button" class="pill-btn" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-expanded="${isQuickAddOpen || isMapQuickAddOpen}">${boardIconSvg("i-plus")}Add idea</button>
+        ${onMap && isMapQuickAddOpen ? `<div class="add-popover" role="dialog" aria-label="Add an idea">${quickAddFormHtml("qa-map-input")}<p class="muted small">Press Enter to add it to Ideas. The pin drops once the map finds the place.</p></div>` : ""}
       </div>` : "";
   return `
     <div class="ideas-toolbar-row planning-row" id="planning-row">
       ${add}
+      ${stageButtonHtml(getIdeas(trip.id), "row")}
       <div class="filter-wrap">
         <button type="button" class="filter-btn ${n ? "is-active" : ""}" onclick="event.stopPropagation(); toggleIdeaFilters()" aria-expanded="${isFilterOpen}">
           ${boardIconSvg("i-filter")}Filters${n ? `<span class="filter-count">${n}</span>` : ""}
@@ -1829,14 +1795,170 @@ function planningToolbarHtml(trip) {
       ${filterChipsHtml()}
       ${planningSwitchHtml()}
     </div>
-    ${isFilterOpen ? `<div class="filter-overlay" onclick="toggleIdeaFilters()"></div>` : ""}`;
+    ${isFilterOpen ? `<div class="filter-overlay" onclick="toggleIdeaFilters()"></div>` : ""}
+    ${onMap && isMapQuickAddOpen ? `<div class="filter-overlay" onclick="closeQuickAdd()"></div>` : ""}`;
+}
+
+/* ---- The stage button (LUV-112) ----
+   One button for which stages you're looking at, the same on every
+   screen size: "All stages", or whichever you've picked. The choice is
+   part of the shared filter (ideaFilters.stages, where an empty list
+   means all), so it carries between Board, Map and Calendar, the way
+   Trello keeps a filter on when you change views.
+   What it does in each view:
+     - Board: which stages show.
+     - Map: which stages have pins.
+     - Calendar: which cards Building blocks offers. It never touches the
+       plan itself. Everything on the calendar is Decided, so filtering
+       that by stage would fade your whole trip.
+   `where` is where it sits: "row" (tablet and computer), "board" and
+   "map" (phone), or "sheet" (the phone's Building blocks). */
+let isStageMenuOpen = false;
+
+function stageDotHtml(key) {
+  return `<span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[key]}"></span>`;
+}
+
+function stageButtonHtml(pool, where) {
+  // The counts respect the other filters, so they match what you'd see.
+  const ideas = applyIdeaFilters(pool, { ignoreStages: true });
+  const count = (key) => ideas.filter((i) => columnKeyForIdea(i) === key).length;
+  const on = KANBAN_COLUMN_ORDER.filter((key) => ideaFilters.stages.includes(key));
+  // The row on a tablet is tight, so two stages are counted, not named.
+  const label = !on.length ? "All stages"
+    : on.length > 1 && where === "row" ? `${on.length} stages`
+    : on.map((key) => KANBAN_COLUMN_LABELS[key]).join(" + ");
+  const total = on.length ? on.reduce((sum, key) => sum + count(key), 0) : ideas.length;
+  const option = (key, text, selected, n) => `
+    <button type="button" role="option" aria-selected="${selected}" onclick="pickStage('${key}')">
+      ${key === "all" ? "" : stageDotHtml(key)}${text}<b>${n}</b>${selected ? boardIconSvg("i-check") : `<i aria-hidden="true"></i>`}
+    </button>`;
+  return `
+    <div class="stage-bar in-${where}">
+      <button type="button" class="stage-btn" id="stage-btn" onclick="toggleStageMenu()" aria-haspopup="listbox" aria-expanded="${isStageMenuOpen}"
+              aria-label="Stages: ${on.length ? on.map((key) => KANBAN_COLUMN_LABELS[key]).join(" and ") : "all"}, ${total} cards">
+        ${on.map(stageDotHtml).join("")}<span>${label}</span><b>${total}</b>${boardIconSvg("i-chevron")}
+      </button>
+      <div class="stage-menu" id="stage-menu" role="listbox" aria-label="Stages to show" aria-multiselectable="true" ${isStageMenuOpen ? "" : "hidden"}>
+        ${option("all", "All stages", !on.length, ideas.length)}
+        ${KANBAN_COLUMN_ORDER.map((key) => option(key, KANBAN_COLUMN_LABELS[key], on.includes(key), count(key))).join("")}
+      </div>
+    </div>`;
+}
+
+// All is on its own; the three stages combine. Turning the last one off,
+// or all three on, is the same as All. The list stays open so you can
+// pick more than one.
+function pickStage(key) {
+  let stages = ideaFilters.stages;
+  if (key === "all") stages = [];
+  else if (stages.includes(key)) stages = stages.filter((k) => k !== key);
+  else stages = [...stages, key];
+  ideaFilters.stages = stages.length === KANBAN_COLUMN_ORDER.length ? [] : stages;
+  if (planningView() === "map") {
+    // A new selection re-fits the map to what's now showing.
+    mapInViewIds = null;
+    if (window.setoutMap) window.setoutMap.refitNextDraw();
+  }
+  renderTabContent(getActiveTrip());
+}
+
+// Opens and closes without a redraw, so nothing behind it moves.
+function toggleStageMenu(open) {
+  const menu = document.getElementById("stage-menu");
+  isStageMenuOpen = !!menu && (open === undefined ? menu.hidden : open);
+  if (!menu) return;
+  menu.hidden = !isStageMenuOpen;
+  document.getElementById("stage-btn").setAttribute("aria-expanded", isStageMenuOpen);
+}
+
+// A tap anywhere else closes it. Listening on the way down (the `true`)
+// because Google's map keeps its own taps to itself.
+document.addEventListener("pointerdown", (event) => {
+  if (isStageMenuOpen && !(event.target.closest && event.target.closest(".stage-bar"))) toggleStageMenu(false);
+}, true);
+
+/* ---- The phone's Planning row and Filters sheet (LUV-112) ----
+   The row stays pinned at the top while the trip's header scrolls away,
+   so switching views is always one tap. + adds an idea on the Board and
+   the Map, and adds to the day on Today (it used to float over the page
+   there, and covered what was under it). */
+function phonePlanningRowHtml(trip) {
+  const view = planningView();
+  const today = view === "cal" && showTodayView(trip);
+  const n = activeIdeaFilterCount();
+  const add = view !== "cal"
+    ? `<button type="button" class="head-icon-btn is-add" onclick="handleAddIdeaButton()" aria-label="Add idea">${boardIconSvg("i-plus")}</button>`
+    : today ? `<button type="button" class="head-icon-btn is-add" onclick="openTodaySheet('add')" aria-label="Add to this day">${boardIconSvg("i-plus")}</button>` : "";
+  // Today is your plan for the day, so there's nothing to filter.
+  const filter = today ? "" : `
+      <button type="button" class="head-icon-btn ${n ? "is-active" : ""}" onclick="toggleIdeaFilters()" aria-haspopup="dialog" aria-label="Filters${n ? ` (${n} on)` : ""}">
+        ${boardIconSvg("i-filter")}${n ? `<span class="filter-count">${n}</span>` : ""}
+      </button>`;
+  return `
+    <div class="phone-row">
+      <div class="phone-switch" role="tablist" aria-label="Planning view">
+        ${PLANNING_VIEWS.map(([key, label]) => `<button type="button" role="tab" class="${key === view ? "on" : ""}" aria-selected="${key === view}" onclick="phoneSwitchView('${key}')">${label}</button>`).join("")}
+      </div>
+      <div class="phone-row-acts">${add}${filter}</div>
+    </div>`;
+}
+
+// Keeps the switch under your thumb: if the trip's header had scrolled
+// away, it stays away in the next view. (Except the map, which exactly
+// fills the screen, so there's nothing to scroll and the header is back.)
+function phoneSwitchView(view) {
+  const header = document.querySelector(".app-header");
+  const y = Math.min(window.scrollY, header ? header.offsetHeight : 0);
+  setPlanningView(view);
+  window.scrollTo(0, y);
+}
+
+function phoneFilterSheetHtml(trip) {
+  const all = getIdeas(trip.id);
+  const shown = applyIdeaFilters(all).length;
+  const still = sheetStillClass("filters");
+  // Tapping the one that's on turns it off again, so no "All" is needed.
+  // Choices are passed by position: a region is whatever you typed, so it
+  // can hold quotes that would break the onclick.
+  const group = (title, key, options) => options.length ? `
+      <div class="filter-group"><h4>${title}</h4><div class="filter-picks">
+        ${options.map(([value, label]) => {
+          const on = ideaFilters[key] === value;
+          return `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" data-key="${key}" data-value="${escapeHtml(value)}" onclick="toggleFilterPick(this)">${escapeHtml(label)}</button>`;
+        }).join("")}
+      </div></div>` : "";
+  const regions = [...new Set(all.map((i) => i.region).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const types = [...new Set(all.map((i) => i.activityType))];
+  return `
+    <div class="pd-sheet-back${still}" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+    <div class="pd-sheet filter-sheet${still}" role="dialog" aria-label="Filters" data-swipe-close="closeFilterSheet">
+      <div class="pd-grab" aria-hidden="true"></div>
+      <h3>Filters</h3>
+      ${group("Region", "region", regions.map((r) => [r, r]))}
+      ${group("Category", "activityType", types.map((t) => [t, activityTypeLabel(t)]))}
+      ${group("Reservation", "reservation", [["needs_reservation", "Needs reservation"], ["reserved", "Reserved"], ["not_needed", "Not needed"]])}
+      <div class="filter-sheet-foot">
+        <button type="button" class="filter-sheet-clear" onclick="handleClearIdeaFilters()" ${activeIdeaFilterCount() ? "" : "disabled"}>Clear all</button>
+        <button type="button" class="filter-sheet-done" onclick="slideClosed(this.closest('.pd-sheet'))">Show ${shown} ${shown === 1 ? "card" : "cards"}</button>
+      </div>
+    </div>`;
+}
+
+function toggleFilterPick(button) {
+  const { key, value } = button.dataset;
+  handleIdeaFilterChange(key, ideaFilters[key] === value ? "all" : value);
+}
+
+function closeFilterSheet() {
+  isFilterOpen = false;
+  renderTabContent(getActiveTrip());
 }
 
 // What's filtered, as chips you can remove one at a time.
 function filterChipsHtml() {
   const x = (onclick, label) => `<button type="button" aria-label="Remove ${escapeHtml(label)}" onclick="${onclick}">${boardIconSvg("i-x")}</button>`;
   const chips = [];
-  ideaFilters.stages.forEach((k) => chips.push(`<span class="filter-chip"><span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[k]}"></span>${KANBAN_COLUMN_LABELS[k]}${x(`toggleFilterStage('${k}')`, KANBAN_COLUMN_LABELS[k])}</span>`));
   if (ideaFilters.activityType !== "all") {
     const label = activityTypeLabel(ideaFilters.activityType);
     chips.push(`<span class="filter-chip">${escapeHtml(label)}${x("handleIdeaFilterChange('activityType', 'all')", label)}</span>`);
@@ -1850,17 +1972,12 @@ function filterChipsHtml() {
   return `${chips.join("")}<button type="button" class="filter-clear" onclick="handleClearIdeaFilters()">Clear all</button>`;
 }
 
-function toggleFilterStage(key) {
-  const on = ideaFilters.stages.includes(key);
-  ideaFilters.stages = on ? ideaFilters.stages.filter((k) => k !== key) : [...ideaFilters.stages, key];
-  renderTabContent(getActiveTrip());
-}
-
 // The Board / Map / Calendar switch, and the one-time tip about the
 // 1 / 2 / 3 keys (shown the first time on each device).
 function planningSwitchHtml() {
   const view = planningView();
-  const showTip = !loadDeviceSettings().planningKeysTipSeen && !openIdeaId;
+  // The tip is about a keyboard, so touch screens don't get it.
+  const showTip = !loadDeviceSettings().planningKeysTipSeen && !openIdeaId && !isCompact();
   return `
     <div class="planning-switch-wrap">
       <div class="planning-switch" role="tablist" aria-label="Planning view">
@@ -1881,7 +1998,7 @@ function dismissPlanningTip() {
 document.addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
   const view = { "1": "board", "2": "map", "3": "cal" }[event.key];
-  if (!view || currentScreen !== "trip" || !isPlanningTab(currentTab) || !isPlanningDesktop()) return;
+  if (!view || currentScreen !== "trip" || !isPlanningTab(currentTab) || !hasPlanningRow()) return;
   if (event.target.closest && event.target.closest("input, textarea, select, [contenteditable]")) return;
   if (isShareOpen || isEditTripOpen || calDrag) return;
   dismissPlanningTip();
@@ -1892,28 +2009,21 @@ document.addEventListener("keydown", (event) => {
 // so you can switch views with a card open. Kept current as you scroll.
 function placePlanningPanel() {
   const row = document.getElementById("planning-row");
-  const on = !!row && currentScreen === "trip" && isPlanningTab(currentTab) && isPlanningDesktop();
+  const on = !!row && currentScreen === "trip" && isPlanningTab(currentTab) && hasPlanningRow();
   document.body.classList.toggle("planning-desk", on);
   if (on) document.documentElement.style.setProperty("--panel-top", `${Math.max(12, row.getBoundingClientRect().bottom + 8)}px`);
 }
 window.addEventListener("scroll", placePlanningPanel, { passive: true });
 window.addEventListener("resize", placePlanningPanel);
 
-/* ---- Phone Ideas board (LUV-15) ----
-   Reviewed in mockup/phone-ideas-board-mockup.html. At phone width the
-   three columns become three "pages" side by side in one row (the
-   track). Only one fits on screen; the stage tabs above show which. Like
-   paging between iPhone home screens, the row follows your finger
-   exactly as you swipe, so the next stage slides into view, and it
-   settles on a stage when you let go. Cards don't drag on a phone: a
-   card changes stage from the Stage control in its panel. */
+/* ---- Phone Ideas board (LUV-15, LUV-112) ----
+   One scrolling list, with a heading for each stage. It used to show one
+   stage at a time, paged with a swipe, but "All stages" has to be able
+   to mean all of them, and nothing on screen said you could swipe
+   (Luvean, Dec 24 2026). Cards don't drag on a phone: a card changes
+   stage from the Stage control in its panel. */
 const PHONE_IDEAS_QUERY = window.matchMedia("(max-width: 640px)");
 function isPhoneIdeas() { return PHONE_IDEAS_QUERY.matches; }
-// Crossing the phone width (rotating a tablet, resizing a window) swaps
-// the board's whole layout, so redraw it.
-PHONE_IDEAS_QUERY.addEventListener("change", () => {
-  if (currentScreen === "trip" && currentTab === "ideas") renderTabContent(getActiveTrip());
-});
 
 const PHONE_EMPTY_TEXT = {
   ideas: "Tap + to add your first idea.",
@@ -1921,143 +2031,47 @@ const PHONE_EMPTY_TEXT = {
   itinerary: "Nothing here yet. Open a card and change its Stage to move it here."
 };
 
-function phoneStagesHtml(trip, visibleIdeas) {
-  const byColumn = { ideas: [], plan: [], itinerary: [] };
-  visibleIdeas.forEach((idea) => byColumn[columnKeyForIdea(idea)].push(idea));
-  const tabs = KANBAN_COLUMN_ORDER.map((key) => `
-    <button type="button" class="${key === phoneIdeasStage ? "on" : ""}" onclick="goPhoneStage('${key}')" aria-pressed="${key === phoneIdeasStage}">
-      <span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[key]}"></span>${KANBAN_COLUMN_LABELS[key]}<b>${byColumn[key].length}</b>
-    </button>`).join("");
-  const pages = KANBAN_COLUMN_ORDER.map((key) => {
-    const cards = sortColumnIdeas(key, byColumn[key]).map((idea) => kanbanCardHtml(trip, idea, key)).join("");
-    return `<div class="phone-stage-page" data-column="${key}">${cards || `<p class="phone-stage-empty">${PHONE_EMPTY_TEXT[key]}</p>`}</div>`;
+function phoneBoardHtml(trip, visibleIdeas) {
+  const stages = KANBAN_COLUMN_ORDER.filter((key) => !ideaFilters.stages.length || ideaFilters.stages.includes(key));
+  const sections = stages.map((key) => {
+    const ideas = sortColumnIdeas(key, visibleIdeas.filter((idea) => columnKeyForIdea(idea) === key));
+    const empty = activeIdeaFilterCount() ? "No cards match the filters." : PHONE_EMPTY_TEXT[key];
+    return `
+      <section data-column="${key}">
+        <h2 class="phone-stage-head">${stageDotHtml(key)}${KANBAN_COLUMN_LABELS[key]}<b>${ideas.length}</b></h2>
+        ${ideas.map((idea) => kanbanCardHtml(trip, idea, key)).join("") || `<p class="phone-stage-empty">${empty}</p>`}
+      </section>`;
   }).join("");
-  return `
-    <div class="phone-stage-tabs" id="phone-stage-tabs" role="group" aria-label="Stage">
-      <span class="phone-stage-thumb" id="phone-stage-thumb"></span>${tabs}
-    </div>
-    <div class="phone-stage-viewport" id="phone-stage-viewport">
-      <div class="phone-stage-track" id="phone-stage-track">${pages}</div>
-    </div>`;
+  return `${stageButtonHtml(getIdeas(trip.id), "board")}<div class="phone-board">${sections}</div>`;
 }
 
-// The Filters and + buttons sit in the trip header on a phone. They're
-// redrawn with the tab content (not the header) so the filter count and
-// the open popover stay current.
-function renderIdeasHeadActs(trip) {
-  const slot = document.getElementById("ideas-head-acts");
-  if (!slot) return;
-  if (!(currentTab === "ideas" && isPhoneIdeas())) { slot.innerHTML = ""; return; }
-  const activeFilters = activeIdeaFilterCount();
-  // The overlay that closes the popover lives in here too: the header is
-  // its own layer (it's sticky), so an overlay outside it would sit on
-  // top of the popover and swallow its taps.
-  slot.innerHTML = `
-    ${isFilterOpen ? `<div class="filter-overlay" onclick="toggleIdeaFilters()"></div>` : ""}
-    <div class="filter-wrap">
-      <button type="button" class="head-icon-btn ${activeFilters ? "is-active" : ""}" onclick="event.stopPropagation(); toggleIdeaFilters()"
-              aria-expanded="${isFilterOpen}" aria-label="Filters${activeFilters ? ` (${activeFilters} on)` : ""}">
-        ${boardIconSvg("i-filter")}${activeFilters ? `<span class="filter-count">${activeFilters}</span>` : ""}
-      </button>
-      ${isFilterOpen ? ideaFilterPopoverHtml(getIdeas(trip.id)) : ""}
-    </div>
-    <button type="button" class="head-icon-btn is-add" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-label="Add idea">${boardIconSvg("i-plus")}</button>`;
-  // Lined up with the Edit / Share row, at the right edge. (Beside the
-  // trip name, as in the mockup, they ran into the menu button and the
-  // dates line in the real header.)
-  const row = document.querySelector(".app-header .header-meta-row");
-  if (row) slot.style.top = `${row.offsetTop + row.offsetHeight / 2 - 20}px`;
-}
+// Scrolling down the list tucks the stage button away to leave more room
+// for cards; scrolling back up a little brings it back, so you never have
+// to go all the way to the top for it. (Small jitters are ignored.)
+let lastScrollY = 0;
+window.addEventListener("scroll", () => {
+  if (!isPhoneIdeas() || lockedPageY != null) return; // the page is frozen behind a sheet
+  const y = window.scrollY, moved = y - lastScrollY;
+  if (Math.abs(moved) < 6) return;
+  lastScrollY = y;
+  const header = document.querySelector(".app-header");
+  const tuck = moved > 0 && planningView() === "board" && !!header && y > header.offsetHeight;
+  document.body.classList.toggle("is-stage-tucked", tuck);
+  if (tuck && isStageMenuOpen) toggleStageMenu(false);
+}, { passive: true });
 
-// pos is where the row sits, counted in stages: 0 is Ideas, 1 Considering,
-// 2 Decided, and anything in between mid-swipe. The track and the tab
-// highlight are both drawn from it, so they can't get out of step.
-const PHONE_STAGE_EASE = "cubic-bezier(.22, 1, .36, 1)"; // quick start, long gentle stop, like iOS
-function placePhoneStage(pos, animateMs) {
-  const track = document.getElementById("phone-stage-track");
-  const thumb = document.getElementById("phone-stage-thumb");
-  if (!track || !thumb) return;
-  const t = animateMs && !prefersReducedMotion ? `transform ${animateMs}ms ${PHONE_STAGE_EASE}` : "none";
-  track.style.transition = t;
-  thumb.style.transition = t;
-  track.style.transform = `translateX(${-pos * 100 / 3}%)`;
-  thumb.style.transform = `translateX(calc(${pos} * (100% + 4px)))`;
-}
-
-// The viewport is as tall as the page on screen, so a short stage doesn't
-// leave a long empty scroll left over from a taller one.
-function fitPhoneStageHeight() {
-  const vp = document.getElementById("phone-stage-viewport");
-  const page = vp && vp.querySelector(`.phone-stage-page[data-column="${phoneIdeasStage}"]`);
-  if (page) vp.style.height = `${page.offsetHeight}px`;
-}
-
-function settlePhoneStage(key, velocity) {
-  const ms = Math.max(240, Math.min(420, 420 - Math.abs(velocity || 0) * 120)); // a flick finishes faster
-  phoneIdeasStage = key;
-  placePhoneStage(KANBAN_COLUMN_ORDER.indexOf(key), ms);
-  document.querySelectorAll("#phone-stage-tabs button").forEach((b, i) => {
-    const on = KANBAN_COLUMN_ORDER[i] === key;
-    b.classList.toggle("on", on);
-    b.setAttribute("aria-pressed", on);
-  });
-  fitPhoneStageHeight();
-}
-
-function goPhoneStage(key) { settlePhoneStage(key, 0); }
-
-function wirePhoneStages() {
-  placePhoneStage(KANBAN_COLUMN_ORDER.indexOf(phoneIdeasStage), 0);
-  fitPhoneStageHeight();
-  const vp = document.getElementById("phone-stage-viewport");
-  if (!vp) return;
-  let x0 = null, y0 = null, horiz = false, lastX = 0, lastT = 0, vel = 0;
-  vp.onpointerdown = (e) => { x0 = lastX = e.clientX; y0 = e.clientY; lastT = performance.now(); vel = 0; horiz = false; };
-  vp.onpointermove = (e) => {
-    if (x0 === null) return;
-    const dx = e.clientX - x0, dy = e.clientY - y0;
-    if (!horiz) {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { x0 = null; return; } // it's a scroll
-      if (Math.abs(dx) > 8) {
-        horiz = true;
-        // Show every page while swiping, so the next one is there to see.
-        vp.style.height = `${Math.max(...[...vp.querySelectorAll(".phone-stage-page")].map((p) => p.offsetHeight))}px`;
-      } else return;
-    }
-    const now = performance.now();
-    vel = (e.clientX - lastX) / Math.max(1, now - lastT); // px per ms
-    lastX = e.clientX; lastT = now;
-    let pos = KANBAN_COLUMN_ORDER.indexOf(phoneIdeasStage) - dx / vp.clientWidth;
-    // A rubber-band stretch past the first and last stage.
-    if (pos < 0) pos *= 0.3;
-    if (pos > 2) pos = 2 + (pos - 2) * 0.3;
-    placePhoneStage(pos, 0);
-  };
-  vp.onpointerup = vp.onpointercancel = (e) => {
-    if (x0 === null) return;
-    const dx = e.clientX - x0;
-    x0 = null;
-    if (!horiz) return;
-    const i = KANBAN_COLUMN_ORDER.indexOf(phoneIdeasStage);
-    let target = i;
-    if (Math.abs(vel) > 0.35) target = i + (vel < 0 ? 1 : -1);              // a flick
-    else if (Math.abs(dx) > vp.clientWidth * 0.35) target = i + (dx < 0 ? 1 : -1); // past a third
-    settlePhoneStage(KANBAN_COLUMN_ORDER[Math.max(0, Math.min(2, target))], vel);
-  };
-}
-
-// The phone map fills the screen between the header and the tab bar.
-// Measured rather than set in CSS because the header's height varies,
-// and because 100vh on iPhone Safari includes the area behind its
+// On phones and tablets the map fills the screen, edge to edge, down to
+// the tab bar. Measured rather than set in CSS because what's above it
+// varies, and because 100vh on iPhone Safari includes the area behind its
 // toolbar; innerHeight is the part you can actually see.
-function sizePhoneMap() {
+function sizeCompactMap() {
   const map = document.querySelector(".mv-map");
   const bar = document.querySelector(".tab-bar");
   if (!map) return;
   const top = map.getBoundingClientRect().top + window.scrollY;
-  const barH = bar ? bar.offsetHeight : 0;
-  map.style.height = `${Math.max(320, window.innerHeight - top - barH - 12)}px`;
+  map.style.height = `${Math.max(320, window.innerHeight - top - (bar ? bar.offsetHeight : 0))}px`;
 }
+window.addEventListener("resize", () => { if (isCompact()) sizeCompactMap(); });
 
 // Tapping a pin on a phone shows a preview card at the bottom of the map
 // instead of jumping straight into the full-screen panel. Tapping the
@@ -2097,8 +2111,8 @@ function boardIconSvg(id, cls = "") {
 function kanbanBoardHtml(trip, visibleIdeas) {
   const byColumn = { ideas: [], plan: [], itinerary: [] };
   visibleIdeas.forEach((idea) => byColumn[columnKeyForIdea(idea)].push(idea));
-  // A Stage filter (computer only, LUV-100) hides the other columns
-  // rather than leaving them empty; the rest share the width.
+  // Picking stages hides the other columns rather than leaving them
+  // empty; the rest share the width.
   const columns = KANBAN_COLUMN_ORDER.filter((key) => !ideaFilters.stages.length || ideaFilters.stages.includes(key));
   const board = columns.map((key) => kanbanColumnHtml(trip, key, sortColumnIdeas(key, byColumn[key]))).join("");
   return `<div class="kanban-board">${board}</div>`;
@@ -2115,15 +2129,12 @@ function sortColumnIdeas(columnKey, ideas) {
 }
 
 /* ---- Filters popover ---- */
-// The same six filters as before, now tucked into a popover under the
-// Filters button (confirmed in round 2) instead of a bar that was
-// always on screen. Filtering is still live; there's no Apply step.
+// Tucked into a popover under the Filters button (confirmed in round 2)
+// instead of a bar that was always on screen. Stage isn't in here: it
+// has its own button beside this one. Filtering is still live; there's no Apply step.
 function ideaFilterPopoverHtml(allIdeas) {
   return `
     <div class="filter-popover" onclick="event.stopPropagation()">
-      ${isPlanningDesktop() ? `<div class="filter-field"><span>Stage</span><div class="filter-stages">${KANBAN_COLUMN_ORDER.map((k) => `
-        <button type="button" class="${ideaFilters.stages.includes(k) ? "on" : ""}" aria-pressed="${ideaFilters.stages.includes(k)}" onclick="toggleFilterStage('${k}')">
-          <span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[k]}"></span>${KANBAN_COLUMN_LABELS[k]}</button>`).join("")}</div></div>` : ""}
       <label class="filter-field"><span>Category</span>
         <select onchange="handleIdeaFilterChange('activityType', this.value)">
           <option value="all">All categories</option>
@@ -2141,7 +2152,7 @@ function ideaFilterPopoverHtml(allIdeas) {
           <option value="needs_reservation" ${ideaFilters.reservation === "needs_reservation" ? "selected" : ""}>Needs reservation</option>
           <option value="reserved" ${ideaFilters.reservation === "reserved" ? "selected" : ""}>Reserved</option>
         </select></label>
-      ${isAnyIdeaFilterActive() ? `<button type="button" class="link-btn" onclick="handleClearIdeaFilters()">Clear filters</button>` : ""}
+      ${activeIdeaFilterCount() ? `<button type="button" class="link-btn" onclick="handleClearIdeaFilters()">Clear filters</button>` : ""}
     </div>`;
 }
 
@@ -2162,26 +2173,30 @@ function regionOptionsHtml(allIdeas, selectedValue) {
     .join("");
 }
 
-function isAnyIdeaFilterActive() {
-  return activeIdeaFilterCount() > 0;
-}
-
-// How many filters are on, for the number on the Filters button.
+// How many filters are on, for the number on the Filters button. Stage
+// isn't counted: its own button already says what's picked.
 function activeIdeaFilterCount() {
-  return ["activityType", "region", "reservation"].filter((k) => ideaFilters[k] !== "all").length
-    + ideaFilters.stages.length;
+  return ["activityType", "region", "reservation"].filter((k) => ideaFilters[k] !== "all").length;
 }
 
-function applyIdeaFilters(ideas) {
+// ignoreStages: for anything where the stage choice shouldn't matter,
+// like cards already on the calendar.
+function applyIdeaFilters(ideas, { ignoreStages = false } = {}) {
   return ideas.filter((idea) => {
     if (ideaFilters.activityType !== "all" && idea.activityType !== ideaFilters.activityType) return false;
     if (ideaFilters.region !== "all" && idea.region !== ideaFilters.region) return false;
     if (ideaFilters.reservation === "not_needed" && idea.reservationNeeded) return false;
     if (ideaFilters.reservation === "needs_reservation" && !(idea.reservationNeeded && !idea.reserved)) return false;
     if (ideaFilters.reservation === "reserved" && !(idea.reservationNeeded && idea.reserved)) return false;
-    if (ideaFilters.stages.length && !ideaFilters.stages.includes(columnKeyForIdea(idea))) return false;
+    if (!ignoreStages && ideaFilters.stages.length && !ideaFilters.stages.includes(columnKeyForIdea(idea))) return false;
     return true;
   });
+}
+
+// Whether a placed card should fade on the calendar. It fades rather than
+// disappearing, so a booked day never looks free.
+function isFadedByFilters(idea) {
+  return activeIdeaFilterCount() > 0 && !applyIdeaFilters([idea], { ignoreStages: true }).length;
 }
 
 function handleIdeaFilterChange(key, value) {
@@ -2190,7 +2205,8 @@ function handleIdeaFilterChange(key, value) {
 }
 
 function handleClearIdeaFilters() {
-  ideaFilters = defaultIdeaFilters();
+  // The stage choice has its own button, so clearing leaves it alone.
+  ideaFilters = { ...defaultIdeaFilters(), stages: ideaFilters.stages };
   renderTabContent(getActiveTrip());
 }
 
@@ -2290,10 +2306,9 @@ function handleQuickAdd(event, inputId) {
   addIdea(trip.id, { title, activityType: quickAddCategory });
   const added = getIdeas(trip.id).slice(-1)[0];
   justAddedIdeaId = added && added.id;
-  // A filter could hide the new card; clear filters so you see it land.
-  if (isAnyIdeaFilterActive()) ideaFilters = defaultIdeaFilters();
-  // On a phone, jump to the Ideas stage, where new cards go.
-  phoneIdeasStage = "ideas";
+  // If the filters or the stages picked would hide the new card, clear
+  // them so you see it land.
+  if (added && !applyIdeaFilters([added]).length) ideaFilters = defaultIdeaFilters();
   // Stays on whichever view you added from. On the map the card itself
   // isn't visible, so a toast confirms it landed.
   renderTabContent(trip);
@@ -3079,8 +3094,15 @@ function finishBoardDrag() {
 /* ---- Esc closes whatever's open on the board or the calendar ---- */
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || currentScreen !== "trip") return;
+  if (isTripSheetOpen) { closeTripSheet(); return; }
+  if (isStageMenuOpen) {
+    toggleStageMenu(false);
+    document.getElementById("stage-btn").focus();
+    return;
+  }
   if (currentTab === "itinerary") {
-    if (isCalendarPopoverOpen()) handleCloseCalendarPopover();
+    if (isFilterOpen) toggleIdeaFilters();
+    else if (isCalendarPopoverOpen()) handleCloseCalendarPopover();
     else if (phoneSheet) closePhoneBlocks();
     else if (phonePlacingId) cancelPhonePlacing();
     else if (openIdeaId || openPlaceDay) closeIdeaPanel();
@@ -3168,34 +3190,6 @@ function handleToggleReserved(tripId, ideaId, currentlyReserved) {
 
 const MAP_SECTION_ORDER = ["itinerary", "plan", "ideas"]; // Decided first: it's what you're actually doing
 
-// Which stages the map shows, remembered per trip on this device.
-// An empty list means All. Kept on the device, not in the trip, because
-// it's how you like to look at the map, not part of the plan: Dave can
-// look at Ideas while you look at Decided.
-function mapStagesFor(tripId) {
-  const saved = (loadDeviceSettings().mapStages || {})[tripId];
-  return Array.isArray(saved) ? saved.filter((k) => KANBAN_COLUMN_ORDER.includes(k)) : [];
-}
-
-// The confirmed rules: All is on its own; the three stages combine.
-// Clicking a stage while All is on shows just that stage; clicking more
-// adds them; turning the last one off, or turning all three on, is the
-// same as All.
-function toggleMapStage(key) {
-  const trip = getActiveTrip();
-  let stages = mapStagesFor(trip.id);
-  if (key === "all") stages = [];
-  else if (stages.includes(key)) stages = stages.filter((k) => k !== key);
-  else stages = [...stages, key];
-  if (stages.length === KANBAN_COLUMN_ORDER.length) stages = [];
-  const settings = loadDeviceSettings();
-  saveDeviceSettings({ ...settings, mapStages: { ...(settings.mapStages || {}), [trip.id]: stages } });
-  // A new selection re-fits the map to what's now showing.
-  mapInViewIds = null;
-  if (window.setoutMap) window.setoutMap.refitNextDraw();
-  renderTabContent(trip);
-}
-
 function isJourneyIdea(idea) {
   return idea.activityType === "flight" || idea.activityType === "transport";
 }
@@ -3224,40 +3218,27 @@ function mapMissingReason(idea) {
     : "Still looking up this place&hellip;";
 }
 
-// The cards this view works with: the Filters applied (visibleIdeas),
-// then the stage switch. Remembered for the list, which redraws on its
+// The cards this view works with, already filtered (visibleIdeas,
+// stages included). Remembered for the list, which redraws on its
 // own when the map moves.
 let mapShownIdeas = [];
 
 function mapViewHtml(visibleIdeas) {
   const trip = getActiveTrip();
-  // On a computer the Planning filter's Stage does this job (LUV-100), so
-  // the map's own stage chips go away there; visibleIdeas is already
-  // filtered by it. Phones and tablets keep the chips.
-  const desk = isPlanningDesktop();
-  const stages = desk ? [] : mapStagesFor(trip.id);
-  mapShownIdeas = stages.length ? visibleIdeas.filter((idea) => stages.includes(columnKeyForIdea(idea))) : visibleIdeas;
-
-  const count = (key) => visibleIdeas.filter((idea) => columnKeyForIdea(idea) === key).length;
-  const chip = (key, label, on, dot) => `
-    <button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" onclick="toggleMapStage('${key}')">
-      ${dot ? `<span class="dot" style="background:var(--stage-${key})"></span>` : ""}${label}<span class="n">${key === "all" ? visibleIdeas.length : count(key)}</span>
-    </button>`;
+  mapShownIdeas = visibleIdeas;
+  const filtered = activeIdeaFilterCount() || ideaFilters.stages.length;
 
   return `
     <div class="mv">
       <div class="mv-list" id="mv-list">${mapListHtml()}</div>
       <div class="mv-map">
         <div class="mv-gslot" id="mv-gslot"></div>
-        ${desk ? "" : `<div class="mv-chips" role="group" aria-label="Show stage">
-          ${chip("all", "All", stages.length === 0, false)}
-          ${KANBAN_COLUMN_ORDER.map((key) => chip(key, KANBAN_COLUMN_LABELS[key], stages.includes(key), true)).join("")}
-        </div>`}
+        ${isPhoneIdeas() ? stageButtonHtml(getIdeas(trip.id), "map") : ""}
         <button type="button" class="mv-fit" onclick="fitIdeasMapToAll()" aria-label="Fit all"><span class="mv-fit-text">Fit all</span>${boardIconSvg("i-fit", "mv-fit-ico")}</button>
         <div class="mv-preview" id="mv-preview" hidden></div>
         <button type="button" class="mv-expand" onclick="toggleMapFullScreen()" aria-pressed="${isMapFullScreen}"
                 aria-label="${isMapFullScreen ? "Exit full screen" : "Full screen map"}" title="${isMapFullScreen ? "Exit full screen (Esc)" : "Full screen"}">${mapExpandIconHtml()}</button>
-        ${mapShownIdeas.some(isIdeaOnMap) ? "" : `<div class="mv-empty">Add an address or region to a card and it'll appear here.</div>`}
+        ${mapShownIdeas.some(isIdeaOnMap) ? "" : `<div class="mv-empty">${filtered && !mapShownIdeas.length ? "No cards match what you've picked." : "Add an address or region to a card and it'll appear here."}</div>`}
       </div>
     </div>
   `;
@@ -3288,7 +3269,7 @@ function mapListHtml() {
     ${narrowed ? `<div class="mv-follow"><span>Showing <b>${inView.length}</b> in this area</span><button type="button" onclick="fitIdeasMapToAll()">Show all ${onMap.length}</button></div>` : ""}
     ${sections}
     ${narrowed && !inView.length ? `<p class="mv-nothing">Nothing in this part of the map.</p>` : ""}
-    ${!mapShownIdeas.length ? `<p class="mv-nothing">No cards in ${mapStagesFor(trip.id).length ? "these stages" : "this trip"} yet.</p>` : ""}
+    ${!mapShownIdeas.length ? `<p class="mv-nothing">${activeIdeaFilterCount() || ideaFilters.stages.length ? "No cards match what you've picked." : "No cards in this trip yet."}</p>` : ""}
     ${missing.length ? `
       <div class="mv-sec mv-missing"><h4>Not on the map<span>${missing.length}</span></h4>
         ${missing.map((idea) => `${card(idea)}<p class="mv-hint">${mapMissingReason(idea)}</p>`).join("")}
@@ -3339,9 +3320,13 @@ async function drawIdeasMap(trip) {
   // On a phone there's no list beside the map, so with no signal the
   // message points to the card's Open in Google Maps instead (LUV-15:
   // Luvean chose this over SetOut drawing its own offline map).
+  // A tablet has no list either; its cards are on the Board.
   const messages = isPhoneIdeas() ? {
     offline: PHONE_MAP_OFFLINE_HTML,
     failed: PHONE_MAP_OFFLINE_HTML.replace("No signal, so the map can't load.", "The map couldn't load right now.")
+  } : isCompact() ? {
+    offline: "The map needs a connection. Your ideas are all on the Board.",
+    failed: "The map couldn't load right now. Your ideas are all on the Board."
   } : null;
   // The open card's pin stays lit (LUV-99). On a phone the preview card
   // is redrawn hidden with the tab, so nothing is lit after a redraw.
@@ -3835,6 +3820,7 @@ function itineraryTabHtml(trip) {
     // LUV-50: a trip created without dates used to be stuck here, with
     // no way to add them. The button opens the same Edit trip sheet.
     return `
+      ${hasPlanningRow() ? planningToolbarHtml(trip) : ""}
       <div class="empty-state-action">
         ${emptyStateHtml("Add a start and end date to this trip before building its calendar.")}
         <button class="primary" type="button" onclick="openEditTripPanel()">Add dates</button>
@@ -3919,26 +3905,21 @@ function itineraryTabHtml(trip) {
     return phoneDayHtml(trip, { scheduledIdeas, outsideIdeas, unscheduledIdeas, itineraryIdeas, gaps, dayLocations, popovers });
   }
 
-  // On a computer, Building blocks hold unplaced cards from every stage
-  // (LUV-100), narrowed by the Planning filter and grouped by region in
-  // the order you visit (LUV-95). Placing an Ideas or Considering card
-  // moves it to Decided (calendarDrop). Tablets keep the Decided-only list.
-  const desk = isPlanningDesktop();
-  const blockIdeas = desk
-    ? applyIdeaFilters(getIdeas(trip.id).filter((i) => !(i.scheduled && i.scheduled.date)))
-    : unscheduledIdeas;
-  const blocksHtml = !blockIdeas.length
-    ? emptyStateHtml(desk && activeIdeaFilterCount() ? "No cards match the filters." : "Nothing waiting to be scheduled.")
-    : desk ? buildingBlockGroupsHtml(trip, blockIdeas, dayLocations) : blockIdeas.map(calendarSidebarCardHtml).join("");
+  // Building blocks hold unplaced cards from every stage (LUV-100),
+  // narrowed by the stage button and the filters, and grouped by region
+  // in the order you visit (LUV-95). Placing an Ideas or Considering card
+  // moves it to Decided (calendarDrop).
+  const blockIdeas = unplacedIdeas(trip.id);
+  const blocksHtml = blockIdeas.length
+    ? buildingBlockGroupsHtml(trip, blockIdeas, dayLocations)
+    : emptyStateHtml(activeIdeaFilterCount() || ideaFilters.stages.length ? "No cards here match what you've picked." : "Nothing waiting to be scheduled.");
 
   return `
-    ${desk ? planningToolbarHtml(trip) : ""}
+    ${planningToolbarHtml(trip)}
     <div class="calendar-layout">
       <div class="calendar-sidebar">
         <h2>Building blocks</h2>
-        <div class="muted small">${desk
-          ? "Cards without a day yet. Drag one onto the calendar; a card from Ideas or Considering moves to Decided. Drag a placed card back here to take it off."
-          : "Cards in Decided without a day yet. Drag one onto the calendar, or drag a placed card back here to take it off. Click any card for its details."}</div>
+        <div class="muted small">Cards without a day yet. Drag one onto the calendar; a card from Ideas or Considering moves to Decided. Drag a placed card back here to take it off.</div>
         ${blocksHtml}
         ${outsideIdeas.length ? `
           <div class="sidebar-outside-head">Outside the trip dates</div>
@@ -3956,6 +3937,11 @@ function itineraryTabHtml(trip) {
   `;
 }
 
+
+// Cards with no day yet, from every stage, as the filters leave them.
+function unplacedIdeas(tripId) {
+  return applyIdeaFilters(getIdeas(tripId).filter((i) => !(i.scheduled && i.scheduled.date)));
+}
 
 function handleCloseCalendarPopover() {
   openCalendarPopoverIdeaId = null;
@@ -4072,7 +4058,9 @@ function phoneDayHtml(trip, cal) {
   const day = phoneDayKey(trip);
   const days = scheduledDateRange(trip.startDate, daysBetweenDates(trip.startDate, trip.endDate) + 1);
   const index = days.indexOf(day);
-  const placing = phonePlacingId && cal.itineraryIdeas.find((i) => i.id === phonePlacingId);
+  // Looked up in every stage: Building blocks offer Ideas and Considering
+  // cards too.
+  const placing = phonePlacingId && getIdeas(trip.id).find((i) => i.id === phonePlacingId && !(i.scheduled && i.scheduled.date && !isPlacedOutsideTrip(i, trip.startDate, trip.endDate)));
   if (phonePlacingId && !placing) phonePlacingId = null; // placed or removed meanwhile
   const placingStay = placing && placing.activityType === "lodging";
   const noBed = (night) => cal.gaps.lodgingRuns.some((run) => run.start <= night && night < run.end);
@@ -4168,7 +4156,7 @@ function phoneDayHtml(trip, cal) {
       const n = daysBetweenDates(s.checkIn, day) + 1;
       const booked = isStayBooked(s.idea);
       night = `
-        <button type="button" class="pd-night${openIdeaId === s.idea.id ? " is-open" : ""}" onclick="${placing ? "" : `openCalendarCard(event, '${s.idea.id}')`}">
+        <button type="button" class="pd-night${openIdeaId === s.idea.id ? " is-open" : ""}${isFadedByFilters(s.idea) ? " is-filtered-out" : ""}" onclick="${placing ? "" : `openCalendarCard(event, '${s.idea.id}')`}">
           ${categoryTileHtml("lodging")}
           <span class="pd-text"><span class="t">${escapeHtml(s.idea.title)}</span><span class="s">Night ${n} of ${nights} · out ${shortDateLabel(s.checkOut)}</span></span>
           ${booked ? "" : `<span class="not-booked-tag">Not booked</span>`}
@@ -4257,14 +4245,20 @@ function phoneCardHtml(idea, sub, cls, placing, slot) {
   const canTake = placing && placing.activityType !== "lodging" && slot && !isLockedOnCalendar(idea);
   const action = canTake ? `handlePhonePlace('${slot}')` : placing ? "" : `openCalendarCard(event, '${idea.id}')`;
   const locked = isLockedOnCalendar(idea);
+  const removable = !placing && canRemoveFromCalendar(idea);
+  // The x sits beside the card's button, not inside it: a button can't
+  // hold another button.
   return `
+    <div class="pd-card-wrap${removable ? " has-x" : ""}${isFadedByFilters(idea) ? " is-filtered-out" : ""}">
     <button type="button" class="pd-card ${cls || ""}${canTake ? " can-over" : ""}${openIdeaId === idea.id ? " is-open" : ""}"
             data-popover-anchor="${idea.id}" onclick="${action}"
             title="${escapeHtml(idea.title)}${locked ? " · placed by its booked dates" : ""}">
       ${categoryTileHtml(idea.activityType)}
       <span class="pd-text"><span class="t">${escapeHtml(idea.title)}</span>${sub ? `<span class="s">${escapeHtml(sub)}</span>` : ""}</span>
       ${locked ? boardIconSvg("i-pin", "pd-lock") : ""}
-    </button>`;
+    </button>
+    ${removable ? `<button type="button" class="pd-x" aria-label="Remove ${escapeHtml(idea.title)} from this day" onclick="removeFromCalendar(event, '${idea.id}')">${boardIconSvg("i-x")}</button>` : ""}
+    </div>`;
 }
 
 // An empty part of the day: "+ Add" opens Building blocks for this
@@ -4274,31 +4268,40 @@ function phoneSlotHtml(slot, text, placing) {
   return `<button type="button" class="pd-slot${placing ? " can" : ""}" onclick="${placing ? `handlePhonePlace('${slot}')` : `openPhoneBlocks('${slot}')`}">${placing ? "Place here" : text}</button>`;
 }
 
+// Every unplaced card, from every stage, like on a computer (LUV-112):
+// grouped by region, starting with where you are on this day.
 function phoneBlocksSheetHtml(trip, day, cal) {
   const slot = phoneSheet.slot;
   const slotLabel = slot === "allday" ? "All day" : (CALENDAR_SLOTS.find((s) => s.key === slot) || {}).label;
   const when = `${parseLocalDate(day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${slotLabel}`;
   // From an empty spot, only cards that can go in a part of the day.
   const fits = (i) => !slot || !AUTO_SCHEDULE_TYPES.includes(i.activityType);
-  const sub = (i) => i.activityType === "lodging" ? "Goes on a night"
-    : AUTO_SCHEDULE_TYPES.includes(i.activityType) ? "Placed by its departure date" : "";
+  const sub = (i) => i.activityType === "lodging" ? " · Goes on a night"
+    : AUTO_SCHEDULE_TYPES.includes(i.activityType) ? " · Placed by its departure date" : "";
   const row = (i, extra) => `
     <div class="pd-row">
       <button type="button" class="pd-card" onclick="handlePhoneSheetCard('${i.id}')">
         ${categoryTileHtml(i.activityType)}
-        <span class="pd-text"><span class="t">${escapeHtml(i.title)}</span>${extra || sub(i) ? `<span class="s">${escapeHtml(extra || sub(i))}</span>` : ""}</span>
+        <span class="pd-text"><span class="t">${escapeHtml(i.title)}</span><span class="s">${extra ? escapeHtml(extra) : `${stageDotHtml(columnKeyForIdea(i))}${KANBAN_COLUMN_LABELS[columnKeyForIdea(i)]}${sub(i)}`}</span></span>
       </button>
       ${slot ? "" : `<button type="button" class="pd-details" onclick="handlePhoneDetails(event, '${i.id}')">Details</button>`}
     </div>`;
-  const waiting = cal.unscheduledIdeas.filter(fits);
+  const pool = getIdeas(trip.id).filter((i) => !(i.scheduled && i.scheduled.date) && fits(i));
+  const hereKey = locationKey(cal.dayLocations[day] || "");
+  const groups = groupIdeasByRegion(applyIdeaFilters(pool), cal.dayLocations);
+  groups.sort((a, b) => (b.key === hereKey && !!hereKey) - (a.key === hereKey && !!hereKey));
   const outside = cal.outsideIdeas.filter(fits);
+  const picked = activeIdeaFilterCount() || ideaFilters.stages.length;
+  const still = sheetStillClass("blocks");
   return `
-    <div class="pd-sheet-back" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
-    <div class="pd-sheet" role="dialog" aria-label="Building blocks" data-swipe-close="closePhoneBlocks">
+    <div class="pd-sheet-back${still}" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+    <div class="pd-sheet blocks-sheet${still}" role="dialog" aria-label="Building blocks" data-swipe-close="closePhoneBlocks">
       <div class="pd-grab" aria-hidden="true"></div>
       <h3>${slot ? `Add to ${escapeHtml(when)}` : "Building blocks"}</h3>
-      <p class="pd-hint">${slot ? "Tap a card to put it here." : "Cards in Decided without a day yet. Tap one, then tap where it goes."}</p>
-      ${waiting.map((i) => row(i)).join("") || `<p class="pd-hint">Nothing waiting to be placed.</p>`}
+      <p class="pd-hint">${slot ? "Tap a card to put it here." : "Tap a card, then tap where it goes."} A card from Ideas or Considering moves to Decided.</p>
+      ${stageButtonHtml(pool, "sheet")}
+      ${groups.map((group) => `<div class="pd-group">${escapeHtml(group.name)}${hereKey && group.key === hereKey ? " · where you are this day" : ""}</div>${group.ideas.map((i) => row(i)).join("")}`).join("")
+        || `<p class="pd-hint">${picked && pool.length ? "No cards here match what you've picked." : "Nothing waiting to be placed."}</p>`}
       ${outside.length ? `<div class="pd-group">Outside the trip dates</div>${outside.map((i) => row(i, `Saved on ${outsidePlacementLabel(i).replace("&middot;", "·")}`)).join("")}` : ""}
     </div>`;
 }
@@ -4571,7 +4574,6 @@ function todayViewHtml(trip, cal) {
       ${night ? `<div class="pd-sec">Tonight</div>${night}` : ""}
       ${peek}
     </div>
-    <button type="button" class="od-fab" onclick="openTodaySheet('add')" aria-label="Add to this day">${boardIconSvg("i-plus")}</button>
     ${todaySheet ? todaySheetHtml(trip, cal) : ""}
   `;
 }
@@ -5055,8 +5057,15 @@ function allDayItemOn(tripId, dayKey, exceptId) {
 // went, names anything bumped, and offers Undo.
 function phonePlace(trip, idea, slot) {
   const day = phoneDayKey(trip);
+  // A card from Ideas or Considering moves to Decided as it's placed, the
+  // same as dropping one on a computer (calendarDrop).
+  const fromStage = columnKeyForIdea(idea);
+  const toDecided = fromStage !== "itinerary";
+  const backToStage = () => updateIdea(trip.id, idea.id, { selected: fromStage !== "ideas", finalized: false });
   const before = placementSnapshot(trip.id);
+  if (toDecided) updateIdea(trip.id, idea.id, { selected: true, finalized: true });
   if (!placeIdeaOnCalendar(trip.id, idea.id, day, slot)) {
+    if (toDecided) backToStage();
     showToast("That doesn't fit before the trip ends.");
     renderTabContent(trip);
     return;
@@ -5064,12 +5073,13 @@ function phonePlace(trip, idea, slot) {
   const bumped = bumpedSince(trip.id, before, idea.id);
   const slotLabel = slot === "allday" ? "All day" : (CALENDAR_SLOTS.find((s) => s.key === slot) || {}).label;
   const allDay = slot === "allday" ? null : allDayItemOn(trip.id, day, idea.id);
-  const msg = `Placed on ${shortDateLabel(day)} · ${slotLabel}${allDay ? `, an all-day day: ${allDay.title}` : ""}.${bumped.length ? ` ${bumped.map((b) => b.title).join(", ")} went back to Building blocks.` : ""}`;
+  const msg = `Placed on ${shortDateLabel(day)} · ${slotLabel}${allDay ? `, an all-day day: ${allDay.title}` : ""}${toDecided ? ", and moved to Decided" : ""}.${bumped.length ? ` ${bumped.map((b) => b.title).join(", ")} went back to Building blocks.` : ""}`;
   renderTabContent(trip);
   showToast(msg, {
     label: "Undo",
     run: () => {
       undoPlacement(trip.id, before, idea.id, bumped);
+      if (toDecided) backToStage();
       renderTabContent(getActiveTrip());
     }
   });
@@ -5085,9 +5095,11 @@ function handlePhonePlaceStay(day) {
   const checkOut = addDays(day, 1);
   const problem = stayEditProblem(trip, idea.id, day, checkOut);
   if (problem) { showToast(problem); renderTabContent(trip); return; }
+  const toDecided = columnKeyForIdea(idea) !== "itinerary";
+  if (toDecided) updateIdea(trip.id, idea.id, { selected: true, finalized: true });
   saveStayDates(trip, idea.id, day, checkOut);
   renderTabContent(trip);
-  showToast(`${idea.title} is tonight's stay (1 night). Change its nights in its panel.`);
+  showToast(`${idea.title} is tonight's stay (1 night)${toDecided ? " and moved to Decided" : ""}. Change its nights in its panel.`);
 }
 
 /* ---- Week tabs (LUV-22 redesign, step 4a) ---- */
@@ -5171,7 +5183,7 @@ function watchCalendarWeeks() {
 /* ---- The side panel, calendar version (LUV-22 redesign, step 4a) ---- */
 // Clicking a card on the calendar (or in Building blocks) opens the same
 // side panel as the Ideas board, with the calendar's own controls on
-// top: which day, which part of the day, how long, and Back to Building
+// top: which day, which part of the day, how long, and Remove from calendar,
 // blocks. Confirmed in round 2 (interaction 8). It replaces the small
 // popover that used to open under the card.
 function openCalendarCard(event, ideaId) {
@@ -5220,7 +5232,7 @@ function calendarPanelPlacementHtml(trip, idea) {
       </select></div>
     <div class="pf"><span>Time of day</span><div class="stage-pick slot-pick">${slotButtons}</div></div>
     ${length}
-    ${placed ? `<button type="button" class="panel-secondary" onclick="handleCalendarPanelUnplace()">${boardIconSvg("i-x")}Back to Building blocks</button>` : ""}`;
+    ${placed ? `<button type="button" class="panel-secondary" onclick="removeFromCalendar(event, '${idea.id}')">${boardIconSvg("i-x")}Remove from calendar</button>` : ""}`;
 }
 
 function calendarPanelHtml(trip, idea) {
@@ -5317,18 +5329,41 @@ function handleCalendarPanelLength(change) {
   refreshIdeaPanel();
 }
 
-function handleCalendarPanelUnplace() {
+/* ---- Taking a card off the calendar (LUV-112) ----
+   An x on the card itself (always there on a phone, on hover on a
+   computer) and the same button in its panel. The card goes back to
+   Building blocks and stays in Decided. Undo makes a stray tap harmless,
+   so it doesn't ask first.
+   Flights, timed transport and stays have no x: their booked dates put
+   them on the calendar, so they'd come straight back. */
+function canRemoveFromCalendar(idea) {
+  return !!(idea.scheduled && idea.scheduled.date) && idea.activityType !== "lodging" && !isLockedOnCalendar(idea);
+}
+
+function removeFromCalendar(event, ideaId) {
+  if (event) event.stopPropagation();
   const trip = getActiveTrip();
-  unscheduleIdea(trip.id, openIdeaId);
-  refreshIdeaPanel();
-  renderTabContent(trip);
+  const idea = getIdeas(trip.id).find((i) => i.id === ideaId);
+  if (!idea || !canRemoveFromCalendar(idea)) return;
+  const was = { ...idea.scheduled };
+  unscheduleIdea(trip.id, ideaId);
+  if (openIdeaId === ideaId) closeIdeaPanel();
+  else renderTabContent(trip);
+  const day = parseLocalDate(was.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  showToast(`Removed from ${day}. It's back in Building blocks.`, {
+    label: "Undo",
+    run: () => {
+      scheduleIdea(trip.id, ideaId, was);
+      renderTabContent(getActiveTrip());
+    }
+  });
 }
 
 // Building blocks grouped by region (LUV-95): regions in the order the
 // Location row visits them, then any other regions A-Z, then cards with
 // no region. Each heading carries its region's key, so the region of the
 // week you're looking at can be highlighted (setActiveCalendarWeek).
-function buildingBlockGroupsHtml(trip, ideas, dayLocations) {
+function groupIdeasByRegion(ideas, dayLocations) {
   const order = [];
   const names = new Map();
   Object.keys(dayLocations).sort().forEach((day) => {
@@ -5347,15 +5382,19 @@ function buildingBlockGroupsHtml(trip, ideas, dayLocations) {
     ...[...groups.keys()].filter((k) => k && !order.includes(k)).sort((a, b) => names.get(a).localeCompare(names.get(b))),
     ...(groups.has("") ? [""] : [])
   ];
-  return keys.map((k) => `
-    <div class="bb-region" data-region="${escapeHtml(k)}">${k ? escapeHtml(names.get(k)) : "No region"}</div>
-    ${groups.get(k).map(calendarSidebarCardHtml).join("")}`).join("");
+  return keys.map((key) => ({ key, name: key ? names.get(key) : "No region", ideas: groups.get(key) }));
+}
+
+function buildingBlockGroupsHtml(trip, ideas, dayLocations) {
+  return groupIdeasByRegion(ideas, dayLocations).map((group) => `
+    <div class="bb-region" data-region="${escapeHtml(group.key)}">${escapeHtml(group.name)}</div>
+    ${group.ideas.map(calendarSidebarCardHtml).join("")}`).join("");
 }
 
 // Highlights the regions you're in during week `w`.
 function highlightBlocksForWeek(w) {
   const trip = getActiveTrip();
-  if (!trip || !isPlanningDesktop()) return;
+  if (!trip || !hasPlanningRow()) return;
   const week = calendarWeeksForTrip(trip.startDate, trip.endDate)[w];
   if (!week) return;
   const locs = getDayLocations(trip.id);
@@ -6581,7 +6620,7 @@ function calendarPlacedCardHtml(idea, trip, span, isLastSegment, isFirstSegment,
   const timeLabel = placedCardTimeLabel(idea, firstSegment, lastSegment);
 
   // The redesign moved the old - / + / x buttons into the side panel
-  // (Length, and Back to Building blocks); step 4b adds stretching by
+  // (Length, and Remove from calendar); step 4b adds stretching by
   // the card's edge. A bar cut by the end of a week gets a squared-off
   // end, and its next-week piece says so (round 2: "Rental car
   // (continued)"), like Google, Apple and Outlook calendars.
@@ -6594,9 +6633,7 @@ function calendarPlacedCardHtml(idea, trip, span, isLastSegment, isFirstSegment,
   const handle = isInteractive && !locked && lastSegment
     ? `<span class="stretch-handle ${slotKey === "allday" ? "stretch-right" : "stretch-bottom"}" title="Drag to make it longer or shorter" onpointerdown="calStretchDown(event, '${idea.id}')"></span>`
     : "";
-  // A card the Planning filter would hide fades instead (LUV-100), so a
-  // booked day never looks free.
-  const filteredOut = isPlanningDesktop() && activeIdeaFilterCount() > 0 && !applyIdeaFilters([idea]).length;
+  const filteredOut = isFadedByFilters(idea);
   const segClasses = `${firstSegment ? "" : " seg-continued-start"}${lastSegment ? "" : " seg-continued-end"}${locked ? " is-locked" : ""}${filteredOut ? " is-filtered-out" : ""}`;
   const fullTitle = `${idea.title}${timeLabel ? ` · ${formatTimeShort(timeLabel)}` : ""}`;
 
@@ -6613,6 +6650,8 @@ function calendarPlacedCardHtml(idea, trip, span, isLastSegment, isFirstSegment,
       </div>
       ${timeLabel ? `<div class="placed-time-row">${escapeHtml(formatTimeShort(timeLabel))}</div>` : ""}
       ${handle}
+      ${isInteractive && lastSegment && canRemoveFromCalendar(idea) ? `<button type="button" class="placed-x" aria-label="Remove ${escapeHtml(idea.title)} from the calendar" title="Remove from calendar"
+        onpointerdown="event.stopPropagation()" onkeydown="event.stopPropagation()" onclick="removeFromCalendar(event, '${idea.id}')">${boardIconSvg("i-x")}</button>` : ""}
     </div>
   `;
 }
