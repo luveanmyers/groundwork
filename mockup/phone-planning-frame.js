@@ -97,119 +97,95 @@ if (MK_NEW) {
   };
   const mkAddButton = () => `<button type="button" class="head-icon-btn is-add" onclick="handleAddIdeaButton()" aria-label="Add idea">${boardIconSvg("i-plus")}</button>`;
   // Round 2: Today's floating + covered the page, so it moves.
-  /* ---- Rounds 3 and 4: slimmer stages that show how they work ----
-     "title": the current stage in the middle, its neighbors at the edges
-     with arrows, and the edge of the next stage's cards showing.
-     "menu": one button with the current stage; tapping it lists all three.
-     Both explain themselves once, on the first visit to the board. */
-  let mkTipSeen = false;
-  const mkHand = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11.5V5.2a1.6 1.6 0 0 1 3.2 0v5l4.6.9a2.4 2.4 0 0 1 1.9 2.7l-.6 3.7a4 4 0 0 1-4 3.4h-1.9a4 4 0 0 1-3.1-1.5l-3.6-4.5a1.5 1.5 0 0 1 2.2-2z"/></svg>`;
-  const mkTip = () => mkTipSeen || MK_STAGE === "menu" ? "" : `
-    <div class="mk-tip" id="mk-tip" role="note"><span class="mk-hand ${MK_STAGE}">${mkHand}</span>
-      <p>${MK_STAGE === "title" ? "<b>Swipe the cards</b> to see Considering and Decided." : "<b>Tap the stage name</b> to switch to Considering or Decided."}</p>
-      <button type="button" onclick="mkTipDone()">Got it</button></div>`;
-  window.mkTipDone = () => {
-    if (mkTipSeen) return;
-    mkTipSeen = true;
-    const tip = document.getElementById("mk-tip");
-    if (tip) tip.remove();
-    document.getElementById("phone-stage-track")?.classList.remove("mk-nudge");
+  /* ---- Round 6: one stage choice for Board, Map and Calendar ----
+     The same button everywhere, starting on All stages. It writes to
+     ideaFilters.stages, the shared filter the computer already uses, so
+     a choice made in one view holds in the others. Region, category and
+     reservation stay in Filters.
+     On the calendar, stage only decides which cards Building blocks
+     offers. Everything already on the calendar is Decided, so fading by
+     stage would gray out the whole trip. */
+  let mkMenuOpen = false;
+  mapStagesFor = () => [];
+  const mkNoStage = (fn) => {
+    const keep = ideaFilters.stages;
+    ideaFilters.stages = [];
+    try { return fn(); } finally { ideaFilters.stages = keep; }
   };
-  const stages0 = phoneStagesHtml;
-  phoneStagesHtml = (trip, ideas) => {
-    const html = stages0(trip, ideas);
-    if (MK_V !== "a" || !["title", "menu"].includes(MK_STAGE)) return html;
-    const menu = MK_STAGE === "menu" ? `
-      <div class="mk-stagebar"><button type="button" class="mk-stagebtn" id="mk-stagebtn" onclick="mkStageMenu()" aria-haspopup="listbox" aria-expanded="false"></button>
-        <div class="mk-stagemenu" id="mk-stagemenu" role="listbox" hidden></div></div>` : "";
-    return menu + html.replace('<div class="phone-stage-viewport"', `${mkTip()}<div class="phone-stage-viewport"`);
-  };
-  window.mkStageMenu = (open) => {
-    const menu = document.getElementById("mk-stagemenu"), btn = document.getElementById("mk-stagebtn");
-    if (!menu) return;
-    menu.hidden = open === undefined ? !menu.hidden : !open;
-    mkMapMenuOpen = !menu.hidden && planningView() === "map";
-    btn.setAttribute("aria-expanded", !menu.hidden);
-    if (!menu.hidden) mkTipDone();
-  };
-  // Capture, because Google's map keeps its own taps to itself.
-  document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".mk-stagebar")) mkStageMenu(false); }, true);
-
-  /* The same button on the map. Here it also offers All stages, and
-     stages combine (the app's own map rules, toggleMapStage()), so the
-     list stays open while you choose. */
-  let mkMapMenuOpen = false;
-  // On a tablet the map picks stages the phone's way, not the computer's.
   const mkAsNarrow = (fn) => {
     const keep = isPlanningDesktop;
     isPlanningDesktop = () => false;
     try { return fn(); } finally { isPlanningDesktop = keep; }
   };
+  const count0 = activeIdeaFilterCount;
+  activeIdeaFilterCount = () => (mkNarrow() ? mkNoStage(count0) : count0());
+  isAnyIdeaFilterActive = () => activeIdeaFilterCount() > 0 || ideaFilters.stages.length > 0;
+  const apply0 = applyIdeaFilters;
+  applyIdeaFilters = (ideas) => {
+    const placed = currentTab === "itinerary" && ideas.length === 1 && ideas[0].scheduled && ideas[0].scheduled.date;
+    return mkNarrow() && placed ? mkNoStage(() => apply0(ideas)) : apply0(ideas);
+  };
+  const mkClear = () => { ideaFilters = { ...defaultIdeaFilters(), stages: ideaFilters.stages }; renderTabContent(getActiveTrip()); };
+  handleClearIdeaFilters = mkClear;
+  const chips0 = filterChipsHtml;
+  filterChipsHtml = () => mkNoStage(chips0);
   const filterPop0 = ideaFilterPopoverHtml;
   ideaFilterPopoverHtml = (ideas) => mkAsNarrow(() => filterPop0(ideas));
-  // A tablet's map gets Add idea too, like the phone's.
-  const toolbar0 = planningToolbarHtml;
-  planningToolbarHtml = (trip) => {
-    const html = toolbar0(trip);
-    if (planningView() !== "map") return html;
-    return html.replace('<div class="filter-wrap">', `<div class="add-wrap">
-        <button type="button" class="pill-btn" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-expanded="${isMapQuickAddOpen}">${boardIconSvg("i-plus")}Add idea</button>
-        ${isMapQuickAddOpen ? `<div class="add-popover" role="dialog" aria-label="Add an idea">${quickAddFormHtml("qa-map-input")}<p class="muted small">Press Enter to add it to Ideas. The pin drops once the map finds the place.</p></div>` : ""}
-      </div><div class="filter-wrap">`) + (isMapQuickAddOpen ? `<div class="filter-overlay" onclick="closeQuickAdd()"></div>` : "");
+
+  const mkStageBar = (trip, where, pool) => {
+    const ideas = mkNoStage(() => apply0(pool || getIdeas(trip.id)));
+    const on = KANBAN_COLUMN_ORDER.filter((k) => ideaFilters.stages.includes(k));
+    const n = (k) => ideas.filter((i) => columnKeyForIdea(i) === k).length;
+    const dot = (k) => `<span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[k]}"></span>`;
+    const label = !on.length ? "All stages" : on.length > 1 && where === "row" ? `${on.length} stages` : on.map((k) => KANBAN_COLUMN_LABELS[k]).join(" + ");
+    const total = on.length ? on.reduce((a, k) => a + n(k), 0) : ideas.length;
+    const row = (k, text, sel, c) => `<button type="button" role="option" aria-selected="${sel}" onclick="mkPickStage('${k}')">${k === "all" ? "" : dot(k)}${text}<b>${c}</b>${sel ? boardIconSvg("i-check") : "<i></i>"}</button>`;
+    return `
+      <div class="mk-stagebar in-${where}"><button type="button" class="mk-stagebtn" id="mk-stagebtn" onclick="mkStageMenu()" aria-haspopup="listbox" aria-expanded="${mkMenuOpen}">${on.map(dot).join("")}${label}<b>${total}</b>${boardIconSvg("i-chevron")}</button>
+        <div class="mk-stagemenu" id="mk-stagemenu" role="listbox" aria-multiselectable="true" ${mkMenuOpen ? "" : "hidden"}>${row("all", "All stages", !on.length, ideas.length)}${KANBAN_COLUMN_ORDER.map((k) => row(k, KANBAN_COLUMN_LABELS[k], on.includes(k), n(k))).join("")}</div></div>`;
+  };
+  // All stands alone; stages combine; picking all three is All again.
+  window.mkPickStage = (key) => {
+    let on = ideaFilters.stages;
+    on = key === "all" ? [] : on.includes(key) ? on.filter((k) => k !== key) : [...on, key];
+    ideaFilters.stages = on.length === 3 ? [] : on;
+    if (mkOnMap() && window.setoutMap) window.setoutMap.refitNextDraw();
+    renderTabContent(getActiveTrip());
+  };
+  window.mkStageMenu = (open) => {
+    const menu = document.getElementById("mk-stagemenu"), btn = document.getElementById("mk-stagebtn");
+    if (!menu) { mkMenuOpen = false; return; }
+    menu.hidden = open === undefined ? !menu.hidden : !open;
+    mkMenuOpen = !menu.hidden;
+    btn.setAttribute("aria-expanded", mkMenuOpen);
+  };
+  // Capture, because Google's map keeps its own taps to itself.
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".mk-stagebar")) mkStageMenu(false); }, true);
+
+  // The phone board: one list, with a heading for each stage showing.
+  phoneStagesHtml = (trip, ideas) => {
+    const show = KANBAN_COLUMN_ORDER.filter((k) => !ideaFilters.stages.length || ideaFilters.stages.includes(k));
+    return `${mkStageBar(trip, "board")}<div class="mk-list">${show.map((k) => {
+      const cards = sortColumnIdeas(k, ideas.filter((i) => columnKeyForIdea(i) === k));
+      return `<section><h2 class="mk-sec"><span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[k]}"></span>${KANBAN_COLUMN_LABELS[k]}<b>${cards.length}</b></h2>
+        ${cards.map((i) => kanbanCardHtml(trip, i, k)).join("") || `<p class="mk-none">${activeIdeaFilterCount() ? "No cards match the filters." : PHONE_EMPTY_TEXT[k]}</p>`}</section>`;
+    }).join("")}</div>`;
   };
   const mapView0 = mapViewHtml;
   mapViewHtml = (ideas) => {
     if (MK_V !== "a" || !mkNarrow()) return mapView0(ideas);
-    const html = mkAsNarrow(() => mapView0(ideas));
-    const on = mapStagesFor(getActiveTrip().id);
-    const n = (k) => ideas.filter((i) => columnKeyForIdea(i) === k).length;
-    const dot = (k) => `<span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[k]}"></span>`;
-    const label = !on.length ? "All stages" : KANBAN_COLUMN_ORDER.filter((k) => on.includes(k)).map((k) => KANBAN_COLUMN_LABELS[k]).join(" + ");
-    const count = on.length ? on.reduce((a, k) => a + n(k), 0) : ideas.length;
-    const row = (k, text, sel, c) => `<button type="button" role="option" aria-selected="${sel}" onclick="toggleMapStage('${k}')">${k === "all" ? "" : dot(k)}${text}<b>${c}</b>${sel ? boardIconSvg("i-check") : "<i></i>"}</button>`;
-    return `
-      <div class="mk-stagebar on-map"><button type="button" class="mk-stagebtn" id="mk-stagebtn" onclick="mkStageMenu()" aria-haspopup="listbox" aria-expanded="${mkMapMenuOpen}">${on.map(dot).join("")}${label}<b>${count}</b>${boardIconSvg("i-chevron")}</button>
-        <div class="mk-stagemenu" id="mk-stagemenu" role="listbox" aria-multiselectable="true" ${mkMapMenuOpen ? "" : "hidden"}>${row("all", "All stages", !on.length, ideas.length)}${KANBAN_COLUMN_ORDER.map((k) => row(k, KANBAN_COLUMN_LABELS[k], on.includes(k), n(k))).join("")}</div></div>${html}`;
+    return (mkPhone() ? mkStageBar(getActiveTrip(), "map") : "") + mkAsNarrow(() => mapView0(ideas));
   };
-  const placeStage0 = placePhoneStage;
-  placePhoneStage = (pos, ms) => {
-    placeStage0(pos, ms);
-    const tabs = document.getElementById("phone-stage-tabs");
-    if (!tabs || MK_V !== "a") return;
-    const now = Math.max(0, Math.min(2, Math.round(pos)));
-    // Any real swipe means you've got it.
-    if (Math.abs(pos - KANBAN_COLUMN_ORDER.indexOf(phoneIdeasStage)) > 0.15) mkTipDone();
-    if (MK_STAGE === "title") {
-      const w = tabs.clientWidth;
-      tabs.querySelectorAll("button").forEach((b, i) => {
-        b.classList.toggle("mk-prev", i < now);
-        b.classList.toggle("mk-next", i > now);
-        const d = i - pos, near = Math.max(0, 1 - Math.abs(d)), bw = b.offsetWidth, scale = 0.92 + 0.08 * near;
-        const middle = (w - bw) / 2, edge = d < 0 ? 10 - bw * 0.04 : w - bw - 10 + bw * 0.04;
-        const x = Math.abs(d) <= 1 ? middle + (edge - middle) * Math.abs(d) : edge + Math.sign(d) * (Math.abs(d) - 1) * w;
-        b.style.transition = ms && !prefersReducedMotion ? `transform ${ms}ms ${PHONE_STAGE_EASE}, opacity ${ms}ms` : "none";
-        b.style.transform = `translateX(${x}px) scale(${scale})`;
-        b.style.opacity = Math.abs(d) > 1.5 ? 0 : 1;
-        b.style.visibility = Math.abs(d) > 1.5 && !ms ? "hidden" : "visible";
-      });
-    }
-    if (MK_STAGE === "menu") {
-      const n = (i) => tabs.querySelectorAll("button")[i].querySelector("b").textContent;
-      const dot = (k) => `<span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[k]}"></span>`;
-      const k = KANBAN_COLUMN_ORDER[now];
-      document.getElementById("mk-stagebtn").innerHTML = `${dot(k)}${KANBAN_COLUMN_LABELS[k]}<b>${n(now)}</b>${boardIconSvg("i-chevron")}`;
-      document.getElementById("mk-stagemenu").innerHTML = KANBAN_COLUMN_ORDER.map((key, i) => `<button type="button" role="option" aria-selected="${i === now}" onclick="goPhoneStage('${key}')">${dot(key)}${KANBAN_COLUMN_LABELS[key]}<b>${n(i)}</b>${i === now ? boardIconSvg("i-check") : "<i></i>"}</button>`).join("");
-    }
+  // On a tablet it sits in the row, in the same place for all three views.
+  const toolbar0 = planningToolbarHtml;
+  planningToolbarHtml = (trip) => {
+    const add = planningView() !== "map" ? "" : `<div class="add-wrap">
+        <button type="button" class="pill-btn" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-expanded="${isMapQuickAddOpen}">${boardIconSvg("i-plus")}Add idea</button>
+        ${isMapQuickAddOpen ? `<div class="add-popover" role="dialog" aria-label="Add an idea">${quickAddFormHtml("qa-map-input")}<p class="muted small">Press Enter to add it to Ideas. The pin drops once the map finds the place.</p></div>` : ""}
+      </div>`;
+    return toolbar0(trip).replace('<div class="filter-wrap">', `${add}${mkStageBar(trip, "row")}<div class="filter-wrap">`)
+      + (isMapQuickAddOpen ? `<div class="filter-overlay" onclick="closeQuickAdd()"></div>` : "");
   };
-  // The cards lean toward the next stage and back, twice, the first time.
-  const wire0 = wirePhoneStages;
-  wirePhoneStages = () => {
-    wire0();
-    const track = document.getElementById("phone-stage-track");
-    if (MK_V === "a" && MK_STAGE === "title" && !mkTipSeen && track && !prefersReducedMotion) track.classList.add("mk-nudge");
-  };
-  const goStage0 = goPhoneStage;
-  goPhoneStage = (key) => { goStage0(key); mkStageMenu(false); mkTipDone(); };
   // Scrolling down the cards hides the stage line; scrolling back up a
   // little brings it back, without going all the way to the top.
   let mkLastY = 0;
@@ -245,8 +221,7 @@ if (MK_NEW) {
   };
   const mkFilterSheet = (trip) => {
     if (!mkFiltersOpen) return "";
-    const all = getIdeas(trip.id), onMap = planningView() === "map" ? mapStagesFor(trip.id) : [],
-      shown = applyIdeaFilters(all).filter((i) => !onMap.length || onMap.includes(columnKeyForIdea(i))).length;
+    const all = getIdeas(trip.id), shown = applyIdeaFilters(all).length;
     const chip = (on, click, label, dot) => `<button type="button" class="mk-chip${on ? " on" : ""}" aria-pressed="${on}" onclick="${click}">${dot ? `<span class="kanban-column-dot" style="background:${dot}"></span>` : ""}${escapeHtml(label)}</button>`;
     // Tapping the chip that's on turns it back off, so there's no "All" chip.
     const one = (key, value, label) => chip(ideaFilters[key] === value, `handleIdeaFilterChange('${key}', '${ideaFilters[key] === value ? "all" : value}')`, label);
@@ -261,7 +236,7 @@ if (MK_NEW) {
         ${group("Region", regions.map((r) => one("region", r, r)).join(""))}
         ${group("Category", types.map((t) => one("activityType", t, activityTypeLabel(t))).join(""))}
         ${group("Reservation", [["needs_reservation", "Needs reservation"], ["reserved", "Reserved"], ["not_needed", "Not needed"]].map(([v, l]) => one("reservation", v, l)).join(""))}
-        <div class="mk-ffoot"><button type="button" class="mk-clear" onclick="handleClearIdeaFilters()" ${isAnyIdeaFilterActive() ? "" : "disabled"}>Clear all</button>
+        <div class="mk-ffoot"><button type="button" class="mk-clear" onclick="handleClearIdeaFilters()" ${activeIdeaFilterCount() ? "" : "disabled"}>Clear all</button>
         <button type="button" class="mk-done" onclick="slideClosed(this.closest('.pd-sheet'))">Show ${shown} ${shown === 1 ? "card" : "cards"}</button></div>
       </div>`;
     mkSheetFresh = false;
@@ -358,7 +333,7 @@ if (MK_NEW) {
     if (MK_V !== "a") return;
     if (mkNarrow()) { mkHeader(trip); if (mkOnMap()) sizePhoneMap(); }
     const [ideas, cal] = document.querySelectorAll(".tab-bar .tab-btn");
-    ideas.textContent = "Planning";
+    ideas.textContent = "Planning"; mkBlocksDrawn = false;
     ideas.classList.toggle("active", isPlanningTab(currentTab));
     ideas.setAttribute("onclick", "openPlanning()");
     cal.remove();
@@ -374,7 +349,7 @@ if (MK_NEW) {
     if (!mkPhone() || !isAnyIdeaFilterActive()) return;
     const empty = document.querySelector(".mv-empty");
     if (empty) empty.textContent = "No cards match the filters.";
-    const ok = new Set(applyIdeaFilters(getIdeas(trip.id)).map((i) => i.id));
+    const ok = new Set(mkNoStage(() => apply0(getIdeas(trip.id))).map((i) => i.id));
     document.querySelectorAll("#tab-content .pd-view [onclick*=openCalendarCard]").forEach((el) => {
       const id = /'([^']+)'\)$/.exec(el.getAttribute("onclick"));
       if (id && !ok.has(id[1])) el.classList.add("mk-dim");
@@ -386,10 +361,16 @@ if (MK_NEW) {
   const unplaced = (trip) => applyIdeaFilters(getIdeas(trip.id).filter((i) => !(i.scheduled && i.scheduled.date)));
   const day0 = phoneDayHtml;
   phoneDayHtml = (trip, cal) => day0(trip, { ...cal, itineraryIdeas: [...cal.itineraryIdeas, ...getIdeas(trip.id).filter((i) => columnKeyForIdea(i) !== "itinerary")] });
+  let mkBlocksDrawn = false;
+  const closeBlocks0 = closePhoneBlocks;
+  closePhoneBlocks = () => { mkBlocksDrawn = false; closeBlocks0(); };
   phoneBlocksSheetHtml = (trip, day, cal) => {
     const slot = phoneSheet.slot;
     const label = slot === "allday" ? "All day" : (CALENDAR_SLOTS.find((s) => s.key === slot) || {}).label;
     const when = `${parseLocalDate(day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${label}`;
+    const pool = getIdeas(trip.id).filter((i) => !(i.scheduled && i.scheduled.date) && (!slot || !AUTO_SCHEDULE_TYPES.includes(i.activityType)));
+    const still = mkBlocksDrawn && phoneSheet ? " mk-still" : "";
+    mkBlocksDrawn = true;
     const cards = unplaced(trip).filter((i) => !slot || !AUTO_SCHEDULE_TYPES.includes(i.activityType));
     const here = cal.dayLocations[day];
     const route = [...new Set(Object.keys(cal.dayLocations).sort().map((d) => cal.dayLocations[d]))];
@@ -399,12 +380,13 @@ if (MK_NEW) {
         <span class="pd-text"><span class="t">${escapeHtml(i.title)}</span><span class="s"><span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[columnKeyForIdea(i)]}"></span> ${KANBAN_COLUMN_LABELS[columnKeyForIdea(i)]}</span></span></button>
         ${slot ? "" : `<button type="button" class="pd-details" onclick="handlePhoneDetails(event, '${i.id}')">Details</button>`}</div>`;
     return `
-      <div class="pd-sheet-back" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
-      <div class="pd-sheet" role="dialog" aria-label="Building blocks" data-swipe-close="closePhoneBlocks">
+      <div class="pd-sheet-back${still}" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+      <div class="pd-sheet mk-blocks${still}" role="dialog" aria-label="Building blocks" data-swipe-close="closePhoneBlocks">
         <div class="pd-grab" aria-hidden="true"></div>
         <h3>${slot ? `Add to ${escapeHtml(when)}` : "Building blocks"}</h3>
         <p class="pd-hint">${slot ? "Tap a card to put it here." : "Tap a card, then tap where it goes."} A card from Ideas or Considering moves to Decided.</p>
-        ${regions.map((r) => `<div class="pd-group">${escapeHtml(r)}${r === here ? " · where you are this day" : ""}</div>${cards.filter((c) => c.region === r).map(row).join("")}`).join("") || `<p class="pd-hint">${isAnyIdeaFilterActive() ? "No cards match the filters." : "Every card has a day."}</p>`}
+        ${mkStageBar(trip, "sheet", pool)}
+        ${regions.map((r) => `<div class="pd-group">${escapeHtml(r)}${r === here ? " · where you are this day" : ""}</div>${cards.filter((c) => c.region === r).map(row).join("")}`).join("") || `<p class="pd-hint">${isAnyIdeaFilterActive() ? "No cards here match what you've picked." : "Every card has a day."}</p>`}
       </div>`;
   };
   // Placing a card from Ideas or Considering moves it to Decided; Undo
@@ -437,7 +419,9 @@ if (MK_NEW) {
 function mkStartView() {
   currentTab = MK.get("when") === "trip" ? "itinerary" : "ideas";
   ideasView = MK.get("view") === "map" ? "map" : "board";
+  if (MK.get("view") === "cal") currentTab = "itinerary";
   if (currentTab === "itinerary") mkSettings.planningViews = { mk: "cal" };
 }
 
 mkBoot();
+if (MK.get("blocks")) openPhoneBlocks("afternoon");

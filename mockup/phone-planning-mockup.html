@@ -21,8 +21,8 @@ iframe.tab { width: 768px; height: 960px; border-radius: 22px; }
 <script>
 let scr = "phone", sync = "synced";
 const F = {
-  phone: [["v=a&view=map", "", "Map", "Full screen, opening on the whole trip."], ["v=a", "", "Board", "Tap the trip's name for Edit, Share and sync."], ["v=a&when=trip", "", "Calendar, during the trip", "+ sits in the top row."]],
-  tablet: [["v=a&view=map", "tab", "Tablet, held upright", "Same one-line header, full-width map and stage button as the phone."]],
+  phone: [["v=a", "", "Try it here", "Pick a stage, then switch between Board, Map and Calendar. Your choice carries over."], ["v=a&view=cal&blocks=1", "", "Calendar: Building blocks", "The same stage choice decides which cards you're offered."], ["v=a&when=trip", "", "Calendar, during the trip", "Today shows your plan, so it has no stage button."]],
+  tablet: [["v=a", "tab", "Tablet, held upright", "The stage button sits in the top row for all three views."]],
   now: [["v=now", "", "Board", "The app today."], ["v=now&view=map", "", "Map", "The app today."]]
 };
 function draw() {
