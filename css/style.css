@@ -1110,7 +1110,8 @@ body.is-dragging-card, body.is-dragging-card * { cursor: grabbing !important; }
 .mv-message { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; font-size: .9rem; font-weight: 600; color: var(--ink-soft); }
 .mv-empty { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: calc(100% - 40px); padding: 10px 16px; border-radius: 14px;
   background: rgba(255,255,255,.95); box-shadow: var(--shadow-card); font-size: .84rem; font-weight: 600; color: var(--ink-soft); text-align: center; }
-.mv-credit { position: absolute; left: 8px; bottom: 6px; font-size: .64rem; color: #6b6878; background: rgba(255,255,255,.75); padding: 1px 6px; border-radius: 6px; }
+/* Above Google's own logo and credits, which have to stay readable. */
+.mv-credit { position: absolute; left: 8px; bottom: 30px; font-size: .64rem; color: #6b6878; background: rgba(255,255,255,.75); padding: 1px 6px; border-radius: 6px; }
 .mv-credit a { color: inherit; }
 
 .mv-fit { position: absolute; top: 14px; right: 62px; z-index: 2; border: 0; background: #fff; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: .8rem; font-weight: 650; box-shadow: var(--shadow-card); cursor: pointer; }
