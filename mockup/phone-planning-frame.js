@@ -65,7 +65,7 @@ function mkBoot() {
   markSyncReady();
   setActiveTrip("mk");
   currentScreen = "trip";
-  if (typeof syncStatus !== "undefined") syncStatus = "synced";
+  if (typeof syncStatus !== "undefined") syncStatus = MK.get("sync") || "synced";
   phoneDay = mkDay(5);
   if (typeof mkStartView === "function") mkStartView();
   handleAuthChange({ uid: "mk", email: "luvean@example.com", displayName: "Luvean" });
@@ -77,6 +77,8 @@ const mkPhone = () => window.innerWidth <= 640;
 document.documentElement.dataset.v = MK_V;
 document.documentElement.dataset.stage = MK_STAGE;
 document.documentElement.dataset.add = MK_ADD;
+const MK_HD = MK.get("hd") || "sheet";       // header: icons | sheet
+document.documentElement.dataset.hd = MK_HD;
 let mkFiltersOpen = false, mkSheetFresh = false;
 
 if (MK_NEW) {
@@ -281,10 +283,59 @@ if (MK_NEW) {
     if (row) slot.style.top = `${row.offsetTop + row.offsetHeight / 2 - 20}px`;
   };
 
+  /* ---- Round 5: a one-line header, and no menu ----
+     Everything in the menu is on Home already, or in Sync and account.
+     "icons": Edit, Share and sync as icons, top right.
+     "sheet": tapping the trip's name opens them; sync only shows up in
+     the header when something hasn't synced. */
+  let mkTripOpen = false;
+  const mkCloud = (state) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 7.2 9.1 4.7 4.7 0 0 0 7 18.5z"/>${state === "synced" ? `<path d="m9.4 13.6 2 2 3.6-3.8"/>` : state === "offline" ? `<path d="M4 4l16 17"/>` : `<path d="M12 11.4v2.4l1.6 1"/>`}</svg>`;
+  const mkDates = (t) => {
+    const a = parseLocalDate(t.startDate), b = parseLocalDate(t.endDate), m = (d) => d.toLocaleDateString("en-US", { month: "short" });
+    return `${m(a)} ${a.getDate()} – ${m(a) === m(b) ? "" : m(b) + " "}${b.getDate()}, ${b.getFullYear()}`;
+  };
+  window.mkTripSheet = (open) => { mkTripOpen = open; renderTripScreen(getActiveTrip()); };
+  window.mkCloseTrip = () => mkTripSheet(false);
+  window.mkTripGo = (fn) => { mkTripOpen = false; fn(); };
+  const mkHeader = (trip) => {
+    const others = (trip.memberEmails || []).length - 1;
+    const back = `<button type="button" class="mk-back" onclick="goHome()" aria-label="All trips"><i></i></button>`;
+    const name = `<span class="mk-name">${escapeHtml(trip.name)}</span>`;
+    const sync = SYNC_STATUS_LABELS[syncStatus];
+    const header = document.querySelector(".app-header");
+    header.classList.add("mk-hd");
+    header.innerHTML = MK_HD === "icons" ? `${back}
+      <div class="mk-title"><h1>${name}</h1><small>${mkDates(trip)}</small></div>
+      <button type="button" class="mk-ic" onclick="openEditTripPanel()" aria-label="Edit trip">${pencilIconSvg()}</button>
+      <button type="button" class="mk-ic" onclick="openSharePanel()" aria-label="${others ? `Shared with ${others}` : "Share"}">${peopleIconSvg()}${others ? `<b>${others}</b>` : ""}</button>
+      <button type="button" class="mk-ic ${syncStatus}" onclick="openAccountPanel()" aria-label="${sync.replace("&hellip;", "")}. Sync and account">${mkCloud(syncStatus)}</button>`
+    : `${back}
+      <h1 class="mk-title"><button type="button" onclick="mkTripSheet(true)" aria-haspopup="dialog">${name}${boardIconSvg("i-chevron")}</button></h1>
+      ${syncStatus === "synced" ? "" : `<button type="button" class="mk-syncpill" onclick="openAccountPanel()">${mkCloud(syncStatus)}${sync}</button>`}`;
+    document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+    if (mkTripOpen) header.insertAdjacentHTML("afterend", `
+      <div class="pd-sheet-back" data-swipe-scrim onclick="swipeCloseFrom(this)"></div>
+      <div class="pd-sheet mk-tripsheet" role="dialog" aria-label="Trip details" data-swipe-close="mkCloseTrip">
+        <div class="pd-grab" aria-hidden="true"></div>
+        <h3>${escapeHtml(trip.name)}</h3><p class="pd-hint">${escapeHtml(trip.destination)} · ${mkDates(trip)}</p>
+        <button type="button" onclick="mkTripGo(openEditTripPanel)">${pencilIconSvg()}<span>Edit trip<small>Name, places and dates</small></span></button>
+        <button type="button" onclick="mkTripGo(openSharePanel)">${peopleIconSvg()}<span>${others ? "Shared with " + others : "Share this trip"}<small>${others ? "See who's on it, or add someone" : "Plan it with someone"}</small></span></button>
+        <button type="button" onclick="mkTripGo(openAccountPanel)">${mkCloud(syncStatus)}<span>${sync}<small>Sync details and sign out</small></span></button>
+      </div>`);
+  };
+  // The map runs edge to edge, down to the tab bar.
+  const sizeMap0 = sizePhoneMap;
+  sizePhoneMap = () => {
+    if (MK_V !== "a") return sizeMap0();
+    const map = document.querySelector(".mv-map"), bar = document.querySelector(".tab-bar");
+    if (map) map.style.height = `${Math.max(320, window.innerHeight - (map.getBoundingClientRect().top + window.scrollY) - bar.offsetHeight)}px`;
+  };
+
   const tripScreen0 = renderTripScreen;
   renderTripScreen = (trip) => {
     tripScreen0(trip);
     if (MK_V !== "a") return;
+    if (mkPhone()) { mkHeader(trip); if (planningView() === "map" && isPlanningTab(currentTab)) sizePhoneMap(); }
     const [ideas, cal] = document.querySelectorAll(".tab-bar .tab-btn");
     ideas.textContent = "Planning";
     ideas.classList.toggle("active", isPlanningTab(currentTab));

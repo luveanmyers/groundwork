@@ -15,19 +15,22 @@ figcaption b { display: block; font-size: 17px; } figcaption span { font-size: 1
 iframe { display: block; border: 0; background: #fff; border-radius: 36px; box-shadow: 0 0 0 9px #17141C, 0 24px 50px -18px rgba(20,16,30,.5); margin: 9px; width: 390px; height: 780px; }
 iframe.tab { width: 768px; height: 960px; border-radius: 22px; }
 </style></head><body>
-<div class="bar"><div class="set" id="scr"><button data-k="phone">Phone</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div></div>
+<div class="bar"><div class="set" id="scr"><button data-k="map">Map</button><button data-k="board">Board</button><button data-k="cal">Calendar</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div>
+<div class="set" id="sync"><button data-k="synced">Synced</button><button data-k="offline">Offline</button></div></div>
 <div id="frames"></div>
 <script>
-let scr = "phone";
+let scr = "map", sync = "synced";
+const two = (q) => [["v=a&hd=icons" + q, "", "1. Icons, top right", "Edit, Share and sync are always one tap away."], ["v=a&hd=sheet" + q, "", "2. Tap the trip name", "Edit, Share and sync open from the name. Sync shows itself only when there's a problem."]];
 const F = {
-  phone: [["v=a", "", "Board", "Tap the stage name to switch stages, or swipe the cards."], ["v=a&view=map", "", "Map", "The same button picks which stages are pinned. Stages combine."], ["v=a&when=trip", "", "Calendar, during the trip", "+ sits in the top row."]],
+  map: two("&view=map"), board: two(""), cal: two("&when=trip"),
   tablet: [["v=a", "tab", "Tablet, held upright", "The computer's Planning row, with the phone's bottom tabs."]],
-  now: [["v=now", "", "Before the trip", "The app today."], ["v=now&when=trip", "", "During the trip", "The floating + covers the page."]]
+  now: [["v=now", "", "Board", "The app today."], ["v=now&view=map", "", "Map", "The app today."]]
 };
 function draw() {
-  document.querySelectorAll("#scr button").forEach(b => b.classList.toggle("on", b.dataset.k === scr));
-  document.getElementById("frames").innerHTML = F[scr].map(([q, c, t, s]) => `<figure><figcaption><b>${t}</b><span>${s}</span></figcaption><iframe class="${c}" title="${t}" src="phone-planning-frame.html?${q}"></iframe></figure>`).join("");
+  for (const [id, v] of [["scr", scr], ["sync", sync]]) document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle("on", b.dataset.k === v));
+  document.getElementById("frames").innerHTML = F[scr].map(([q, c, t, s]) => `<figure><figcaption><b>${t}</b><span>${s}</span></figcaption><iframe class="${c}" title="${t}" src="phone-planning-frame.html?${q}&sync=${sync}"></iframe></figure>`).join("");
 }
 document.getElementById("scr").onclick = e => { if (e.target.dataset.k) { scr = e.target.dataset.k; draw(); } };
+document.getElementById("sync").onclick = e => { if (e.target.dataset.k) { sync = e.target.dataset.k; draw(); } };
 draw();
 </script></body></html>

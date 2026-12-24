@@ -67,7 +67,37 @@
   .mk-stagebtn b { font-weight: 600; font-size: .9rem; color: var(--ink-soft); }
   .mk-stagebtn .ico { width: 18px; height: 18px; stroke-width: 2.4; transform: rotate(90deg); transition: transform .2s; }
   .mk-stagebtn[aria-expanded="true"] .ico { transform: rotate(-90deg); }
-  .mk-stagebar.on-map { margin-bottom: 0; }
+  /* On the map the stage button floats, and the map fills the width. */
+  .mk-stagebar.on-map { position: relative; top: 0; height: 0; margin-bottom: 0; }
+  .mk-stagebar.on-map .mk-stagebtn { position: relative; top: 12px; border-color: transparent; box-shadow: 0 8px 20px -8px rgba(12, 14, 20, .45), 0 0 0 1px var(--border); }
+  .mk-stagebar.on-map .mk-stagemenu { top: 62px; }
+  .mk-tuck .mk-stagebar.on-map { transform: none; }
+  [data-v="a"] .mv-map { margin: 0 -16px !important; border-radius: 0; border-width: 0; width: auto; }
+  [data-v="a"] .mv-fit { top: 14px; }
+
+  [data-v="a"] .screen:has(.mv-map) { padding-bottom: 0; }
+
+  /* Round 5: the one-line header. */
+  .mk-hd { align-items: center; gap: 2px; min-height: 56px; padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px 4px; }
+  .mk-back { flex: none; width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; color: var(--ink); }
+  .mk-back i { width: 11px; height: 11px; border: solid currentColor; border-width: 0 0 2.4px 2.4px; transform: translateX(2px) rotate(45deg); }
+  .mk-title { flex: 1; min-width: 0; margin: 0; }
+  .mk-title h1, .app-header h1.mk-title { font-size: 1.12rem; letter-spacing: -.02em; }
+  .mk-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+  .mk-title small { display: block; font-size: .76rem; color: var(--ink-soft); }
+  .mk-title button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
+  .mk-title button .mk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mk-title button .ico { flex: none; width: 17px; height: 17px; stroke-width: 2.6; transform: rotate(90deg); }
+  .mk-ic { position: relative; flex: none; width: 44px; height: 44px; border: 0; background: none; border-radius: 12px; display: grid; place-items: center; color: var(--ink); cursor: pointer; }
+  .mk-ic svg { width: 21px; height: 21px; }
+  .mk-ic b { position: absolute; top: 4px; right: 3px; min-width: 16px; height: 16px; border-radius: 99px; background: var(--ink); color: #fff; font-size: .64rem; line-height: 16px; text-align: center; }
+  .mk-ic.offline, .mk-ic.waiting { color: var(--sync-waiting); }
+  .mk-syncpill { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-right: 6px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--need-soft); color: var(--need); font: inherit; font-size: .8rem; font-weight: 650; cursor: pointer; }
+  .mk-syncpill svg { width: 17px; height: 17px; }
+  .mk-tripsheet > button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 4px; border: 0; border-top: 1px solid var(--border); background: none; font: inherit; font-weight: 650; color: var(--ink); text-align: left; cursor: pointer; }
+  .mk-tripsheet > button svg { width: 22px; height: 22px; flex: none; }
+  .mk-tripsheet > button small { display: block; font-size: .8rem; font-weight: 500; color: var(--ink-soft); margin-top: 1px; }
+  [data-v="a"] .mk-row { margin-top: -12px; }
   .mk-stagemenu { position: absolute; left: 16px; top: 50px; width: 250px; padding: 6px; border-radius: 18px; background: var(--surface); box-shadow: 0 20px 44px -14px rgba(12, 14, 20, .4), 0 0 0 1px var(--border); }
   .mk-stagemenu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 13px; background: none; font: inherit; font-size: .98rem; font-weight: 650; color: var(--ink); text-align: left; cursor: pointer; }
   .mk-stagemenu button[aria-selected="true"] { background: var(--surface-2); }
@@ -99,3 +129,5 @@
   [data-v="a"] .pd-stripbar, [data-v="a"] body:has(.pd-view) .pd-stripbar { top: calc(56px + env(safe-area-inset-top, 0px)); margin-top: 0; }
   [data-v="a"] body:has(.pd-view) .pd-placing { top: calc(122px + env(safe-area-inset-top, 0px)); }
 }
+/* The menu goes on every size: Home already holds what it listed. */
+[data-v="a"] .menu-btn { display: none; }
