@@ -74,6 +74,9 @@ function mkBoot() {
 /* ==== The proposal ==== */
 const MK_NEW = MK_V !== "now";
 const mkPhone = () => window.innerWidth <= 640;
+// Phones and upright tablets: anything narrower than the sidebar layout.
+const mkNarrow = () => window.innerWidth < 1024;
+const mkOnMap = () => isPlanningTab(currentTab) && planningView() === "map";
 document.documentElement.dataset.v = MK_V;
 document.documentElement.dataset.stage = MK_STAGE;
 document.documentElement.dataset.add = MK_ADD;
@@ -136,10 +139,28 @@ if (MK_NEW) {
      stages combine (the app's own map rules, toggleMapStage()), so the
      list stays open while you choose. */
   let mkMapMenuOpen = false;
+  // On a tablet the map picks stages the phone's way, not the computer's.
+  const mkAsNarrow = (fn) => {
+    const keep = isPlanningDesktop;
+    isPlanningDesktop = () => false;
+    try { return fn(); } finally { isPlanningDesktop = keep; }
+  };
+  const filterPop0 = ideaFilterPopoverHtml;
+  ideaFilterPopoverHtml = (ideas) => mkAsNarrow(() => filterPop0(ideas));
+  // A tablet's map gets Add idea too, like the phone's.
+  const toolbar0 = planningToolbarHtml;
+  planningToolbarHtml = (trip) => {
+    const html = toolbar0(trip);
+    if (planningView() !== "map") return html;
+    return html.replace('<div class="filter-wrap">', `<div class="add-wrap">
+        <button type="button" class="pill-btn" onclick="event.stopPropagation(); handleAddIdeaButton()" aria-expanded="${isMapQuickAddOpen}">${boardIconSvg("i-plus")}Add idea</button>
+        ${isMapQuickAddOpen ? `<div class="add-popover" role="dialog" aria-label="Add an idea">${quickAddFormHtml("qa-map-input")}<p class="muted small">Press Enter to add it to Ideas. The pin drops once the map finds the place.</p></div>` : ""}
+      </div><div class="filter-wrap">`) + (isMapQuickAddOpen ? `<div class="filter-overlay" onclick="closeQuickAdd()"></div>` : "");
+  };
   const mapView0 = mapViewHtml;
   mapViewHtml = (ideas) => {
-    const html = mapView0(ideas);
-    if (MK_V !== "a" || !mkPhone()) return html;
+    if (MK_V !== "a" || !mkNarrow()) return mapView0(ideas);
+    const html = mkAsNarrow(() => mapView0(ideas));
     const on = mapStagesFor(getActiveTrip().id);
     const n = (k) => ideas.filter((i) => columnKeyForIdea(i) === k).length;
     const dot = (k) => `<span class="kanban-column-dot" style="background:${KANBAN_COLUMN_DOTS[k]}"></span>`;
@@ -335,7 +356,7 @@ if (MK_NEW) {
   renderTripScreen = (trip) => {
     tripScreen0(trip);
     if (MK_V !== "a") return;
-    if (mkPhone()) { mkHeader(trip); if (planningView() === "map" && isPlanningTab(currentTab)) sizePhoneMap(); }
+    if (mkNarrow()) { mkHeader(trip); if (mkOnMap()) sizePhoneMap(); }
     const [ideas, cal] = document.querySelectorAll(".tab-bar .tab-btn");
     ideas.textContent = "Planning";
     ideas.classList.toggle("active", isPlanningTab(currentTab));
@@ -349,6 +370,7 @@ if (MK_NEW) {
   const tabContent0 = renderTabContent;
   renderTabContent = (trip) => {
     tabContent0(trip);
+    if (MK_V === "a" && !mkPhone() && mkNarrow() && mkOnMap()) sizePhoneMap();
     if (!mkPhone() || !isAnyIdeaFilterActive()) return;
     const empty = document.querySelector(".mv-empty");
     if (empty) empty.textContent = "No cards match the filters.";

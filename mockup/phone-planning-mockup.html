@@ -15,15 +15,14 @@ figcaption b { display: block; font-size: 17px; } figcaption span { font-size: 1
 iframe { display: block; border: 0; background: #fff; border-radius: 36px; box-shadow: 0 0 0 9px #17141C, 0 24px 50px -18px rgba(20,16,30,.5); margin: 9px; width: 390px; height: 780px; }
 iframe.tab { width: 768px; height: 960px; border-radius: 22px; }
 </style></head><body>
-<div class="bar"><div class="set" id="scr"><button data-k="map">Map</button><button data-k="board">Board</button><button data-k="cal">Calendar</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div>
+<div class="bar"><div class="set" id="scr"><button data-k="phone">Phone</button><button data-k="tablet">Tablet</button><button data-k="now">The app today</button></div>
 <div class="set" id="sync"><button data-k="synced">Synced</button><button data-k="offline">Offline</button></div></div>
 <div id="frames"></div>
 <script>
-let scr = "map", sync = "synced";
-const two = (q) => [["v=a&hd=icons" + q, "", "1. Icons, top right", "Edit, Share and sync are always one tap away."], ["v=a&hd=sheet" + q, "", "2. Tap the trip name", "Edit, Share and sync open from the name. Sync shows itself only when there's a problem."]];
+let scr = "phone", sync = "synced";
 const F = {
-  map: two("&view=map"), board: two(""), cal: two("&when=trip"),
-  tablet: [["v=a", "tab", "Tablet, held upright", "The computer's Planning row, with the phone's bottom tabs."]],
+  phone: [["v=a&view=map", "", "Map", "Full screen, opening on the whole trip."], ["v=a", "", "Board", "Tap the trip's name for Edit, Share and sync."], ["v=a&when=trip", "", "Calendar, during the trip", "+ sits in the top row."]],
+  tablet: [["v=a&view=map", "tab", "Tablet, held upright", "Same one-line header, full-width map and stage button as the phone."]],
   now: [["v=now", "", "Board", "The app today."], ["v=now&view=map", "", "Map", "The app today."]]
 };
 function draw() {

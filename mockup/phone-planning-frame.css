@@ -1,5 +1,5 @@
 /* Mockup only (LUV-112): styles the proposal would add to css/style.css. */
-@media (max-width: 640px) {
+@media (max-width: 1023px) {
   /* Both new versions */
   :root:not([data-v="now"]) .mv-chips { display: none; }
   :root:not([data-v="now"]) .mv-fit { top: 12px; }
@@ -131,3 +131,13 @@
 }
 /* The menu goes on every size: Home already holds what it listed. */
 [data-v="a"] .menu-btn { display: none; }
+
+/* Upright tablets: the phone's full-width map, under the desktop row. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  [data-v="a"] .mv { display: block; height: auto; min-height: 0; }
+  [data-v="a"] .mv-list { display: none; }
+  [data-v="a"] .mv-map { margin-top: 12px !important; }
+  [data-v="a"] .planning-row { margin-bottom: 0; }
+  [data-v="a"] .mk-hd { padding-left: 8px; padding-right: 16px; }
+  [data-v="a"] .mk-stagebar.on-map { z-index: 4; background: none; }
+}
