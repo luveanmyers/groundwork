@@ -108,7 +108,13 @@ async function renderIdeasMap(slot, data, handlers) {
       disableDefaultUI: true,
       zoomControl: true,
       clickableIcons: false,
-      gestureHandling: "greedy"
+      gestureHandling: "greedy",
+      // Zoomed out on a tall screen, the world is shorter than the map,
+      // and Google fills the rest with gray. This keeps the top and bottom
+      // of the world at the edges instead (LUV-112). -180 to 180 leaves
+      // sideways dragging free.
+      restriction: { latLngBounds: { north: 85, south: -85, west: -180, east: 180 }, strictBounds: true },
+      isFractionalZoomEnabled: true
     });
     gmap.addListener("idle", () => { clusterMapItems(); reportMapView(); });
     gmap.addListener("click", () => {
